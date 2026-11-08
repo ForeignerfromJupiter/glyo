@@ -1,0 +1,40 @@
+# XcodeGen recipe. Run `make project` to (re)generate Glide.xcodeproj. Never edit the .xcodeproj by hand.
+name: Glide
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+packages:
+  GlideKit:
+    path: Packages/GlideKit
+targets:
+  Glide:
+    type: application
+    platform: macOS
+    configFiles:
+      Debug: Config/Glide.xcconfig
+      Release: Config/Glide.xcconfig
+    sources:
+      - path: App
+        excludes:
+          - "Resources/Info.plist"
+    dependencies:
+      - package: GlideKit
+        product: GlideModel
+      - package: GlideKit
+        product: InputCore
+      - package: GlideKit
+        product: DeviceKit
+      - package: GlideKit
+        product: Profiles
+      - sdk: Carbon.framework
+schemes:
+  Glide:
+    build:
+      targets:
+        Glide: all
+    run:
+      config: Debug
+    archive:
+      config: Release

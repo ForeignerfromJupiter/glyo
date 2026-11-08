@@ -1,0 +1,51 @@
+import Foundation
+
+/// Everything the RT thread shares with the rest of the app. It's all fixed-size and lock-free.
+///
+/// It's created once on the main thread and lives for the whole app. Each tap session writes into
+/// it, and the main thread (and the watchdog) read it.
+///
+/// It's a struct of raw-pointer handles, so copies share the same memory and using it involves
+/// no reference counting. That's what lets the compiler's `@_noAllocation` check pass on the
+/// hot path. Memory is freed only by an explicit `deallocate()`.
+public struct RTShared: @unchecked Sendable {
+    // Telemetry (shown in the ⌥ debug menu)
+    public let latency = LatencyRing()
+    public let recorder = ScrollRecorder()
+    public let eventsSeen = AtomicU64()
+    public let tapReenables = AtomicU64()
+    public let userInputDisables = AtomicU64()
+    public let watchdogTrips = AtomicU64()
+
+    // Safety flags
+    /// Mach ticks when the RT thread started its current piece of work, 0 when idle.
+    public let busySince = AtomicU64()
+    /// 1 if the tap should be on. Read by the RT thread and the watchdog before they re-enable it.
+    public let desiredEnabled = AtomicU64()
+    /// 1 while the watchdog holds the tap off because the RT thread stalled.
+    public let watchdogHolding = AtomicU64()
+    /// Set by the RT thread when macOS keeps disabling the tap (see `TapRecoveryPolicy`).
+    public let recoveryGaveUp = AtomicU64()
+
+    // Snapshot hand-off (see `SnapshotPublisher`)
+    /// Bit pattern of the current `RuntimeSnapshot` pointer. The main thread owns the object.
+    public let snapshotSlot = AtomicU64()
+    /// Generation of the snapshot the RT thread is currently using.
+    public let adoptedGeneration = AtomicU64()
+
+    public init() {
+        // Touch the lazily computed timebase here, on the main thread, so the RT thread never
+        // pays for the one-time initialization.
+        _ = MachClock.timebase
+    }
+
+    /// Frees all shared memory. Only call once nothing (no tap session, no watchdog) can touch it.
+    public func deallocate() {
+        latency.deallocate()
+        recorder.deallocate()
+        for atomic in [eventsSeen, tapReenables, userInputDisables, watchdogTrips, busySince,
+                       desiredEnabled, watchdogHolding, recoveryGaveUp, snapshotSlot, adoptedGeneration] {
+            atomic.deallocate()
+        }
+    }
+}
