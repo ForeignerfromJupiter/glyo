@@ -19,3 +19,8 @@ DEAD_CODE_STRIPPING = YES
 CODE_SIGN_ENTITLEMENTS = Config/Glide.entitlements
 GENERATE_INFOPLIST_FILE = NO
 INFOPLIST_FILE = App/Resources/Info.plist
+
+// One plain executable in every build (no Xcode preview/debug dylibs), so macOS's privacy
+// system always sees the same simple, consistently signed app.
+ENABLE_DEBUG_DYLIB = NO
+ENABLE_PREVIEWS = NO

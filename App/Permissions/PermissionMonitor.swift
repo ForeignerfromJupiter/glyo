@@ -51,20 +51,66 @@ final class PermissionMonitor {
         }
     }
 
-    /// Adds Glide to the list in System Settings (macOS asks once), then opens the right pane.
+    /// Permissions Glide has already formally asked macOS for in this session.
+    private(set) var requested: Set<Permission> = []
+
+    /// First click: formally ask macOS. That adds Glide to the list in System Settings and shows
+    /// the system's own prompt, which has its own "Open System Settings" button. We deliberately
+    /// don't open Settings in the same moment: doing so can hide or cancel that prompt, and then
+    /// Glide never gets added to the list.
+    /// Later clicks: open the right pane in System Settings.
     func request(_ permission: Permission) {
+        guard !requested.contains(permission) else {
+            openSettings(for: permission)
+            return
+        }
+        requested.insert(permission)
+        NSApp.activate()
         switch permission {
         case .accessibility:
             // The string value of kAXTrustedCheckOptionPrompt. The global constant isn't concurrency-safe in Swift 6.
             _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-            open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
         case .inputMonitoring:
+            // Two official ways to ask, plus a brief listen-only tap: each is enough to register Glide
+            // with macOS on some versions, so together they make sure Glide shows up in the list.
+            _ = CGRequestListenEventAccess()
             _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
-            open("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+            registerWithListenOnlyTap()
+        }
+        refresh()
+    }
+
+    func openSettings(for permission: Permission) {
+        switch permission {
+        case .accessibility: open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        case .inputMonitoring: open("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+        }
+    }
+
+    /// Fallback for the guide: shows Glide in Finder so it can be dragged into the list
+    /// (or picked with the + button).
+    func revealAppInFinder() {
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+    }
+
+    /// Creating (and immediately discarding) a listen-only key tap is what macOS treats as
+    /// "this app wants Input Monitoring". It never receives an event.
+    private func registerWithListenOnlyTap() {
+        let mask = CGEventMask(1) << CGEventMask(CGEventType.keyDown.rawValue)
+        if let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
+            eventsOfInterest: mask, callback: ListenOnlyProbe.callback, userInfo: nil
+        ) {
+            CFMachPortInvalidate(tap)
         }
     }
 
     private func open(_ string: String) {
         if let url = URL(string: string) { NSWorkspace.shared.open(url) }
     }
+}
+
+/// Outside the main actor on purpose (see `TapSession.callback`).
+private enum ListenOnlyProbe {
+    static let callback: CGEventTapCallBack = { _, _, event, _ in Unmanaged.passUnretained(event) }
 }

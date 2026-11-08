@@ -19,12 +19,14 @@ struct PermissionGuideView: View {
                     title: "Accessibility",
                     detail: "Lets Glide adjust scrolling and clicks.",
                     granted: monitor.accessibility,
+                    asked: monitor.requested.contains(.accessibility),
                     action: { monitor.request(.accessibility) }
                 )
                 PermissionRow(
                     title: "Input Monitoring",
                     detail: "Lets Glide tell which mouse sent each event.",
                     granted: monitor.inputMonitoring,
+                    asked: monitor.requested.contains(.inputMonitoring),
                     action: { monitor.request(.inputMonitoring) }
                 )
             }
@@ -34,15 +36,25 @@ struct PermissionGuideView: View {
                     Label("All set. Glide is active.", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
                 } else {
-                    Text("Turn on Glide in each list. This window notices by itself, so you don't need to restart.")
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Click **Allow…**, then turn on Glide in the list macOS shows. This window notices by itself, so you don't need to restart.")
+                            .foregroundStyle(.secondary)
+                        if !monitor.requested.isEmpty {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("Glide not in the list? Click **+** under the list and choose Glide, or drag Glide into the list.")
+                                    .foregroundStyle(.secondary)
+                                Button("Show Glide in Finder") { monitor.revealAppInFinder() }
+                                    .controlSize(.small)
+                            }
+                        }
+                    }
                 }
             }
             .font(.callout)
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(28)
-        .frame(width: 480)
+        .frame(width: 540)
     }
 }
 
@@ -50,6 +62,8 @@ private struct PermissionRow: View {
     let title: String
     let detail: String
     let granted: Bool
+    /// Whether Glide has already asked macOS. First click asks, later clicks open System Settings.
+    let asked: Bool
     let action: () -> Void
 
     var body: some View {
@@ -62,13 +76,15 @@ private struct PermissionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
                 Text(detail).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if granted {
                 Text("Allowed").foregroundStyle(.secondary)
             } else {
-                Button("Open System Settings", action: action)
+                Button(asked ? "Open System Settings" : "Allow…", action: action)
                     .buttonStyle(.borderedProminent)
+                    .fixedSize()
             }
         }
         .padding(14)

@@ -22,8 +22,8 @@ Setup: quit any other mouse utility first. Logi Options+ can stay installed unti
 
 **First launch and permissions**
 - [ ] `make run` shows a mouse icon with a ⚠ triangle in the menu bar, and a "Welcome to Glide" window opens. No Dock icon appears.
-- [ ] Click **Open System Settings** next to Accessibility and turn Glide on. Within about a second the row changes to ✓ "Allowed", with no restart.
-- [ ] Do the same for Input Monitoring. The window shows "All set. Glide is active." and closes by itself.
+- [ ] Click **Allow…** next to Accessibility. macOS shows its own prompt: choose **Open System Settings** and turn Glide on. Within about a second the row changes to ✓ "Allowed", with no restart.
+- [ ] Do the same for Input Monitoring. Glide must appear in the Input Monitoring list. If it doesn't, use **Show Glide in Finder** and drag Glide into the list. The window shows "All set. Glide is active." and closes by itself.
 - [ ] The menu bar icon changes to a filled mouse, and its menu says "Glide is active".
 
 **Glide changes nothing yet (pass-through)**

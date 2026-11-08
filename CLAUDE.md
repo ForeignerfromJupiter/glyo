@@ -4,7 +4,11 @@ Glide is a native macOS menu bar app (Swift 6, macOS 14+) that makes any mouse s
 
 ## Current milestone
 
-**M0 Skeleton: built and waiting for Ashik's manual check** (`docs/testing.md`, M0 section). Don't start M1 until Ashik says it passed. Then commit M0 as the first git commit.
+**M0 re-test pending.** The first M0 check passed without the event tap ever running, because Input Monitoring was never granted. Once the tap started, it crashed on the first event: a main-actor isolation trap in the tap callback. That's now fixed, with a regression test.
+
+M0 needs Ashik's re-test before M1 starts. M1 scope (PRD): detection, identification tiers 1 and 2, device list UI, hot-plug, receivers.
+
+**Decision (Nov 9, 2026):** write our own HID++ transport and codec, with HID++ 1.0 and 2.0 and typed errors, from Logitech's public docs. LinearMouse and libratbag serve as fact references only, so nothing from them is copied.
 The architecture was approved on Nov 9, 2026 (`docs/ARCHITECTURE.md`, including upgrades 1–7).
 
 Milestones: M0 Skeleton → M1 Devices → M2 Scrolling → M3 Buttons and gestures → M4 Logitech → M5 Setup → M6 Profiles and polish → M7 Release.

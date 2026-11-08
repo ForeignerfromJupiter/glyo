@@ -27,6 +27,18 @@ public final class TapSession: @unchecked Sendable {
         recovery = TapRecoveryPolicy(maxTimeouts: 5, window: MachClock.ticks(fromNanoseconds: 10_000_000_000))
     }
 
+    /// The C function macOS calls for every tapped event, on the RT thread.
+    ///
+    /// It must be defined here, outside any `@MainActor` type. A closure written inside a main-actor
+    /// method inherits main-actor isolation, and Swift 6 then traps at runtime when the RT thread
+    /// calls it. That bug crashed Glide on the first mouse event (Nov 9, 2026).
+    /// `TapCallbackIsolationTests` guards against it.
+    public static let callback: CGEventTapCallBack = { _, type, event, refcon in
+        guard let refcon else { return Unmanaged.passUnretained(event) }
+        return Unmanaged<TapSession>.fromOpaque(refcon)
+            ._withUnsafeGuaranteedRef { $0.handle(type: type, event: event) }
+    }
+
     /// The events Glide listens to in M0. Mouse-move is deliberately left out: it's the
     /// highest-frequency event, and nothing needs it yet.
     public static let eventMask: CGEventMask = {

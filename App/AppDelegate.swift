@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var launchStore = LaunchGuardStore(directory: AppPaths.support)
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "app")
 
-    private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glide", size: NSSize(width: 480, height: 330)) { [permissions] in
+    private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glide", size: NSSize(width: 540, height: 400)) { [permissions] in
         PermissionGuideView(monitor: permissions)
     }
     private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 720, height: 480)) {

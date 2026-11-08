@@ -65,11 +65,7 @@ public final class InputController {
             place: .headInsertEventTap,
             options: .defaultTap,
             eventsOfInterest: TapSession.eventMask,
-            callback: { _, type, event, refcon in
-                guard let refcon else { return Unmanaged.passUnretained(event) }
-                return Unmanaged<TapSession>.fromOpaque(refcon)
-                    ._withUnsafeGuaranteedRef { $0.handle(type: type, event: event) }
-            },
+            callback: TapSession.callback,
             userInfo: refcon
         ) else {
             log.error("Event tap could not be created (permission missing?)")
