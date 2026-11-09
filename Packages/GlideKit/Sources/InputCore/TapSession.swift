@@ -1,5 +1,7 @@
 import CoreGraphics
+import GestureEmulation
 import GlideModel
+import GlideRTSupport
 
 /// One event tap's state on the RT thread.
 ///
@@ -20,9 +22,14 @@ public final class TapSession: @unchecked Sendable {
     private var recovery: TapRecoveryPolicy
     private var adoptedSnapshotBits: UInt64 = 0
     private var passThrough = true
+    /// The scroll driver, kept alive by `driverOwner` and used through a plain pointer on the hot path.
+    private let driverOwner: ScrollDriver?
+    private let driverRef: Unmanaged<ScrollDriver>?
 
-    public init(shared: RTShared) {
+    public init(shared: RTShared, driver: ScrollDriver? = nil) {
         self.shared = shared
+        driverOwner = driver
+        driverRef = driver.map { Unmanaged.passUnretained($0) }
         // Converted once here, so the RT thread works in raw mach ticks and never converts.
         recovery = TapRecoveryPolicy(maxTimeouts: 5, window: MachClock.ticks(fromNanoseconds: 10_000_000_000))
     }
@@ -80,21 +87,97 @@ public final class TapSession: @unchecked Sendable {
         case .tapDisabledByUserInput:
             // Secure input (password fields) or similar. The main thread's health check turns the tap back on.
             shared.userInputDisables.increment()
+        case .scrollWheel:
+            shared.eventsSeen.increment()
+            adoptLatestSnapshot()
+            shared.recorder.capture(event, timestampTicks: start)
+            let result = handleScroll(event, ticks: start)
+            finish(start: start)
+            return result
         default:
             shared.eventsSeen.increment()
             adoptLatestSnapshot()
-            if type == .scrollWheel {
-                shared.recorder.capture(event, timestampTicks: start)
-            }
-            // M0 is pass-through: every event leaves exactly as it arrived. From M2 on, `passThrough`
-            // and the snapshot tables decide what happens here.
         }
+        finish(start: start)
+        return Unmanaged.passUnretained(event)
+    }
 
+    @inline(__always)
+    private func finish(start: UInt64) {
         let end = MachClock.now()
         shared.latency.record(ticks: end &- start)
         shared.busySince.store(0)
-        return Unmanaged.passUnretained(event)
     }
+
+    /// Plain values read from a scroll event in one go.
+    private struct ScrollFields {
+        var continuous: Int64
+        var userData: Int64
+        var lineY: Int64
+        var lineX: Int64
+        var fixedY: Double
+        var fixedX: Double
+        var location: CGPoint
+        var flags: CGEventFlags
+    }
+
+    /// Wheel ticks from a mouse go to the scroll engine and are swallowed (Glide posts the smooth version).
+    /// Trackpads and the Magic Mouse already send phased, continuous scrolling, so they pass through untouched.
+    @inline(__always)
+    private func handleScroll(_ event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
+        let passed = Unmanaged.passUnretained(event)
+        guard !passThrough, let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
+        let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
+        let eventBits = passed.toOpaque()
+
+        // CGEvent field reads are plain CoreGraphics accessors: no allocation, no lock.
+        let f: ScrollFields = _unsafePerformance {
+            let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
+            return ScrollFields(
+                continuous: e.getIntegerValueField(.scrollWheelEventIsContinuous),
+                userData: e.getIntegerValueField(.eventSourceUserData),
+                lineY: e.getIntegerValueField(.scrollWheelEventDeltaAxis1),
+                lineX: e.getIntegerValueField(.scrollWheelEventDeltaAxis2),
+                fixedY: e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1),
+                fixedX: e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2),
+                location: e.location,
+                flags: e.flags
+            )
+        }
+        if f.continuous != 0 || f.userData == ScrollGestureEvents.glideEventSourceUserData { return passed }
+
+        // Which mouse sent it? Only looked up when some mouse has its own settings.
+        let needsLookup = snapshot._withUnsafeGuaranteedRef { $0.needsSenderLookup }
+        var flags = snapshot._withUnsafeGuaranteedRef { $0.defaultFlags }
+        if needsLookup {
+            let sender: UInt64 = _unsafePerformance {
+                glide_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
+            }
+            shared.lastScrollSender.store(sender)
+            flags = snapshot._withUnsafeGuaranteedRef { $0.flags(forSender: sender) }
+        }
+        let reverseY = flags.reversesVertical
+        let reverseX = flags.reversesHorizontal
+
+        guard flags.isSmooth, let driverRef, driverRef._withUnsafeGuaranteedRef({ $0.isReady }) else {
+            // Smoothing off for this mouse: pass the tick through, flipped if this mouse is reversed.
+            if reverseY || reverseX {
+                _unsafePerformance { flipScrollEvent(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue(), y: reverseY, x: reverseX) }
+            }
+            return passed
+        }
+
+        // One event is one tick per axis. Line counts above 1 are macOS's own acceleration, which Glide
+        // replaces with its own curve. A hi-res wheel that reports only fractions keeps its fraction.
+        let linesY = wheelTickLines(line: f.lineY, fixed: f.fixedY) * (reverseY ? -1 : 1)
+        let linesX = wheelTickLines(line: f.lineX, fixed: f.fixedX) * (reverseX ? -1 : 1)
+        if linesY == 0 && linesX == 0 { return passed }
+        driverRef._withUnsafeGuaranteedRef {
+            $0.input(linesY: linesY, linesX: linesX, ticks: ticks, location: f.location, flags: f.flags)
+        }
+        return nil
+    }
+
 
     @inline(__always)
     private func handleTimeout(atTicks ticks: UInt64) {
@@ -123,6 +206,10 @@ public final class TapSession: @unchecked Sendable {
         adoptedSnapshotBits = bits
         let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
         passThrough = snapshot._withUnsafeGuaranteedRef { $0.passThrough }
+        if let driverRef {
+            let parameters = snapshot._withUnsafeGuaranteedRef { $0.scroll }
+            driverRef._withUnsafeGuaranteedRef { $0.setParameters(parameters) }
+        }
         shared.adoptedGeneration.store(snapshot._withUnsafeGuaranteedRef { $0.generation })
     }
 }
@@ -144,8 +231,12 @@ public final class SnapshotPublisher {
     public var liveCount: Int { live.count }
 
     public func publish(passThrough: Bool) {
+        publish(RuntimeConfig(passThrough: passThrough))
+    }
+
+    public func publish(_ config: RuntimeConfig) {
         generation += 1
-        let snapshot = RuntimeSnapshot(generation: generation, passThrough: passThrough)
+        let snapshot = RuntimeSnapshot(generation: generation, config: config)
         live.append(snapshot)
         shared.snapshotSlot.store(UInt64(UInt(bitPattern: Unmanaged.passUnretained(snapshot).toOpaque())))
         collectRetired()
@@ -155,5 +246,28 @@ public final class SnapshotPublisher {
     public func collectRetired() {
         let adopted = shared.adoptedGeneration.load()
         live.removeAll { $0.generation < adopted }
+    }
+}
+
+/// Lines for one wheel event: one tick in the event's direction. A free function rather than a static
+/// method, because touching a class's metatype is something the no-lock check rejects.
+@inline(__always)
+func wheelTickLines(line: Int64, fixed: Double) -> Double {
+    if line != 0 { return line > 0 ? 1 : -1 }
+    guard fixed != 0, fixed.isFinite else { return 0 }
+    return min(max(fixed, -1), 1)
+}
+
+/// Reverses a wheel event in place (all delta fields, so every app sees the same direction).
+func flipScrollEvent(_ event: CGEvent, y: Bool, x: Bool) {
+    if y {
+        event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: -event.getIntegerValueField(.scrollWheelEventDeltaAxis1))
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: -event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1))
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: -event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1))
+    }
+    if x {
+        event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: -event.getIntegerValueField(.scrollWheelEventDeltaAxis2))
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: -event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2))
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: -event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2))
     }
 }

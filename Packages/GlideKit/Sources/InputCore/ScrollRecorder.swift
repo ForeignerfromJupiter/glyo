@@ -17,6 +17,8 @@ public struct ScrollRecorder: @unchecked Sendable {
         var continuous: Int64
         var phase: Int64
         var momentum: Int64
+        /// 0 = input at the HID tap, 1 = Glide's own output.
+        var source: Int64
     }
 
     public let capacity: Int
@@ -49,8 +51,18 @@ public struct ScrollRecorder: @unchecked Sendable {
         enabled.store(1)
     }
 
-    /// RT thread only. Call for scroll-wheel events.
+    /// RT thread only. Records an incoming scroll event (from the mouse or trackpad).
     @inline(__always) func capture(_ event: CGEvent, timestampTicks: UInt64) {
+        capture(event, timestampTicks: timestampTicks, source: 0)
+    }
+
+    /// RT thread only. Records an event Glide is about to post, so recordings show input and output
+    /// side by side for the feel lab.
+    @inline(__always) func captureOutput(_ event: CGEvent, timestampTicks: UInt64) {
+        capture(event, timestampTicks: timestampTicks, source: 1)
+    }
+
+    @inline(__always) private func capture(_ event: CGEvent, timestampTicks: UInt64, source: Int64) {
         guard enabled.load() != 0 else { return }
         let index = count.load()
         guard index < UInt64(capacity) else {
@@ -72,7 +84,8 @@ public struct ScrollRecorder: @unchecked Sendable {
             fixedX: event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2),
             continuous: event.getIntegerValueField(.scrollWheelEventIsContinuous),
             phase: event.getIntegerValueField(.scrollWheelEventScrollPhase),
-            momentum: event.getIntegerValueField(.scrollWheelEventMomentumPhase)
+            momentum: event.getIntegerValueField(.scrollWheelEventMomentumPhase),
+            source: source
         ) }
         count.store(index + 1)
     }
@@ -92,7 +105,8 @@ public struct ScrollRecorder: @unchecked Sendable {
                 pointDeltaY: raw.pointY, pointDeltaX: raw.pointX,
                 fixedDeltaY: raw.fixedY, fixedDeltaX: raw.fixedX,
                 isContinuous: raw.continuous != 0,
-                scrollPhase: raw.phase, momentumPhase: raw.momentum
+                scrollPhase: raw.phase, momentumPhase: raw.momentum,
+                source: raw.source == 1 ? "glide" : "input"
             ))
         }
         return ScrollRecording(recordedAt: recordedAt, label: label, truncated: overflowed.load() != 0, samples: samples)

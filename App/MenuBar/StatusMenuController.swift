@@ -102,6 +102,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let l = stats.latency
         menu.addItem(disabled(String(format: "Callback p50 %.1f µs · p99 %.1f µs · max %.1f µs", l.p50Micros, l.p99Micros, l.maxEverMicros)))
         menu.addItem(disabled("(last \(l.sampleCount) events; budget 1000 µs)"))
+        if stats.lastScrollSender != 0 {
+            let name = app.devices.devices.first { $0.senderIDs.contains(stats.lastScrollSender) }?.name ?? "unknown device"
+            menu.addItem(disabled("Last scroll from: \(name)"))
+        } else {
+            menu.addItem(disabled("Last scroll from: (only checked when one mouse has its own settings)"))
+        }
 
         if stats.isRecording {
             menu.addItem(action("Stop Scroll Recording and Save (\(stats.recordedSamples) samples)", #selector(stopRecording), key: ""))

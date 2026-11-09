@@ -4,7 +4,44 @@ Glide is released under the MIT License. It includes or adapts code and data fro
 
 Projects that Glide only read for protocol facts or ideas (Solaar, logiops, Mac Mouse Fix) are **not** listed here, because Glide contains none of their code.
 
-No third-party **code** has been copied into Glide so far. The data and facts below are bundled or used.
+## LinearMouse (GestureKit)
+
+- Homepage: https://github.com/linearmouse/linearmouse
+- License: MIT
+- Used for: the undocumented CGEvent field numbers and gesture-event construction that make Glide's scrolling look like a real trackpad gesture to apps.
+
+| Glide file | Source file | Commit | Copied or adapted |
+| --- | --- | --- | --- |
+| `Packages/GlideKit/Sources/GestureEmulation/GestureEventFields.swift` | `Modules/GestureKit/Sources/GestureKit/CGEventField+Extensions.swift` | `93d38f1981427fde98ceca105c794dae32c58b7e` | Adapted |
+| `Packages/GlideKit/Sources/GestureEmulation/ScrollGestureEvents.swift` | `Modules/GestureKit/Sources/GestureKit/GestureEvent+Scroll.swift` | `93d38f1981427fde98ceca105c794dae32c58b7e` | Adapted |
+
+<details><summary>License text</summary>
+
+```
+MIT License
+
+Copyright (c) 2021-2024 LinearMouse
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
 
 ## libratbag (device list data)
 

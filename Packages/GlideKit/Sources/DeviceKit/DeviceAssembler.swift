@@ -58,6 +58,10 @@ public enum DeviceAssembler {
     ) -> [PointingDevice] {
         var seen = Set<String>()
         var result: [PointingDevice] = []
+        var sendersByKey: [String: [UInt64]] = [:]
+        for record in records where !record.isHIDPPVendorChannel {
+            sendersByKey[groupingKey(record), default: []] += record.senderIDs
+        }
 
         for record in records.sorted(by: { $0.registryID < $1.registryID }) where !record.isHIDPPVendorChannel && !isPrimarilyKeyboard(record) {
             let key = groupingKey(record)
@@ -116,7 +120,17 @@ public enum DeviceAssembler {
                 transport: record.transport, hidpp: details, entry: match?.entry
             ))
         }
+        for i in result.indices {
+            let key = result[i].receiverSlot == nil ? result[i].id : receiverKey(fromRowID: result[i].id)
+            result[i].senderIDs = sendersByKey[key] ?? []
+        }
         return result.sorted(by: displayOrder)
+    }
+
+    /// Receiver rows are "<receiver key>-slotN".
+    static func receiverKey(fromRowID id: String) -> String {
+        guard let range = id.range(of: "-slot", options: .backwards) else { return id }
+        return String(id[..<range.lowerBound])
     }
 
     private static func receiverRows(

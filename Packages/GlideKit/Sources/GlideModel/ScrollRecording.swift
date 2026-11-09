@@ -22,14 +22,18 @@ public struct ScrollSample: Codable, Equatable, Sendable {
     public var scrollPhase: Int64
     /// Raw `scrollWheelEventMomentumPhase` (0 none, 1 begin, 2 continue, 3 end).
     public var momentumPhase: Int64
+    /// "input" = what the mouse or trackpad sent (seen at the HID tap), "glide" = what Glide posted.
+    /// Missing in older recordings, where everything is input.
+    public var source: String?
 
     public init(
         time: Double,
         lineDeltaY: Int64, lineDeltaX: Int64,
         pointDeltaY: Int64, pointDeltaX: Int64,
         fixedDeltaY: Double, fixedDeltaX: Double,
-        isContinuous: Bool, scrollPhase: Int64, momentumPhase: Int64
+        isContinuous: Bool, scrollPhase: Int64, momentumPhase: Int64, source: String? = nil
     ) {
+        self.source = source
         self.time = time
         self.lineDeltaY = lineDeltaY
         self.lineDeltaX = lineDeltaX

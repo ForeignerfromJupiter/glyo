@@ -20,7 +20,10 @@ let package = Package(
         // Shared value types. Depends on nothing.
         .target(name: "GlideModel"),
         // Lock-free atomics for the real-time thread (C, because Synchronization.Atomic needs macOS 15).
-        .target(name: "GlideRTSupport"),
+        .target(
+            name: "GlideRTSupport",
+            linkerSettings: [.linkedFramework("CoreGraphics"), .linkedFramework("IOKit")]
+        ),
 
         .target(name: "HIDPP", dependencies: ["GlideModel"]),
         .target(

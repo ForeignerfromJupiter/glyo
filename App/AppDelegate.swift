@@ -1,6 +1,7 @@
 import AppKit
 import DeviceDatabase
 import DeviceKit
+import GlideModel
 import InputCore
 import os
 
@@ -36,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return DeviceMonitor(database: DeviceDatabase(entries: []))
         }
     }()
+    let settings = SettingsStore()
+    private(set) lazy var referenceRecorder = ReferenceRecorder(input: input)
     private(set) var pauseReason: PauseReason?
     private var steppedAside = false
 
@@ -47,8 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glide", size: NSSize(width: 540, height: 400)) { [permissions] in
         PermissionGuideView(monitor: permissions)
     }
-    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 760, height: 520)) { [devices] in
-        SettingsView(devices: devices)
+    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 820, height: 600)) { [devices, settings, referenceRecorder] in
+        SettingsView(devices: devices, store: settings, recorder: referenceRecorder)
     }
 
     var status: GlideStatus {
@@ -86,7 +89,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions.onChange = { [weak self] in self?.permissionsChanged() }
         permissions.startMonitoring()
         // Device detection only reads from devices, so it runs in safe mode too.
+        devices.onChange = { [weak self] in self?.applySettings() }
+        settings.onChange = { [weak self] in self?.applySettings() }
         devices.start()
+        applySettings()
 
         if let reason = decision.safeModeReason {
             pauseReason = .safeMode(reason)
@@ -105,11 +111,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // Leave the event path first, so no button or modifier can stay held (PRD safety).
         input.stop()
+        settings.save()
         hotKey?.unregister()
         launchStore.save(LaunchGuard.markClean())
     }
 
     // MARK: State changes
+
+    /// Rebuilds what the RT thread works from, after any settings or device change. It applies within a
+    /// frame (lock-free snapshot swap).
+    func applySettings() {
+        let connected = devices.configurableDevices.map { (id: $0.id, senderIDs: $0.senderIDs) }
+        input.apply(settings.settings.runtimeConfig(devices: connected))
+    }
 
     /// Puts Glide in or out of the event path to match the current state.
     func reconcile() {

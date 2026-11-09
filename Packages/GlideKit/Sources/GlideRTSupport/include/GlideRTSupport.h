@@ -26,4 +26,27 @@ static inline int glide_atomic_cas_u64(uint64_t *p, uint64_t expected, uint64_t 
                                                    memory_order_acq_rel, memory_order_acquire);
 }
 
+// MARK: Which device sent this event (private API, isolated here)
+//
+// macOS has no public way to tell which mouse produced a CGEvent. CoreGraphics keeps the original
+// IOHIDEvent, and its sender ID is the registry ID of the device's HID event service. Both
+// functions are private (LinearMouse and others use the same pair). If either ever disappears, Glide
+// falls back to one shared setting for all mice (see InputCore's TapSession). These are the only
+// private symbols on the RT path; they're documented in docs/ARCHITECTURE.md.
+#include <CoreGraphics/CoreGraphics.h>
+
+typedef struct __GlideIOHIDEvent *GlideIOHIDEventRef;
+extern GlideIOHIDEventRef CGEventCopyIOHIDEvent(CGEventRef event) __attribute__((weak_import));
+extern uint64_t IOHIDEventGetSenderID(GlideIOHIDEventRef event) __attribute__((weak_import));
+
+/// Registry ID of the HID event service that produced `event`, or 0 if unknown.
+static inline uint64_t glide_event_sender_id(CGEventRef event) {
+    if (CGEventCopyIOHIDEvent == NULL || IOHIDEventGetSenderID == NULL || event == NULL) return 0;
+    GlideIOHIDEventRef hidEvent = CGEventCopyIOHIDEvent(event);
+    if (hidEvent == NULL) return 0;
+    uint64_t sender = IOHIDEventGetSenderID(hidEvent);
+    CFRelease((CFTypeRef)hidEvent);
+    return sender;
+}
+
 #endif

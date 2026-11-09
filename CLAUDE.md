@@ -4,8 +4,8 @@ Glide is a native macOS menu bar app (Swift 6, macOS 14+) that makes any mouse s
 
 ## Current milestone
 
-**M1 Devices: built and waiting for Ashik's manual check** (`docs/testing.md`, M1 section).
-M0 passed its re-test on Nov 9, 2026 (commits `afef484`, `4005b7f`). M1 was verified live on the MX Master 3S over Bluetooth (HID++ 4.5, full feature list read). The G304's receiver path is unit-tested but not yet seen live.
+**M2 Scrolling: built, waiting for Ashik's manual check** (`docs/testing.md`, M2 section). The Natural preset will then be calibrated against Ashik's reference recordings (Settings → Scrolling → Playground → Record reference, saved in `~/Library/Application Support/Glide/recordings/reference-*.json`).
+M1 passed on Nov 9, 2026 (commit `74e71e8`).
 
 **Decision (Nov 9, 2026):** write our own HID++ transport and codec, with HID++ 1.0 and 2.0 and typed errors, from Logitech's public docs. LinearMouse and libratbag serve as fact references only, so nothing from them is copied.
 The architecture was approved on Nov 9, 2026 (`docs/ARCHITECTURE.md`, including upgrades 1–7).
@@ -103,6 +103,8 @@ The real-time path is the event tap, the input pipeline and the output. It never
 - **Snapshots are passed lock-free.** The main thread publishes an immutable `RuntimeSnapshot` pointer into an atomic slot, and the tap adopts it at the start of the next event. The main thread keeps ownership and frees old snapshots once the RT thread has acknowledged the newer generation. The RT thread never retains, releases or frees snapshots. Nobody ever waits synchronously on the RT thread.
 - **The RT thread talks back only through atomics** (counters and flags). The main thread polls them about once a second to log, update the UI and react.
 - **The only allowed allocation on the RT thread** is creating outgoing `CGEvent`s in the display-link tick (M2+), because macOS gives no other way to post events.
+- **Private API #2:** `CGEventCopyIOHIDEvent` + `IOHIDEventGetSenderID` (in `GlideRTSupport`, weak-linked) tell which mouse sent a scroll event. They're only called when some mouse has its own settings (`RuntimeSnapshot.needsSenderLookup`).
+- **Writing for the `@_noLocks` check:** use structs and raw pointers rather than class references, `Unmanaged` with `_withUnsafeGuaranteedRef`, free functions rather than `Self.`/static methods, `@inlinable` for anything called across modules, and no `||`/`&&` whose right side touches `self` (its autoclosure retains it). Wrap OS calls known to be lock-free in `_unsafePerformance { }`, with a comment saying why.
 - **The hot path is measured.** The tap callback stamps its timing into a pre-allocated ring buffer, the ⌥ debug menu shows p50/p99/max, and a benchmark test fails if p99 is 1 ms or more.
 - Callback budget: under 1 ms at p99.
 - Scroll output is driven by the display link (`CADisplayLink`/`CVDisplayLink`) and matches the display's refresh rate (60–120 Hz).

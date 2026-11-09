@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import GlideModel
@@ -28,6 +29,8 @@ public final class InputController {
         public var latency: LatencySummary
         public var isRecording: Bool
         public var recordedSamples: Int
+        /// Event-service ID of the last mouse looked up (0 if lookups are off). Matched to a device in the UI.
+        public var lastScrollSender: UInt64
     }
 
     public let shared = RTShared()
@@ -38,6 +41,11 @@ public final class InputController {
 
     private let rt = RealtimeThread()
     private let publisher: SnapshotPublisher
+    private let driver: ScrollDriver
+    private var linksInstalled = false
+    private var screenObserver: NSObjectProtocol?
+    /// The settings currently handed to the RT thread.
+    public private(set) var config = RuntimeConfig(passThrough: false)
     private var session: TapSession?
     private var watchdog: Watchdog?
     /// Ended sessions are kept alive in case a final callback is still in flight on the RT thread.
@@ -48,7 +56,15 @@ public final class InputController {
 
     public init() {
         publisher = SnapshotPublisher(shared: shared)
-        publisher.publish(passThrough: true)
+        driver = ScrollDriver(shared: shared)
+        publisher.publish(config)
+    }
+
+    /// Hands new settings to the RT thread (lock-free snapshot swap). Call whenever settings or devices change.
+    public func apply(_ config: RuntimeConfig) {
+        guard config != self.config else { return }
+        self.config = config
+        publisher.publish(config)
     }
 
     /// Creates the tap and starts handling events. Returns false if macOS refused, which usually
@@ -57,8 +73,9 @@ public final class InputController {
     public func start() -> Bool {
         if state == .running { return true }
         rt.start()
+        installDisplayLinksIfNeeded()
 
-        let session = TapSession(shared: shared)
+        let session = TapSession(shared: shared, driver: driver)
         let refcon = Unmanaged.passUnretained(session).toOpaque()
         guard let port = CGEvent.tapCreate(
             tap: .cghidEventTap,
@@ -97,6 +114,9 @@ public final class InputController {
 
     /// Takes Glide out of the event path. Safe to call any time, including from emergency off.
     public func stop(reason: State = .stopped) {
+        // End any scroll gesture in progress, so no app thinks a finger is still down (PRD safety).
+        let driver = self.driver
+        rt.performAsync { driver.cancel() }
         healthTimer?.invalidate()
         healthTimer = nil
         watchdog?.stop()
@@ -121,8 +141,37 @@ public final class InputController {
             watchdogTrips: shared.watchdogTrips.load(),
             latency: LatencySummary.make(fromTicks: shared.latency.recentTicks(), maxEverTicks: shared.latency.maxEverTicks),
             isRecording: shared.recorder.isRecording,
-            recordedSamples: shared.recorder.recordedCount
+            recordedSamples: shared.recorder.recordedCount,
+            lastScrollSender: shared.lastScrollSender.load()
         )
+    }
+
+    // MARK: Display links (upgrade 3)
+
+    /// One display link per screen, all running on the RT thread. The driver uses the one under the
+    /// pointer, so scrolling matches that screen's refresh rate (60 to 120 Hz).
+    private func installDisplayLinksIfNeeded() {
+        guard !linksInstalled else { return }
+        linksInstalled = true
+        installDisplayLinks()
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.installDisplayLinks() }
+        }
+    }
+
+    private func installDisplayLinks() {
+        var entries: [(display: CGDirectDisplayID, link: CADisplayLink)] = []
+        for screen in NSScreen.screens {
+            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
+            let link = screen.displayLink(target: driver, selector: #selector(ScrollDriver.step(_:)))
+            entries.append((CGDirectDisplayID(number.uint32Value), link))
+        }
+        let box = UncheckedBox(entries)
+        let driver = self.driver
+        rt.performAsync { driver.installLinks(box.value) }
+        log.info("Display links installed for \(entries.count) screen(s)")
     }
 
     // MARK: Feel lab recorder (upgrade 5)
@@ -188,4 +237,10 @@ public final class InputController {
         }
         lastLogged = (reenables, userInput, trips)
     }
+}
+
+/// Moves a non-Sendable value to the RT thread exactly once. The sender never touches it again.
+struct UncheckedBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
 }

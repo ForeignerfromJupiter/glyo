@@ -129,6 +129,23 @@ import HIDPP
         #expect(devices.map(\.name) == ["MX Master 3S"])
     }
 
+    @Test func senderIDsFollowTheDeviceAndAreSharedOnAReceiver() {
+        var mx = mxMasterBluetooth
+        mx.senderIDs = [10, 11, 12]
+        var receiverMouse = lightspeedMouseInterface
+        receiverMouse.senderIDs = [20, 22]
+        let key = DeviceAssembler.groupingKey(receiverMouse)
+        let info = ReceiverInfo(family: .lightspeed, status: .ready, slots: [
+            ReceiverSlotInfo(slot: 1, wirelessPID: 0x4074, kind: .mouse, online: true),
+            ReceiverSlotInfo(slot: 2, wirelessPID: 0x4079, kind: .mouse, online: true),
+        ])
+        let devices = DeviceAssembler.assemble(records: [mx, receiverMouse], directHIDPP: [:], receivers: [key: info], database: database)
+        #expect(devices.first { $0.vendorID == 0x046D && $0.productID == 0xB034 }?.senderIDs == [10, 11, 12])
+        let slots = devices.filter { $0.receiverSlot != nil }
+        #expect(slots.count == 2)
+        #expect(slots.allSatisfy { $0.senderIDs == [20, 22] })
+    }
+
     @Test func transportClassification() {
         #expect(DeviceAssembler.transport(of: mxMasterBluetooth) == .bluetooth)
         #expect(DeviceAssembler.transport(of: cheapUSBMouse) == .usb)

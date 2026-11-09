@@ -4,6 +4,8 @@ import SwiftUI
 /// Settings window shell. Each section fills in during its milestone.
 struct SettingsView: View {
     let devices: DeviceMonitor
+    let store: SettingsStore
+    let recorder: ReferenceRecorder
 
     enum Section: String, CaseIterable, Identifiable {
         case devices = "Devices"
@@ -27,7 +29,7 @@ struct SettingsView: View {
         var comingIn: String? {
             switch self {
             case .devices: nil
-            case .scrolling: "Trackpad-grade scrolling and the Feel playground arrive in M2."
+            case .scrolling: nil
             case .buttons: "Button mapping and gestures arrive in M3."
             case .profiles: "Per-app, per-device and per-display profiles arrive in M6."
             case .about: nil
@@ -55,6 +57,8 @@ struct SettingsView: View {
     private func detail(for section: Section) -> some View {
         if section == .devices {
             DevicesView(monitor: devices)
+        } else if section == .scrolling {
+            ScrollingView(store: store, devices: devices, recorder: recorder)
         } else if let comingIn = section.comingIn {
             ContentUnavailableView(section.rawValue, systemImage: section.symbol, description: Text(comingIn))
         } else {

@@ -1,8 +1,263 @@
-// ScrollEngine: Pure math: wheel ticks to phased scroll frames, presets, free-spin detection.
-// Real implementation starts in M2. See docs/ARCHITECTURE.md.
+import Foundation
+import GlideModel
 
-/// Identifies this module; used by the wiring test until real code lands.
-public enum ScrollEngineModule {
-    public static let name = "ScrollEngine"
-    public static let plannedMilestone = "M2"
+/// Wheel ticks in, trackpad-style scroll frames out (PRD F2).
+///
+/// The model:
+/// - **Touch phase** ("finger on the trackpad"): every tick adds a distance to a pending pool, taken
+///   from the acceleration curve at the current tick rate. Each display frame plays out part of that
+///   pool on an exponential ease, so one tick becomes one smooth movement of an exact total distance.
+/// - **Momentum phase** ("finger lifted"): when ticks stop after a quick scroll, the wheel's recent
+///   speed carries on and decays exponentially. Rapid tick bursts (a free-spinning MagSpeed wheel)
+///   glide longer.
+/// - Turning the wheel the other way cancels any glide immediately.
+///
+/// All of this is a fixed-size value type with no allocation and no OS calls, so it can run on the RT
+/// thread and be unit-tested exactly. Time is in seconds on any monotonic clock. Every step uses exact
+/// exponential integration, so 60 Hz and 120 Hz displays produce the same motion.
+public struct ScrollEngine: Sendable {
+    public enum Phase: Equatable, Sendable {
+        case idle
+        case touching
+        case momentum
+    }
+
+    /// One output frame: what to post this display refresh.
+    public struct Frame: Equatable, Sendable {
+        public var deltaX: Double
+        public var deltaY: Double
+        /// CGScrollPhase raw value: 0 none, 1 began, 2 changed, 4 ended, 8 cancelled.
+        public var scrollPhase: Int64
+        /// CGMomentumScrollPhase raw value: 0 none, 1 begin, 2 continue, 3 end.
+        public var momentumPhase: Int64
+
+        public static let none = Frame(deltaX: 0, deltaY: 0, scrollPhase: 0, momentumPhase: 0)
+    }
+
+    /// Up to two frames can be due at once (for example "touch ended" and then "momentum begin").
+    public struct Output: Equatable, Sendable {
+        public var first: Frame?
+        public var second: Frame?
+        public var count: Int { (first == nil ? 0 : 1) + (second == nil ? 0 : 1) }
+        static let empty = Output(first: nil, second: nil)
+    }
+
+    public enum Axis: Sendable { case vertical, horizontal }
+
+    public var parameters: ScrollParameters
+    /// Settable only so `tick` can be inlined into the RT hot path; treat it as read-only.
+    public var phase: Phase = .idle
+    /// True once a free spin was detected in the current gesture.
+    public var isFlick = false
+
+    // Pending distance still to be played out in the touch phase (points).
+    @usableFromInline var pendingX = 0.0
+    @usableFromInline var pendingY = 0.0
+    // Momentum velocity (points/second).
+    @usableFromInline var velocityX = 0.0
+    @usableFromInline var velocityY = 0.0
+    // Smoothed wheel speed while ticks arrive (points/second). Becomes the momentum start velocity.
+    @usableFromInline var tickVelocityX = 0.0
+    @usableFromInline var tickVelocityY = 0.0
+    @usableFromInline var smoothedRate = 0.0
+    @usableFromInline var lastTickTime = -Double.infinity
+    @usableFromInline var lastFrameTime: Double?
+    @usableFromInline var lastDirectionY = 0.0
+    @usableFromInline var lastDirectionX = 0.0
+    @usableFromInline var ticksInGesture = 0
+    @usableFromInline var fastTickRun = 0
+    @usableFromInline var needsBegan = false
+    @usableFromInline var cancelMomentumPending = false
+
+    public init(parameters: ScrollParameters) {
+        self.parameters = parameters
+    }
+
+    /// True while frames still need to be produced (keep the display link running).
+    public var isActive: Bool { phase != .idle || needsBegan || cancelMomentumPending }
+
+    // MARK: Input
+
+    /// One wheel tick (or several, for a large `lines`). `lines` is signed: positive = content moves down.
+    @inlinable
+    public mutating func tick(axis: Axis, lines: Double, at time: Double) {
+        guard lines != 0, lines.isFinite, time.isFinite else { return }
+        let direction: Double = lines > 0 ? 1 : -1
+
+        // Reversing direction stops everything at once (PRD F2 acceptance).
+        let previous = axis == .vertical ? lastDirectionY : lastDirectionX
+        if previous != 0, previous != direction {
+            if phase == .momentum { cancelMomentumPending = true }
+            resetMotion(keepPhase: phase == .touching)
+        } else if phase == .momentum {
+            // Same direction during a glide: take over smoothly from the current glide speed.
+            cancelMomentumPending = true
+            pendingX += velocityX * parameters.easingTime
+            pendingY += velocityY * parameters.easingTime
+            velocityX = 0
+            velocityY = 0
+            phase = .idle
+        }
+        if axis == .vertical { lastDirectionY = direction } else { lastDirectionX = direction }
+
+        // Tick rate (ticks per second), smoothed so one irregular tick doesn't jolt the curve.
+        let interval = time - lastTickTime
+        let instantRate = interval > 0 && interval < 0.5 ? 1 / interval : 0
+        smoothedRate = smoothedRate == 0 || instantRate == 0 ? instantRate : smoothedRate * 0.5 + instantRate * 0.5
+        lastTickTime = time
+
+        // Free-spin detection: a run of very fast ticks.
+        if interval > 0, interval < parameters.freeSpinInterval {
+            fastTickRun += 1
+            if fastTickRun >= parameters.freeSpinTicks { isFlick = true }
+        } else if interval > parameters.freeSpinInterval * 3 {
+            fastTickRun = 0
+        }
+
+        let distance = parameters.distancePerTick(atRate: smoothedRate) * abs(lines) * direction
+        let wheelVelocity = smoothedRate > 0 ? distance * smoothedRate : 0
+        switch axis {
+        case .vertical:
+            pendingY += distance
+            tickVelocityY = tickVelocityY == 0 ? wheelVelocity : tickVelocityY * 0.6 + wheelVelocity * 0.4
+        case .horizontal:
+            pendingX += distance
+            tickVelocityX = tickVelocityX == 0 ? wheelVelocity : tickVelocityX * 0.6 + wheelVelocity * 0.4
+        }
+        ticksInGesture += 1
+        if phase != .touching {
+            phase = .touching
+            needsBegan = true
+        }
+    }
+
+    // MARK: Output
+
+    /// Advances to `time` (normally the display's next-frame timestamp) and returns the frames to post.
+    public mutating func frame(at time: Double) -> Output {
+        guard time.isFinite else { return .empty }
+        let dt = lastFrameTime.map { min(max(time - $0, 0), 1.0 / 20) } ?? (1.0 / 120)
+        lastFrameTime = time
+        var output = Output.empty
+
+        if cancelMomentumPending {
+            cancelMomentumPending = false
+            output.first = Frame(deltaX: 0, deltaY: 0, scrollPhase: 0, momentumPhase: 3)
+        }
+
+        switch phase {
+        case .idle:
+            lastFrameTime = nil
+            return output
+
+        case .touching:
+            let ease = 1 - exp(-dt / parameters.easingTime)
+            let stepX = pendingX * ease
+            let stepY = pendingY * ease
+            pendingX -= stepX
+            pendingY -= stepY
+            let began = needsBegan
+            needsBegan = false
+            append(&output, Frame(deltaX: stepX, deltaY: stepY, scrollPhase: began ? 1 : 2, momentumPhase: 0))
+
+            let quietFor = time - lastTickTime
+            let endDelay = gestureEndDelay
+            guard quietFor >= endDelay else { return output }
+            let speed = (tickVelocityX * tickVelocityX + tickVelocityY * tickVelocityY).squareRoot()
+            let glides = parameters.momentumEnabled && ticksInGesture >= 3 && speed >= parameters.momentumMinimumVelocity
+            if glides {
+                // Hand the remaining distance and the wheel's speed over to momentum.
+                // Free-spin flicks glide longer, not faster.
+                momentumTime = parameters.momentumTime * (isFlick ? parameters.flickBoost : 1)
+                velocityX = tickVelocityX + pendingX / momentumTime
+                velocityY = tickVelocityY + pendingY / momentumTime
+                let startSpeed = (velocityX * velocityX + velocityY * velocityY).squareRoot()
+                if startSpeed > parameters.maxVelocity {
+                    velocityX *= parameters.maxVelocity / startSpeed
+                    velocityY *= parameters.maxVelocity / startSpeed
+                }
+                pendingX = 0
+                pendingY = 0
+                append(&output, Frame(deltaX: 0, deltaY: 0, scrollPhase: 4, momentumPhase: 0))
+                phase = .momentum
+                needsMomentumBegin = true
+                return output
+            }
+            // No glide: finish the ease, then end once the remainder is invisible.
+            if abs(pendingX) < 0.25, abs(pendingY) < 0.25 {
+                // Flush the sub-pixel remainder into the "ended" frame, so totals are exact.
+                append(&output, Frame(deltaX: pendingX, deltaY: pendingY, scrollPhase: 4, momentumPhase: 0))
+                endGesture()
+            }
+            return output
+
+        case .momentum:
+            let decay = exp(-dt / momentumTime)
+            // Exact integral of v·e^(-t/τ) over this frame.
+            let dx = velocityX * momentumTime * (1 - decay)
+            let dy = velocityY * momentumTime * (1 - decay)
+            velocityX *= decay
+            velocityY *= decay
+            let begin = needsMomentumBegin
+            needsMomentumBegin = false
+            let speed = (velocityX * velocityX + velocityY * velocityY).squareRoot()
+            if speed < parameters.momentumStopVelocity {
+                append(&output, Frame(deltaX: dx, deltaY: dy, scrollPhase: 0, momentumPhase: begin ? 1 : 3))
+                if begin { append(&output, Frame(deltaX: 0, deltaY: 0, scrollPhase: 0, momentumPhase: 3)) }
+                endGesture()
+            } else {
+                append(&output, Frame(deltaX: dx, deltaY: dy, scrollPhase: 0, momentumPhase: begin ? 1 : 2))
+            }
+            return output
+        }
+    }
+
+    @usableFromInline var needsMomentumBegin = false
+    /// Decay time of the current glide (longer for free-spin flicks).
+    @usableFromInline var momentumTime = 0.42
+
+    /// How long without a tick before the "finger" lifts. Slow scrolling ends quickly, and steady
+    /// scrolling keeps one gesture going between ticks.
+    @usableFromInline var gestureEndDelay: Double {
+        let interval = smoothedRate > 0 ? 1 / smoothedRate : 0
+        return min(max(parameters.easingTime * 1.2, interval * 1.6), 0.2)
+    }
+
+    mutating func append(_ output: inout Output, _ frame: Frame) {
+        if output.first == nil { output.first = frame } else { output.second = frame }
+    }
+
+    @inlinable
+    mutating func resetMotion(keepPhase: Bool) {
+        pendingX = 0
+        pendingY = 0
+        velocityX = 0
+        velocityY = 0
+        tickVelocityX = 0
+        tickVelocityY = 0
+        smoothedRate = 0
+        ticksInGesture = 0
+        fastTickRun = 0
+        isFlick = false
+        needsMomentumBegin = false
+        if !keepPhase { phase = .idle }
+    }
+
+    mutating func endGesture() {
+        resetMotion(keepPhase: false)
+        lastDirectionX = 0
+        lastDirectionY = 0
+        needsBegan = false
+        lastFrameTime = nil
+    }
+
+    /// Stops instantly, for pause and emergency off. Returns the frame that tells apps the gesture is over.
+    public mutating func cancel() -> Frame? {
+        defer { endGesture(); cancelMomentumPending = false }
+        switch phase {
+        case .touching: return Frame(deltaX: 0, deltaY: 0, scrollPhase: 8, momentumPhase: 0)
+        case .momentum: return Frame(deltaX: 0, deltaY: 0, scrollPhase: 0, momentumPhase: 3)
+        case .idle: return nil
+        }
+    }
 }

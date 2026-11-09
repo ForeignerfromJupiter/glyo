@@ -80,3 +80,37 @@ Setup: `make run`. Logi Options+ can stay installed for now. For the G304, plug 
 - [ ] Scrolling and clicking still feel exactly as before. Glide only reads from devices in M1 and changes nothing.
 
 If a device shows the wrong name or connection, expand its row and send me a screenshot of the details.
+
+---
+
+## M2 Scrolling
+
+Setup: **quit Logi Options+** (menu bar icon → Quit). It has its own smooth scrolling for the MX Master that would mix with Glide's. Then run `make run`.
+
+**Feel (Safari, Finder, Figma, Maps)**
+- [ ] One slow click of either mouse's wheel moves the page a small, smooth step. Every click moves about the same distance.
+- [ ] Slow clicking (about twice a second) never keeps gliding after you stop.
+- [ ] A quick spin, then stopping, keeps the page gliding and slowing down smoothly, like a trackpad flick.
+- [ ] While it's gliding, one click in the **opposite** direction stops the glide instantly.
+- [ ] Safari: scroll quickly to the top or bottom of a page, and it rubber-bands (bounces) like the trackpad.
+- [ ] Maps or Figma: the wheel pans the map or canvas smoothly instead of zooming in jumps.
+- [ ] MX Master in **free-spin** (press the button below the wheel): a strong flick glides noticeably further than ratchet scrolling.
+- [ ] MX Master **thumb wheel**: horizontal scrolling is smooth (try the Playground → Canvas).
+- [ ] If you have a 120 Hz screen: scrolling looks smooth on it, and also on an external 60 Hz display. Move the window between screens and scroll on each.
+- [ ] The trackpad feels exactly as before (Glide leaves it alone).
+
+**Settings → Scrolling → Feel**
+- [ ] Switching between Precise, Natural, Fast and Mos-like changes the feel immediately, with no restart. Mos-like never glides.
+- [ ] The Speed, Acceleration and Glide length sliders change the feel live, and the curve picture updates. "Reset to …" appears once you've changed a slider.
+- [ ] Per mouse: turn on **Reverse vertical** for the G304 only. The G304 scrolls the other way and the MX Master doesn't. The ⌥ debug menu shows "Last scroll from: …" with the right mouse.
+- [ ] Turn off **Smooth scrolling** for one mouse: it goes back to normal, unsmoothed clicks, while the other stays smooth.
+- [ ] Quit and relaunch Glide: your preset, sliders and per-mouse options are still set.
+
+**Playground and reference recordings** (Settings → Scrolling → Playground)
+- [ ] The long list and the canvas scroll with the current settings. Changing the preset from the menu at the top applies right away.
+- [ ] **Record reference**: record all six (trackpad gentle and hard flick, MX Master slow and free-spin, G304 slow and fast). Each shows ✓ when saved. I'll use these to tune "Natural" against your own trackpad.
+
+**Safety**
+- [ ] Press ⌃⌥⌘G while a glide is running: it stops at once, and the mice scroll normally (unsmoothed) while paused.
+- [ ] The ⌥ debug menu shows p99 still well under 1000 µs after a few minutes of scrolling.
+- [ ] Simulate 1 s Stall while scrolling: scrolling keeps working (unsmoothed) during the stall and recovers afterwards.

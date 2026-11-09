@@ -32,6 +32,8 @@ public struct RTShared: @unchecked Sendable {
     public let snapshotSlot = AtomicU64()
     /// Generation of the snapshot the RT thread is currently using.
     public let adoptedGeneration = AtomicU64()
+    /// Event-service ID of the last mouse whose sender was looked up (debug menu).
+    public let lastScrollSender = AtomicU64()
 
     public init() {
         // Touch the lazily computed timebase here, on the main thread, so the RT thread never
@@ -44,7 +46,7 @@ public struct RTShared: @unchecked Sendable {
         latency.deallocate()
         recorder.deallocate()
         for atomic in [eventsSeen, tapReenables, userInputDisables, watchdogTrips, busySince,
-                       desiredEnabled, watchdogHolding, recoveryGaveUp, snapshotSlot, adoptedGeneration] {
+                       desiredEnabled, watchdogHolding, recoveryGaveUp, snapshotSlot, adoptedGeneration, lastScrollSender] {
             atomic.deallocate()
         }
     }

@@ -15,6 +15,8 @@ import os
 @Observable
 public final class DeviceMonitor {
     public private(set) var devices: [PointingDevice] = []
+    /// Called after the device list changes (the app rebuilds the RT snapshot then).
+    @ObservationIgnored public var onChange: (() -> Void)?
 
     @ObservationIgnored private let database: DeviceDatabase
     @ObservationIgnored private let discovery = HIDDiscovery()
@@ -165,7 +167,10 @@ public final class DeviceMonitor {
             records: Array(records.values), directHIDPP: directHIDPP, directProbing: directProbing,
             receivers: receivers, database: database
         )
-        if next != devices { devices = next }
+        if next != devices {
+            devices = next
+            onChange?()
+        }
     }
 }
 
@@ -237,8 +242,29 @@ final class HIDDiscovery: @unchecked Sendable {
             maxOutputReportSize: int(kIOHIDMaxOutputReportSizeKey) ?? 0,
             vendorIDSource: int(kIOHIDVendorIDSourceKey),
             batteryPercent: int("BatteryPercent"),
-            builtIn: (IOHIDDeviceGetProperty(device, kIOHIDBuiltInKey as CFString) as? Bool) ?? false
+            builtIn: (IOHIDDeviceGetProperty(device, kIOHIDBuiltInKey as CFString) as? Bool) ?? false,
+            senderIDs: registryIDs(atAndBelow: service)
         )
+    }
+
+    /// The service's own registry ID plus every descendant's. The HID event service that stamps its ID on
+    /// scroll events sits below the IOHIDDevice.
+    static func registryIDs(atAndBelow service: io_service_t) -> [UInt64] {
+        var ids: [UInt64] = []
+        var id: UInt64 = 0
+        if IORegistryEntryGetRegistryEntryID(service, &id) == KERN_SUCCESS { ids.append(id) }
+        var iterator: io_iterator_t = 0
+        guard IORegistryEntryCreateIterator(service, kIOServicePlane, IOOptionBits(kIORegistryIterateRecursively), &iterator) == KERN_SUCCESS else {
+            return ids
+        }
+        defer { IOObjectRelease(iterator) }
+        var child = IOIteratorNext(iterator)
+        while child != IO_OBJECT_NULL {
+            if IORegistryEntryGetRegistryEntryID(child, &id) == KERN_SUCCESS { ids.append(id) }
+            IOObjectRelease(child)
+            child = IOIteratorNext(iterator)
+        }
+        return ids
     }
 }
 

@@ -19,13 +19,17 @@ public struct HIDDeviceRecord: Equatable, Sendable {
     public var vendorIDSource: Int?
     public var batteryPercent: Int?
     public var builtIn: Bool
+    /// Registry IDs of this device and everything below it in the I/O Registry. Scroll events carry the
+    /// ID of the device's HID event service, which is one of these.
+    public var senderIDs: [UInt64] = []
 
     public init(
         registryID: UInt64, vendorID: UInt16, productID: UInt16, product: String? = nil, manufacturer: String? = nil,
         transport: String? = nil, serial: String? = nil, locationID: UInt32? = nil,
         primaryUsagePage: UInt32 = 0x01, primaryUsage: UInt32 = 0x02, maxOutputReportSize: Int = 0,
-        vendorIDSource: Int? = nil, batteryPercent: Int? = nil, builtIn: Bool = false
+        vendorIDSource: Int? = nil, batteryPercent: Int? = nil, builtIn: Bool = false, senderIDs: [UInt64] = []
     ) {
+        self.senderIDs = senderIDs
         self.registryID = registryID
         self.vendorID = vendorID
         self.productID = productID
@@ -160,6 +164,8 @@ public struct PointingDevice: Equatable, Sendable, Identifiable {
     public var transport: String?
     public var hidpp: HIDPPDetails?
     public var entry: DeviceEntry?
+    /// Event-service registry IDs that mean "this mouse sent the event". Mice on one receiver share them.
+    public var senderIDs: [UInt64] = []
 
     public var isUntouched: Bool { identification == .appleUntouched }
 }
