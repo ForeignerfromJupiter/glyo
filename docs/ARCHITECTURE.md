@@ -63,7 +63,8 @@ Glide/
 │   ├── Package.swift
 │   ├── Sources/<Module>/…
 │   └── Tests/<Module>Tests/…
-├── DeviceDatabase/devices/*.json, templates/*.json, schema.json
+│   (device JSON, vendor lists and device.schema.json live in Sources/DeviceDatabase/Resources/,
+│    so SwiftPM bundles them with the module)
 ├── scripts/                    # signing setup, libratbag → JSON converter, schema check
 └── docs/  PRD.md  ARCHITECTURE.md  testing.md
 ```

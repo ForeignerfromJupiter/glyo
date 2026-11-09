@@ -1,4 +1,5 @@
 import AppKit
+import DeviceKit
 import InputCore
 
 /// The menu bar icon and its menu. The menu is rebuilt each time it opens, so it's always current.
@@ -37,6 +38,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let showDebug = NSEvent.modifierFlags.contains(.option)
 
         menu.addItem(disabled(statusLine))
+        addDeviceLines(to: menu)
         menu.addItem(.separator())
 
         switch app.status {
@@ -66,6 +68,25 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         case .paused(.safeMode): "Glide is in safe mode (paused)"
         case .needsPermission: "Glide needs permission"
         case .unstable: "Glide stepped aside: macOS kept interrupting it"
+        }
+    }
+
+    // MARK: Devices (PRD F10: active device and battery)
+
+    private func addDeviceLines(to menu: NSMenu) {
+        let mice = app.devices.configurableDevices
+        if mice.isEmpty {
+            menu.addItem(disabled("No mouse detected"))
+            return
+        }
+        for device in mice.prefix(4) {
+            var text = "\(device.name) · \(device.connection.rawValue)"
+            if let battery = device.batteryPercent { text += " · \(battery)%" }
+            if !device.isOnline { text += " · off" }
+            if device.identification == .identifying { text += " · identifying…" }
+            let item = disabled(text)
+            item.image = NSImage(systemSymbolName: device.isOnline ? "computermouse" : "moon.zzz", accessibilityDescription: nil)
+            menu.addItem(item)
         }
     }
 

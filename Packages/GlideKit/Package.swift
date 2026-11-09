@@ -23,7 +23,11 @@ let package = Package(
         .target(name: "GlideRTSupport"),
 
         .target(name: "HIDPP", dependencies: ["GlideModel"]),
-        .target(name: "DeviceDatabase", dependencies: ["GlideModel"]),
+        .target(
+            name: "DeviceDatabase",
+            dependencies: ["GlideModel"],
+            resources: [.copy("Resources/devices"), .copy("Resources/vendors"), .copy("Resources/device.schema.json")]
+        ),
         .target(name: "DeviceKit", dependencies: ["GlideModel", "DeviceDatabase", "HIDPP"]),
         .target(name: "ScrollEngine", dependencies: ["GlideModel"]),
         .target(name: "ActionEngine", dependencies: ["GlideModel"]),
@@ -36,8 +40,8 @@ let package = Package(
 
         .testTarget(name: "GlideModelTests", dependencies: ["GlideModel"]),
         .testTarget(name: "HIDPPTests", dependencies: ["HIDPP"]),
-        .testTarget(name: "DeviceDatabaseTests", dependencies: ["DeviceDatabase"]),
-        .testTarget(name: "DeviceKitTests", dependencies: ["DeviceKit"]),
+        .testTarget(name: "DeviceDatabaseTests", dependencies: ["DeviceDatabase"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "DeviceKitTests", dependencies: ["DeviceKit", "DeviceDatabase", "HIDPP"]),
         .testTarget(name: "ScrollEngineTests", dependencies: ["ScrollEngine"]),
         .testTarget(name: "ActionEngineTests", dependencies: ["ActionEngine"]),
         .testTarget(name: "GestureEmulationTests", dependencies: ["GestureEmulation"]),

@@ -1,7 +1,10 @@
+import DeviceKit
 import SwiftUI
 
 /// Settings window shell. Each section fills in during its milestone.
 struct SettingsView: View {
+    let devices: DeviceMonitor
+
     enum Section: String, CaseIterable, Identifiable {
         case devices = "Devices"
         case scrolling = "Scrolling"
@@ -23,7 +26,7 @@ struct SettingsView: View {
 
         var comingIn: String? {
             switch self {
-            case .devices: "Connected mice and their details arrive in M1."
+            case .devices: nil
             case .scrolling: "Trackpad-grade scrolling and the Feel playground arrive in M2."
             case .buttons: "Button mapping and gestures arrive in M3."
             case .profiles: "Per-app, per-device and per-display profiles arrive in M6."
@@ -50,7 +53,9 @@ struct SettingsView: View {
 
     @ViewBuilder
     private func detail(for section: Section) -> some View {
-        if let comingIn = section.comingIn {
+        if section == .devices {
+            DevicesView(monitor: devices)
+        } else if let comingIn = section.comingIn {
             ContentUnavailableView(section.rawValue, systemImage: section.symbol, description: Text(comingIn))
         } else {
             AboutView()

@@ -1,0 +1,24 @@
+{
+  "id": "logitech-mx-master-3s",
+  "name": "MX Master 3S",
+  "brand": "Logitech",
+  "match": [
+    { "transport": "bluetooth", "vendorId": "0x046d", "productId": "0xb034" },
+    { "transport": "hidpp-receiver", "vendorId": "0x046d", "hidppName": "MX Master 3S" }
+  ],
+  "template": "productivity",
+  "illustration": "productivity-large",
+  "controls": [
+    { "id": "left", "kind": "button", "cgButton": 0 },
+    { "id": "right", "kind": "button", "cgButton": 1 },
+    { "id": "middle", "kind": "button", "cgButton": 2 },
+    { "id": "back", "kind": "button", "cgButton": 3 },
+    { "id": "forward", "kind": "button", "cgButton": 4 },
+    { "id": "gesture", "kind": "button", "hidppControlId": "0x00c3" },
+    { "id": "smartshift", "kind": "button", "hidppControlId": "0x00c4" },
+    { "id": "wheel", "kind": "wheel", "axis": "vertical", "freeSpin": true },
+    { "id": "thumbwheel", "kind": "wheel", "axis": "horizontal", "touch": true }
+  ],
+  "hidpp": { "protocol": "2.0", "expectFeatures": ["0x1b04", "0x2110", "0x2121", "0x2150", "0x2201", "0x1004"] },
+  "source": "PRD example + libratbag data/devices/logitech-MX-Master-3S.device (MIT); control IDs to be verified on the live device in M4"
+}

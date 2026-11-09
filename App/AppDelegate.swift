@@ -1,4 +1,6 @@
 import AppKit
+import DeviceDatabase
+import DeviceKit
 import InputCore
 import os
 
@@ -26,6 +28,14 @@ enum GlideStatus: Equatable {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let input = InputController()
     let permissions = PermissionMonitor()
+    let devices: DeviceMonitor = {
+        do {
+            return DeviceMonitor(database: try DeviceDatabase.bundled())
+        } catch {
+            Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "app").fault("Device database failed to load: \(String(describing: error), privacy: .public)")
+            return DeviceMonitor(database: DeviceDatabase(entries: []))
+        }
+    }()
     private(set) var pauseReason: PauseReason?
     private var steppedAside = false
 
@@ -37,8 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glide", size: NSSize(width: 540, height: 400)) { [permissions] in
         PermissionGuideView(monitor: permissions)
     }
-    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 720, height: 480)) {
-        SettingsView()
+    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 760, height: 520)) { [devices] in
+        SettingsView(devices: devices)
     }
 
     var status: GlideStatus {
@@ -75,6 +85,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         permissions.onChange = { [weak self] in self?.permissionsChanged() }
         permissions.startMonitoring()
+        // Device detection only reads from devices, so it runs in safe mode too.
+        devices.start()
 
         if let reason = decision.safeModeReason {
             pauseReason = .safeMode(reason)

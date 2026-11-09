@@ -4,9 +4,8 @@ Glide is a native macOS menu bar app (Swift 6, macOS 14+) that makes any mouse s
 
 ## Current milestone
 
-**M0 re-test pending.** The first M0 check passed without the event tap ever running, because Input Monitoring was never granted. Once the tap started, it crashed on the first event: a main-actor isolation trap in the tap callback. That's now fixed, with a regression test.
-
-M0 needs Ashik's re-test before M1 starts. M1 scope (PRD): detection, identification tiers 1 and 2, device list UI, hot-plug, receivers.
+**M1 Devices: built and waiting for Ashik's manual check** (`docs/testing.md`, M1 section).
+M0 passed its re-test on Nov 9, 2026 (commits `afef484`, `4005b7f`). M1 was verified live on the MX Master 3S over Bluetooth (HID++ 4.5, full feature list read). The G304's receiver path is unit-tested but not yet seen live.
 
 **Decision (Nov 9, 2026):** write our own HID++ transport and codec, with HID++ 1.0 and 2.0 and typed errors, from Logitech's public docs. LinearMouse and libratbag serve as fact references only, so nothing from them is copied.
 The architecture was approved on Nov 9, 2026 (`docs/ARCHITECTURE.md`, including upgrades 1–7).
@@ -72,6 +71,10 @@ These come from checking the repos on Nov 9, 2026.
 An Xcode app target (`App/`) is generated from `project.yml` by XcodeGen. Never hand-edit `Glide.xcodeproj`; run `make project`. All logic lives in one local package, `Packages/GlideKit`, with one module per responsibility and Swift Testing tests per module.
 
 Commands: `make project`, `make build`, `make run` (builds into `build/Glide.app` and launches it), `make test`, `make verify-signing`.
+
+Device data lives in `Packages/GlideKit/Sources/DeviceDatabase/Resources/`: hand-written files in `devices/`, generated files in `devices/libratbag/` (`scripts/import-libratbag.py`), and vendor names in `vendors/` (`scripts/build-vendor-lists.py`). Every file is validated by `make test`.
+
+Reading logs: use `/usr/bin/log` with the full path. In zsh, plain `log` is a shell built-in and silently does nothing.
 
 Extra modules beyond the PRD list:
 - `GlideModel`: shared value types that every module can use.
