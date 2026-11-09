@@ -3,36 +3,79 @@ import HIDPP
 import IOKit
 import os
 
-/// Runs every HID++ conversation for DeviceKit on one serial background queue. It never touches
-/// the main thread or the RT thread. Results are reported through callbacks, which the monitor
-/// hops onto the main thread.
+/// Runs every HID++ conversation on one serial background queue. It never touches the main thread or
+/// the RT thread. Results are reported through callbacks, which the monitor hops onto the main thread.
+///
+/// M1 used it to identify mice. From M4 it also keeps a long-lived `LogitechSession` per Logitech mouse
+/// that has settings Glide controls: direct (Bluetooth or wired) mice keep their channel open, and mice
+/// behind a receiver share the receiver's channel.
 final class LogitechProber: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "io.github.foreignerfromjupiter.Glide.hidpp-probe", qos: .utility)
+    let queue = DispatchQueue(label: "io.github.foreignerfromjupiter.Glide.hidpp-probe", qos: .utility)
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "hidpp")
     /// Open receiver channels, kept open for connection notifications. Only touched on `queue`.
     private var receiverChannels: [String: (channel: IOHIDChannel, family: LogitechReceiverFamily)] = [:]
     private var pendingSlotRefresh: [String: DispatchWorkItem] = [:]
+    /// Direct devices whose channel stays open for their session. Only touched on `queue`.
+    private var directChannels: [String: IOHIDChannel] = [:]
+    /// Sessions by device ID (the `PointingDevice.id`). Only touched on `queue`.
+    private var sessions: [String: LogitechSession] = [:]
+    /// Receiver slot sessions are found by device index when a notification comes in.
+    private let slotRoutes = SlotRoutes()
+    private var desired: [String: LogitechDesired] = [:]
+    private var lastActiveID: String?
+    private let journal: DivertJournal
+    private let backups: LogitechBackupStore
+    private let supportDirectory: URL
 
     var onDirectResult: (@Sendable (_ key: String, _ details: HIDPPDetails?) -> Void)?
     var onReceiverResult: (@Sendable (_ key: String, _ info: ReceiverInfo) -> Void)?
+    /// Logitech state for a device ID, or nil when its session ended.
+    var onLogitechState: (@Sendable (_ id: String, _ state: LogitechDeviceState?) -> Void)?
+
+    init(supportDirectory: URL) {
+        journal = DivertJournal(directory: supportDirectory)
+        backups = LogitechBackupStore(directory: supportDirectory)
+        self.supportDirectory = supportDirectory
+    }
+
+    /// Device IDs a previous run left with diverted controls (crash recovery, for the log).
+    var leftoverDiverts: [String] { Array(journal.all.keys) }
 
     // MARK: Direct devices (Bluetooth, wired)
 
-    /// Asks a direct Logitech device for its name, protocol version and feature list, then closes the channel.
+    /// Asks a direct Logitech device for its name, protocol version and feature list. If it has settings
+    /// Glide controls, the channel stays open and a session starts. Otherwise the channel closes.
     func probeDirect(key: String, service: io_service_t) {
         IOObjectRetain(service)
         queue.async { [self] in
             defer { IOObjectRelease(service) }
+            endSession(key)
+            directChannels.removeValue(forKey: key)?.close()
             guard let io = IOHIDChannel.open(service: service, label: "direct") else {
                 log.notice("HID++ channel unavailable for \(key, privacy: .public)")
                 onDirectResult?(key, nil)
                 return
             }
-            defer { io.close() }
             let endpoint = HIDPPEndpoint.direct(io.channel, timeout: 1.0)
             let details = readDetails(endpoint)
             log.info("Direct HID++ device \(key, privacy: .public): \(Self.summary(details), privacy: .public)")
             onDirectResult?(key, details)
+            if let details, Self.wantsSession(details) {
+                directChannels[key] = io
+                let session = LogitechSession(id: key, endpoint: endpoint, name: details.name)
+                io.channel.notificationHandler = { [weak session] report in session?.router.handle(report) }
+                startSession(session, features: details.features)
+                io.capture?.write(name: details.name ?? key, to: supportDirectory)
+            } else {
+                io.close()
+            }
+        }
+    }
+
+    func detachDirect(key: String) {
+        queue.async { [self] in
+            endSession(key)
+            directChannels.removeValue(forKey: key)?.close()
         }
     }
 
@@ -50,7 +93,10 @@ final class LogitechProber: @unchecked Sendable {
                 return
             }
             receiverChannels[key] = (io, family)
+            let routes = slotRoutes
             io.channel.notificationHandler = { [weak self] report in
+                // A device's own notifications (buttons, battery) go to its session first.
+                if let router = routes.router(receiver: key, slot: report.deviceIndex), router.handle(report) { return }
                 guard let event = ReceiverConnectionEvent(report) else { return }
                 self?.scheduleRefresh(key: key, reason: "slot \(event.slot) \(event.connected ? "connected" : "disconnected")")
             }
@@ -67,6 +113,7 @@ final class LogitechProber: @unchecked Sendable {
     func detachReceiver(key: String) {
         queue.async { [self] in
             pendingSlotRefresh.removeValue(forKey: key)?.cancel()
+            for slot in HIDPP.receiverSlots { endSession(Self.slotID(key, slot)) }
             receiverChannels.removeValue(forKey: key)?.channel.close()
         }
     }
@@ -94,16 +141,19 @@ final class LogitechProber: @unchecked Sendable {
         }
     }
 
+    static func slotID(_ receiverKey: String, _ slot: UInt8) -> String { "\(receiverKey)-slot\(slot)" }
+
     /// Must run on `queue`.
     private func readReceiver(key: String) {
         guard let (io, family) = receiverChannels[key] else { return }
         let receiver = HIDPPEndpoint.receiver(io.channel)
         var slots: [ReceiverSlotInfo] = []
         for slotNumber in HIDPP.receiverSlots {
+            let id = Self.slotID(key, slotNumber)
             var slot = ReceiverSlotInfo(slot: slotNumber)
             if family.supportsPairingRegisters {
                 // Pairing registers say who is paired, even if switched off.
-                guard let pairing = try? receiver.pairing(slot: slotNumber) else { continue }
+                guard let pairing = try? receiver.pairing(slot: slotNumber) else { endSession(id); continue }
                 slot.wirelessPID = pairing.wirelessPID
                 slot.kind = pairing.kind
                 slot.pairedName = try? receiver.pairedName(slot: slotNumber)
@@ -113,8 +163,16 @@ final class LogitechProber: @unchecked Sendable {
             if let details = readDetails(endpoint) {
                 slot.online = true
                 slot.hidpp = details
-            } else if !family.supportsPairingRegisters {
-                continue   // Bolt: no pairing registers, and no answer means nothing usable in this slot.
+                if (slot.kind.isPointing || slot.kind == .unknown), Self.wantsSession(details), sessions[id] == nil {
+                    // Reconnects of a live session come through its wireless-status event instead.
+                    let session = LogitechSession(id: id, endpoint: endpoint, name: details.name)
+                    slotRoutes.set(session.router, receiver: key, slot: slotNumber)
+                    startSession(session, features: details.features)
+                    io.capture?.write(name: "\(details.name ?? id) receiver", to: supportDirectory)
+                }
+            } else {
+                endSession(id)
+                if !family.supportsPairingRegisters { continue }   // Bolt: nothing usable in this slot.
             }
             slots.append(slot)
         }
@@ -124,6 +182,112 @@ final class LogitechProber: @unchecked Sendable {
             log.info("  slot \(slot.slot): wpid \(wpid, privacy: .public), kind \(String(describing: slot.kind), privacy: .public), paired name \(slot.pairedName ?? "-", privacy: .public), \(Self.summary(slot.hidpp), privacy: .public)")
         }
         onReceiverResult?(key, ReceiverInfo(family: family, status: .ready, slots: slots))
+    }
+
+    // MARK: Sessions
+
+    static func wantsSession(_ details: HIDPPDetails) -> Bool {
+        let interesting: [HIDPPFeature] = [.reprogControlsV4, .smartShift, .smartShiftEnhanced, .thumbWheel, .adjustableDPI,
+                                           .reportRate, .unifiedBattery, .batteryStatus]
+        return interesting.contains { details.has($0) }
+    }
+
+    /// Must run on `queue`.
+    private func startSession(_ session: LogitechSession, features: [UInt16]) {
+        sessions[session.id] = session
+        session.router.onBattery = { [weak self, weak session] reading in
+            self?.queue.async {
+                guard let self, let session, self.sessions[session.id] === session else { return }
+                session.setBattery(reading)
+                self.publish(session)
+            }
+        }
+        session.router.onReconnect = { [weak self, weak session] in
+            self?.queue.asyncAfter(deadline: .now() + 0.3) {
+                guard let self, let session, self.sessions[session.id] === session else { return }
+                self.log.info("\(session.id, privacy: .public): reconnected, applying settings again")
+                session.forgetDiverts()
+                session.readBattery()
+                session.apply(self.desired[session.id] ?? LogitechDesired(), journal: self.journal, backups: self.backups)
+                self.publish(session)
+            }
+        }
+        session.router.onWheelModeChanged = { [weak self, weak session] in
+            self?.queue.async {
+                guard let self, let session, self.sessions[session.id] === session else { return }
+                let before = session.state.wheel
+                session.readWheel()
+                if session.state.wheel != before { self.publish(session) }
+            }
+        }
+        session.router.onActivity = { [weak self, weak session] in
+            guard let id = session?.id else { return }
+            self?.queue.async { self?.lastActiveID = id }
+        }
+        session.attach(features: features, journal: journal, backups: backups)
+        session.apply(desired[session.id] ?? LogitechDesired(), journal: journal, backups: backups)
+        publish(session)
+    }
+
+    /// Must run on `queue`.
+    private func endSession(_ id: String) {
+        guard let session = sessions.removeValue(forKey: id) else { return }
+        session.router.releaseAll()
+        slotRoutes.remove(router: session.router)
+        onLogitechState?(id, nil)
+    }
+
+    private func publish(_ session: LogitechSession) {
+        onLogitechState?(session.id, session.state)
+    }
+
+    /// What every mouse should look like now. Applies right away; mice that connect later get it on connect.
+    func setDesired(_ all: [String: LogitechDesired]) {
+        queue.async { [self] in
+            desired = all
+            for (id, session) in sessions {
+                session.apply(all[id] ?? LogitechDesired(), journal: journal, backups: backups)
+                publish(session)
+            }
+        }
+    }
+
+    func restoreDefaults(id: String) {
+        queue.async { [self] in
+            guard let session = sessions[id] else { return }
+            desired[id]?.settings = .init()
+            session.restoreDefaults(backups: backups)
+            publish(session)
+        }
+    }
+
+    /// A Logitech action from a button: goes to the mouse that sent the last diverted input, or the first that can do it.
+    func perform(_ action: LogitechActionKind) {
+        queue.async { [self] in
+            let candidates = sessions.values.sorted { ($0.id == lastActiveID ? 0 : 1, $0.id) < ($1.id == lastActiveID ? 0 : 1, $1.id) }
+            switch action {
+            case .toggleWheelMode:
+                guard let session = candidates.first(where: \.hasWheel) else { return }
+                session.toggleWheelMode(backups: backups)
+                publish(session)
+            case .nextDPI:
+                guard let session = candidates.first(where: \.hasDPI) else { return }
+                session.nextDPI(backups: backups)
+                publish(session)
+            }
+        }
+    }
+
+    /// Quit and emergency off: give every control back to the mice, waiting at most `timeout`.
+    func releaseAllAndWait(timeout: TimeInterval) {
+        let done = DispatchSemaphore(value: 0)
+        queue.async { [self] in
+            for (id, session) in sessions {
+                session.apply((desired[id] ?? LogitechDesired()).releasingInput, journal: journal, backups: backups)
+            }
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + timeout)
     }
 
     // MARK: Shared
@@ -142,5 +306,28 @@ final class LogitechProber: @unchecked Sendable {
         details.name = try? endpoint.deviceName()
         details.features = (try? endpoint.features().map(\.id)) ?? []
         return details
+    }
+}
+
+/// Which Logitech action to perform (mirrors GlideModel's `LogitechAction` without the dependency on Codable).
+public enum LogitechActionKind: Sendable {
+    case toggleWheelMode, nextDPI
+}
+
+/// Receiver slot → session router, read on the receiver's input queue.
+private final class SlotRoutes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var routes: [String: SessionInputRouter] = [:]
+
+    func set(_ router: SessionInputRouter, receiver: String, slot: UInt8) {
+        lock.withLock { routes["\(receiver)#\(slot)"] = router }
+    }
+
+    func router(receiver: String, slot: UInt8) -> SessionInputRouter? {
+        lock.withLock { routes["\(receiver)#\(slot)"] }
+    }
+
+    func remove(router: SessionInputRouter) {
+        lock.withLock { routes = routes.filter { $0.value !== router } }
     }
 }

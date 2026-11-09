@@ -39,6 +39,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
         menu.addItem(disabled(statusLine))
         addDeviceLines(to: menu)
+        if app.optionsDetector.isRunning {
+            let item = disabled("Logi Options+ is running and may fight Glide")
+            item.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+            menu.addItem(item)
+        }
         menu.addItem(.separator())
 
         switch app.status {
@@ -81,7 +86,11 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         }
         for device in mice.prefix(4) {
             var text = "\(device.name) · \(device.connection.rawValue)"
-            if let battery = device.batteryPercent { text += " · \(battery)%" }
+            if let battery = app.devices.logitech[device.id]?.battery, !battery.text.isEmpty {
+                text += " · battery \(battery.text)"
+            } else if let battery = device.batteryPercent {
+                text += " · \(battery)%"
+            }
             if !device.isOnline { text += " · off" }
             if device.identification == .identifying { text += " · identifying…" }
             let item = disabled(text)

@@ -99,6 +99,11 @@ public final class TapSession: @unchecked Sendable {
             let result = handleScroll(event, ticks: start)
             finish(start: start)
             return result
+        case .leftMouseDown, .rightMouseDown, .leftMouseUp, .rightMouseUp:
+            shared.eventsSeen.increment()
+            adoptLatestSnapshot()
+            notePress(button: type == .leftMouseDown || type == .leftMouseUp ? 0 : 1,
+                      down: type == .leftMouseDown || type == .rightMouseDown)
         case .otherMouseDown, .otherMouseUp, .otherMouseDragged:
             shared.eventsSeen.increment()
             adoptLatestSnapshot()
@@ -111,6 +116,21 @@ public final class TapSession: @unchecked Sendable {
         }
         finish(start: start)
         return Unmanaged.passUnretained(event)
+    }
+
+    /// Live input for the settings diagram: one atomic store. Only the RT thread writes this mask.
+    @inline(__always)
+    private func notePress(button: Int64, down: Bool) {
+        guard button >= 0, button < 64 else { return }
+        let bit = UInt64(1) << UInt64(button)
+        let mask = shared.pressedButtons.load()
+        shared.pressedButtons.store(down ? mask | bit : mask & ~bit)
+    }
+
+    @inline(__always)
+    private func noteWheel(y: Double, x: Double) {
+        if y > 0 { shared.wheelUp.increment() } else if y < 0 { shared.wheelDown.increment() }
+        if x > 0 { shared.wheelLeft.increment() } else if x < 0 { shared.wheelRight.increment() }
     }
 
     @inline(__always)
@@ -156,10 +176,24 @@ public final class TapSession: @unchecked Sendable {
             )
         }
         if f.continuous != 0 || f.userData == ScrollGestureEvents.glideEventSourceUserData { return passed }
+        noteWheel(y: Double(f.lineY) + f.fixedY, x: Double(f.lineX) + f.fixedX)
+
+        // The diverted Logitech thumb wheel (M4): Glide made this event from HID++ input and already applied
+        // that mouse's reverse setting. It either scrolls horizontally or drives the thumb wheel's layer.
+        let fromThumbWheel = f.userData == DivertedInput.thumbWheelUserData
+        if fromThumbWheel {
+            let layer = snapshot._withUnsafeGuaranteedRef { $0.thumbWheelLayer }
+            let lines = wheelTickLines(line: f.lineX, fixed: f.fixedX)
+            if layer != 0, lines != 0, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }) {
+                buttonsRef._withUnsafeGuaranteedRef { $0.thumbWheelStep(layer: layer, lines: lines, ticks: ticks) }
+                return nil
+            }
+        }
 
         // Which mouse sent it? Only looked up when some mouse has its own settings.
-        let needsLookup = snapshot._withUnsafeGuaranteedRef { $0.needsSenderLookup }
+        let needsLookup = !fromThumbWheel && snapshot._withUnsafeGuaranteedRef { $0.needsSenderLookup }
         var flags = snapshot._withUnsafeGuaranteedRef { $0.defaultFlags }
+        if fromThumbWheel { flags = DeviceScrollFlags(rawValue: flags.rawValue & ~UInt8(1 << 2)) }   // reverseHorizontal
         if needsLookup {
             let sender: UInt64 = _unsafePerformance {
                 glide_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
@@ -220,22 +254,29 @@ public final class TapSession: @unchecked Sendable {
 
     /// Middle, back, forward and extra buttons (PRD F4, F5, F6). Left and right are never touched.
     /// Unbound buttons pass straight through.
+    ///
+    /// Virtual Logitech buttons (M4) arrive as events Glide posted itself, tagged `DivertedInput.buttonUserData`.
+    /// They go through the same recognizer, but are never passed on: apps must never see button 24+.
     @inline(__always)
     private func handleButton(type: CGEventType, event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
         let passed = Unmanaged.passUnretained(event)
-        guard !passThrough, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }),
-              let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
-        let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
-        guard snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) else { return passed }
         let eventBits = passed.toOpaque()
-
         let fields: (button: Int64, userData: Int64, dx: Int64, dy: Int64, location: CGPoint) = _unsafePerformance {
             let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
             return (e.getIntegerValueField(.mouseEventButtonNumber), e.getIntegerValueField(.eventSourceUserData),
                     e.getIntegerValueField(.mouseEventDeltaX), e.getIntegerValueField(.mouseEventDeltaY), e.location)
         }
         if fields.userData == ScrollGestureEvents.glideEventSourceUserData { return passed }
-        guard fields.button >= 2, fields.button < 32 else { return passed }
+        let virtual = fields.userData == DivertedInput.buttonUserData
+        // What "leave it alone" means for this event: virtual buttons are dropped instead.
+        let untouched: Unmanaged<CGEvent>? = virtual ? nil : passed
+        if type != .otherMouseDragged { notePress(button: fields.button, down: type == .otherMouseDown) }
+
+        guard !passThrough, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }),
+              let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return untouched }
+        let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
+        guard snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) else { return untouched }
+        guard fields.button >= 2, fields.button < 32 else { return untouched }
         let button = UInt8(truncatingIfNeeded: fields.button)
 
         let decision: ButtonRecognizer.Decision
@@ -256,10 +297,11 @@ public final class TapSession: @unchecked Sendable {
         }
         switch decision {
         case .pass:
-            return passed
+            return untouched
         case .swallow:
             return nil
         case .replaceWithDown:
+            if virtual { return nil }
             // This drag event becomes the button's press, so the app sees press, drags, release.
             _unsafePerformance { Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue().type = .otherMouseDown }
             return passed

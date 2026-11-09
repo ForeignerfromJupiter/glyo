@@ -42,13 +42,17 @@ public struct RuntimeConfig: Equatable, Sendable {
     public var precisionMask: UInt64
     public var turboMask: UInt64
     public var horizontalMask: UInt64
+    /// `WheelLayer.code` for the diverted thumb wheel, 0 = horizontal scrolling.
+    public var thumbWheelLayer: UInt8
     /// Action number N is `actions[N - 1]`. Only the main thread reads this.
     public var actions: [GlideAction]
 
     public init(passThrough: Bool, scroll: ScrollParameters = .natural, defaultFlags: DeviceScrollFlags = [.smooth],
                 deviceRules: [(senderID: UInt64, flags: DeviceScrollFlags)] = [],
                 buttons: [ButtonTriggers] = [], chords: [(a: UInt8, b: UInt8, action: UInt16)] = [],
-                precisionMask: UInt64 = 0, turboMask: UInt64 = 0, horizontalMask: UInt64 = 0, actions: [GlideAction] = []) {
+                precisionMask: UInt64 = 0, turboMask: UInt64 = 0, horizontalMask: UInt64 = 0, thumbWheelLayer: UInt8 = 0,
+                actions: [GlideAction] = []) {
+        self.thumbWheelLayer = thumbWheelLayer
         self.passThrough = passThrough
         self.scroll = scroll
         self.defaultFlags = defaultFlags
@@ -68,6 +72,7 @@ public struct RuntimeConfig: Equatable, Sendable {
             && a.buttons == b.buttons && a.actions == b.actions
             && a.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] } == b.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] }
             && a.precisionMask == b.precisionMask && a.turboMask == b.turboMask && a.horizontalMask == b.horizontalMask
+            && a.thumbWheelLayer == b.thumbWheelLayer
     }
 }
 
@@ -101,6 +106,7 @@ public final class RuntimeSnapshot: @unchecked Sendable {
     public let precisionMask: UInt64
     public let turboMask: UInt64
     public let horizontalMask: UInt64
+    public let thumbWheelLayer: UInt8
     /// Main thread only: action number N is `actions[N - 1]`.
     public let actions: [GlideAction]
 
@@ -118,6 +124,7 @@ public final class RuntimeSnapshot: @unchecked Sendable {
         precisionMask = config.precisionMask
         turboMask = config.turboMask
         horizontalMask = config.horizontalMask
+        thumbWheelLayer = config.thumbWheelLayer
         actions = config.actions
         hasButtonBindings = config.buttons.contains { $0.isBound } || chordCount > 0
         self.generation = generation

@@ -153,3 +153,46 @@ Setup: Logi Options+ quit. Run `make run`, then menu → Settings… → **Butto
 - [ ] ⌃⌥⌘G in the middle of a pan: the panning stops, the pointer is free, and all buttons work normally while paused.
 - [ ] Unassigned buttons behave exactly as before Glide.
 - [ ] The ⌥ debug menu still shows p99 well under 1000 µs.
+
+## M4 Logitech
+
+Setup: **uninstall Logi Options+ first** (Logitech's uninstaller, or drag `logioptionsplus` to the Bin and restart the Mac). Quitting isn't enough: its background agent restarts itself and takes over the same buttons and wheel. Then run `make run` and open menu → Settings…
+
+**No Options+, no fight**
+- [ ] After uninstalling and restarting, the menu bar menu does *not* show "Logi Options+ is running". (If you ever reinstall it, Glide shows a one-time warning and a line in the menu.)
+
+**The pictures (MX Master over Bluetooth)**
+- [ ] **Devices** page: a list of mice on the left, and on the right a drawing of the MX Master, a "What's happening" path (Mouse → Connection → Glide → Your apps) and a Logitech hardware box.
+- [ ] Press back, forward, middle, left and right: each part lights up on the drawing while held, and the Live list says what was pressed.
+- [ ] Turn the wheel: an arrow appears beside the wheel and the Live list counts the clicks. A dot runs along the "What's happening" path.
+- [ ] Press the gesture button (under your thumb) and rest your thumb on the thumb wheel: both light up too.
+- [ ] **Buttons** page: the drawing sits on top. Click a part of it, or just press the real button, and that button's settings appear below.
+
+**Battery and wheel**
+- [ ] The MX Master row, the Devices page and the menu bar menu all show the battery percentage (and "charging" when plugged in).
+- [ ] Logitech hardware → Wheel: pick **Free-spin**, then **Ratchet**, then **SmartShift (auto)**. The wheel physically changes each time. The Live list says "Wheel switched to …".
+- [ ] In SmartShift mode, move the "Free-spin kicks in" slider to the right: you need a harder flick before the wheel spins free.
+- [ ] Pointer speed (DPI): drag the slider and let go. The pointer gets faster or slower right away.
+
+**Gesture button and SmartShift button (Buttons page)**
+- [ ] Gesture button → Click: Mission Control. Pressing it opens Mission Control.
+- [ ] Gesture button → turn on **Click and drag for gestures**. Hold it and move the mouse up, down, left, right: the four actions run, and the pointer stays still while you do it.
+- [ ] Gesture button → **Hold and move to pan**: hold it and move. The page pans and glides, like the middle button in M3.
+- [ ] SmartShift button → Click: Logitech → **Switch ratchet / free-spin**. It still switches the wheel. Then set Double-click to something else: both work.
+- [ ] Chord: add **Gesture button + Back button** → anything. It works.
+
+**Thumb wheel**
+- [ ] Thumb wheel touch → "While your thumb rests on the thumb wheel, the main wheel does": **Zoom**. Rest your thumb on the thumb wheel and turn the main wheel: pinch-zoom in Preview or Maps. Lift your thumb: normal scrolling.
+- [ ] Turning the thumb wheel still scrolls sideways, smoothly. **Check the direction:** it should go the same way as before Glide took the thumb wheel over. If it's backwards, tell me.
+- [ ] Thumb wheel section → "Turning the thumb wheel": **Volume**. The thumb wheel now changes the volume. Set it back to "Scrolls sideways".
+
+**Safety**
+- [ ] With the gesture button set to Mission Control, press ⌃⌥⌘G (emergency off). The gesture button stops doing anything Glide-related, and the wheel and thumb wheel work normally. Press ⌃⌥⌘G again and it works again.
+- [ ] Quit Glide from the menu. The thumb wheel scrolls sideways normally, without Glide.
+- [ ] Crash test: with the gesture button set, run `pkill -9 Glide` in Terminal (a hard crash). The thumb wheel may stop scrolling until Glide starts again. Run `make run`: within a few seconds everything works normally again.
+- [ ] Turn the mouse off and on: after a few seconds the gesture button and thumb wheel settings work again by themselves.
+- [ ] Logitech hardware → **Restore Device Defaults…** puts the wheel mode and DPI back to how they were before Glide first changed them.
+
+**G304 (Lightspeed receiver)**
+- [ ] Devices → G304: the battery shows (Logitech reports it in rough steps, like 90% then 50%).
+- [ ] DPI slider and Report rate (125 to 1000 Hz) change the mouse. If the box says "The mouse kept … DPI. It may be using its onboard profile", tell me: that's the G304's built-in profile mode, and the fix belongs to v2.

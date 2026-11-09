@@ -15,12 +15,17 @@ import os
 @Observable
 public final class DeviceMonitor {
     public private(set) var devices: [PointingDevice] = []
+    /// Logitech hardware state by device ID (M4). Kept apart from `devices`, so a battery update
+    /// doesn't rebuild the RT snapshot.
+    public private(set) var logitech: [String: LogitechDeviceState] = [:]
     /// Called after the device list changes (the app rebuilds the RT snapshot then).
     @ObservationIgnored public var onChange: (() -> Void)?
+    /// Called when a Logitech mouse's hardware state changes: device ID, old state, new state.
+    @ObservationIgnored public var onLogitechChange: ((String, LogitechDeviceState?, LogitechDeviceState?) -> Void)?
 
     @ObservationIgnored private let database: DeviceDatabase
     @ObservationIgnored private let discovery = HIDDiscovery()
-    @ObservationIgnored private let prober = LogitechProber()
+    @ObservationIgnored private let prober: LogitechProber
     @ObservationIgnored private var records: [UInt64: HIDDeviceRecord] = [:]
     @ObservationIgnored private var directHIDPP: [String: HIDPPDetails] = [:]
     @ObservationIgnored private var directProbing: Set<String> = []
@@ -33,8 +38,33 @@ public final class DeviceMonitor {
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
     @ObservationIgnored private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "devices")
 
-    public init(database: DeviceDatabase) {
+    /// - Parameter supportDirectory: where the crash-safe divert note and device backups live.
+    public init(database: DeviceDatabase, supportDirectory: URL) {
         self.database = database
+        prober = LogitechProber(supportDirectory: supportDirectory)
+    }
+
+    // MARK: Logitech (M4)
+
+    /// What each Logitech mouse should look like. Applied on the HID++ queue, and again whenever a mouse connects.
+    public func setLogitechDesired(_ desired: [String: LogitechDesired]) {
+        prober.setDesired(desired)
+    }
+
+    public func restoreLogitechDefaults(deviceID: String) {
+        prober.restoreDefaults(id: deviceID)
+    }
+
+    public func performLogitech(_ action: LogitechActionKind) {
+        prober.perform(action)
+    }
+
+    /// Quit: hand every diverted control back to the mice before Glide exits (bounded wait).
+    /// Device IDs a previous run left with controls taken over (they're released when each mouse connects).
+    public var leftoverDiverts: [String] { prober.leftoverDiverts }
+
+    public func releaseLogitechInputAndWait() {
+        prober.releaseAllAndWait(timeout: 1.5)
     }
 
     /// Mice you can configure, without Apple devices.
@@ -46,6 +76,15 @@ public final class DeviceMonitor {
         }
         prober.onReceiverResult = { [weak self] key, info in
             Task { @MainActor in self?.receiverResult(key: key, info: info) }
+        }
+        prober.onLogitechState = { [weak self] id, state in
+            Task { @MainActor in
+                guard let self else { return }
+                let old = self.logitech[id]
+                guard old != state else { return }
+                self.logitech[id] = state
+                self.onLogitechChange?(id, old, state)
+            }
         }
         discovery.onAdded = { [weak self] record, service in
             IOObjectRetain(service)
@@ -124,6 +163,7 @@ public final class DeviceMonitor {
             directHIDPP.removeValue(forKey: key)
             directProbing.remove(key)
             directProbed.remove(key)
+            prober.detachDirect(key: key)
             prober.detachReceiver(key: key)
             receivers.removeValue(forKey: key)
             attachedReceivers.remove(key)

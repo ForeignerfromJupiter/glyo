@@ -1,0 +1,240 @@
+import CoreGraphics
+import Foundation
+import GlideModel
+import HIDPP
+
+/// Turns diverted HID++ input (Logitech buttons, raw movement, thumb wheel) into ordinary mouse events
+/// tagged for Glide, posted at the HID level. Glide's own event tap then handles them exactly like real
+/// buttons and wheels: the same recognizer, gestures, chords and smooth scrolling (see TapSession).
+///
+/// Runs on the HID++ input queue. Never on the RT thread.
+enum DivertedEventPoster {
+    static func button(_ number: Int, down: Bool) {
+        let location = CGEvent(source: nil)?.location ?? .zero
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: down ? .otherMouseDown : .otherMouseUp,
+                                  mouseCursorPosition: location, mouseButton: CGMouseButton(rawValue: UInt32(number)) ?? .center) else { return }
+        event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(number))
+        event.setIntegerValueField(.eventSourceUserData, value: DivertedInput.buttonUserData)
+        event.post(tap: .cghidEventTap)
+    }
+
+    /// Raw movement while a diverted button is held (the pointer itself stays still).
+    static func drag(_ number: Int, dx: Int, dy: Int) {
+        let location = CGEvent(source: nil)?.location ?? .zero
+        guard let event = CGEvent(mouseEventSource: nil, mouseType: .otherMouseDragged,
+                                  mouseCursorPosition: location, mouseButton: CGMouseButton(rawValue: UInt32(number)) ?? .center) else { return }
+        event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(number))
+        event.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx))
+        event.setIntegerValueField(.mouseEventDeltaY, value: Int64(dy))
+        event.setIntegerValueField(.eventSourceUserData, value: DivertedInput.buttonUserData)
+        event.post(tap: .cghidEventTap)
+    }
+
+    /// One horizontal wheel step from the thumb wheel. If Glide's tap is ever out of the way, this is
+    /// still a normal sideways scroll, so nothing breaks.
+    static func thumbWheelStep(_ direction: Int32) {
+        guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: direction, wheel3: 0) else { return }
+        event.setIntegerValueField(.eventSourceUserData, value: DivertedInput.thumbWheelUserData)
+        event.post(tap: .cghidEventTap)
+    }
+}
+
+/// Routes one Logitech device's HID++ notifications. Notifications arrive on the HID input queue, and
+/// setup happens on the HID++ work queue, so the small amount of shared state sits behind a lock.
+/// Neither queue is the RT thread.
+final class SessionInputRouter: @unchecked Sendable {
+    struct Config: Equatable {
+        var reprogIndex: UInt8?
+        var thumbIndex: UInt8?
+        var batteryIndex: UInt8?
+        var unifiedBatteryIndex: UInt8?
+        var unifiedHasPercent = false
+        var wirelessIndex: UInt8?
+        var hiResIndex: UInt8?
+        /// Diverted thumb wheel units per native wheel step.
+        var thumbUnitsPerStep = 1
+        /// +1 or -1: which way positive rotation scrolls (includes the user's "reverse" setting).
+        var thumbSign: Int32 = -1
+    }
+
+    private let lock = NSLock()
+    private var config = Config()
+    private var held: [UInt16] = []
+    private var touching = false
+    private var accumulator = 0
+
+    var onBattery: (@Sendable (BatteryReading) -> Void)?
+    var onReconnect: (@Sendable () -> Void)?
+    var onWheelModeChanged: (@Sendable () -> Void)?
+    var onActivity: (@Sendable () -> Void)?
+
+    func configure(_ change: (inout Config) -> Void) {
+        lock.withLock { change(&config) }
+    }
+
+    /// Forget held buttons (after pause or reconnect), releasing any that were down.
+    func releaseAll() {
+        let (buttons, wasTouching): ([UInt16], Bool) = lock.withLock {
+            defer { held = []; touching = false; accumulator = 0 }
+            return (held, touching)
+        }
+        for cid in buttons { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: false) } }
+        if wasTouching { DivertedEventPoster.button(VirtualButton.thumbTouch, down: false) }
+    }
+
+    /// Returns true when the report was a notification this device handles.
+    @discardableResult
+    func handle(_ report: HIDPPReport) -> Bool {
+        guard report.softwareIDNibble == 0 else { return false }   // events carry software ID 0
+        let c = lock.withLock { config }
+        let index = report.subID
+        let event = report.function
+        let p = report.parameters
+
+        if index == c.reprogIndex {
+            if event == 0 {
+                let now = ReprogControls.parseDivertedButtons(p)
+                let (pressed, released): ([UInt16], [UInt16]) = lock.withLock {
+                    defer { held = now }
+                    return (now.filter { !held.contains($0) }, held.filter { !now.contains($0) })
+                }
+                for cid in released { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: false) } }
+                for cid in pressed { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: true) } }
+                onActivity?()
+                return true
+            }
+            if event == 1, let move = ReprogControls.parseRawXY(p) {
+                let first = lock.withLock { held.first }
+                if let first, let n = VirtualButton.number(forControlID: first) { DivertedEventPoster.drag(n, dx: move.dx, dy: move.dy) }
+                return true
+            }
+            return true
+        }
+        if index == c.thumbIndex, event == 0, let e = ThumbWheel.Event.parse(p) {
+            let (touchChanged, steps): (Bool?, Int) = lock.withLock {
+                var changed: Bool?
+                if e.touch != touching { touching = e.touch; changed = e.touch }
+                accumulator += e.rotation
+                let per = max(c.thumbUnitsPerStep, 1)
+                let whole = accumulator / per   // rounds toward zero, keeping the remainder for next time
+                accumulator -= whole * per
+                if e.phase == .stop || e.phase == .inactive { accumulator = 0 }
+                return (changed, whole)
+            }
+            if let down = touchChanged { DivertedEventPoster.button(VirtualButton.thumbTouch, down: down) }
+            if steps != 0 {
+                let direction: Int32 = steps > 0 ? c.thumbSign : -c.thumbSign
+                for _ in 0..<min(abs(steps), 8) { DivertedEventPoster.thumbWheelStep(direction) }
+            }
+            onActivity?()
+            return true
+        }
+        if index == c.unifiedBatteryIndex, event == 0, let b = BatteryReading.parseUnified(p, hasPercent: c.unifiedHasPercent) {
+            onBattery?(b)
+            return true
+        }
+        if index == c.batteryIndex, event == 0, let b = BatteryReading.parseBatteryStatus(p) {
+            onBattery?(b)
+            return true
+        }
+        if index == c.wirelessIndex, event == 0 {
+            // The mouse reconnected (or woke) and forgot every temporary divert.
+            lock.withLock { held = []; touching = false; accumulator = 0 }
+            onReconnect?()
+            return true
+        }
+        if index == c.hiResIndex, event == 1 {
+            onWheelModeChanged?()
+            return true
+        }
+        return false
+    }
+}
+
+/// "Diverts active" note (upgrade 2). Written before Glide takes over anything on a mouse, cleared after
+/// it gives it back. If Glide crashes, the next launch releases whatever is listed before doing anything else.
+final class DivertJournal: @unchecked Sendable {
+    struct Entry: Codable, Equatable {
+        var controls: [UInt16] = []
+        var thumbWheel = false
+        var isEmpty: Bool { controls.isEmpty && !thumbWheel }
+    }
+
+    private let url: URL
+    private let lock = NSLock()
+    private var entries: [String: Entry]
+
+    init(directory: URL) {
+        url = directory.appendingPathComponent("diverts-active.json")
+        entries = (try? JSONDecoder().decode([String: Entry].self, from: Data(contentsOf: url))) ?? [:]
+    }
+
+    func entry(for id: String) -> Entry? { lock.withLock { entries[id] } }
+    var all: [String: Entry] { lock.withLock { entries } }
+
+    /// Records the full set for one device. Synchronous on purpose: the note must be on disk before the divert.
+    func set(_ entry: Entry, for id: String) {
+        lock.withLock {
+            guard entries[id] != entry else { return }
+            entries[id] = entry.isEmpty ? nil : entry
+            if entries.isEmpty {
+                try? FileManager.default.removeItem(at: url)
+            } else {
+                try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? JSONEncoder().encode(entries).write(to: url, options: .atomic)
+            }
+        }
+    }
+}
+
+/// The values a mouse had before Glide first changed them (PRD: back up, offer "Restore device defaults").
+final class LogitechBackupStore: @unchecked Sendable {
+    struct Backup: Codable, Equatable {
+        var wheelMode: UInt8?
+        var autoDisengage: UInt8?
+        var torque: UInt8?
+        var dpi: Int?
+        var reportRateMs: Int?
+    }
+
+    private let url: URL
+    private let lock = NSLock()
+    private var backups: [String: Backup]
+
+    init(directory: URL) {
+        url = directory.appendingPathComponent("logitech-backups.json")
+        backups = (try? JSONDecoder().decode([String: Backup].self, from: Data(contentsOf: url))) ?? [:]
+    }
+
+    func backup(for key: String) -> Backup? { lock.withLock { backups[key] } }
+
+    /// Fills in only fields that aren't backed up yet, so the first original value is the one kept.
+    func record(for key: String, _ fill: (inout Backup) -> Void) {
+        lock.withLock {
+            var b = backups[key] ?? Backup()
+            fill(&b)
+            guard backups[key] != b else { return }
+            backups[key] = b
+            save()
+        }
+    }
+
+    func remove(_ key: String) {
+        lock.withLock {
+            backups[key] = nil
+            save()
+        }
+    }
+
+    private func save() {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(backups).write(to: url, options: .atomic)
+    }
+}
+
+/// Developer self-test (launch with `-GlideSelfTest YES`): posts the same tagged events a diverted
+/// Logitech button and thumb wheel produce, so the app can check its own tap receives them.
+public enum DivertedInputSelfTest {
+    public static func postButton(_ number: Int, down: Bool) { DivertedEventPoster.button(number, down: down) }
+    public static func postThumbStep(_ direction: Int32) { DivertedEventPoster.thumbWheelStep(direction) }
+}

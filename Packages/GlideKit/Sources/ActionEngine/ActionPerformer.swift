@@ -10,6 +10,9 @@ import os
 public final class ActionPerformer {
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "actions")
 
+    /// Logitech hardware actions go to DeviceKit, which talks to the mouse (set by the app).
+    public var onLogitechAction: ((LogitechAction) -> Void)?
+
     public init() {}
 
     public func perform(_ action: GlideAction) {
@@ -35,6 +38,8 @@ public final class ActionPerformer {
             run("/usr/bin/osascript", ["-e", source])
         case let .shellCommand(command):
             run("/bin/zsh", ["-c", command])
+        case let .logitech(action):
+            onLogitechAction?(action)
         }
     }
 

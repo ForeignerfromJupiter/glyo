@@ -10,6 +10,8 @@ public enum GlideAction: Codable, Equatable, Hashable, Sendable {
     case appleShortcut(name: String)
     case appleScript(source: String)
     case shellCommand(String)
+    /// Logitech hardware actions (M4), performed over HID++ on the mouse that's in use.
+    case logitech(LogitechAction)
 
     public var title: String {
         switch self {
@@ -22,6 +24,7 @@ public enum GlideAction: Codable, Equatable, Hashable, Sendable {
         case let .appleShortcut(name): "Shortcut “\(name)”"
         case .appleScript: "AppleScript"
         case .shellCommand: "Shell command"
+        case let .logitech(a): a.title
         }
     }
 }
@@ -248,3 +251,18 @@ public struct ButtonTriggers: Equatable, Sendable {
     }
 }
 
+
+/// Things only a Logitech mouse can do, sent to it over HID++.
+public enum LogitechAction: String, Codable, CaseIterable, Hashable, Sendable {
+    /// Switch the wheel between ratchet and free-spin (what the SmartShift button normally does).
+    case toggleWheelMode
+    /// Step to the next DPI value (wraps around).
+    case nextDPI
+
+    public var title: String {
+        switch self {
+        case .toggleWheelMode: "Switch ratchet / free-spin"
+        case .nextDPI: "Next DPI step"
+        }
+    }
+}

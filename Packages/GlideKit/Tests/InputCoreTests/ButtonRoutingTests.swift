@@ -60,6 +60,40 @@ import Testing
         withExtendedLifetime(publisher) {}
     }
 
+    /// M4: a diverted Logitech button arrives as an event Glide posted itself. It goes through the
+    /// recognizer like any button, and is never passed on to apps, bound or not.
+    @MainActor @Test func virtualLogitechButtonsNeverReachApps() {
+        var settings = GlideSettings()
+        settings.buttons = [ButtonBinding(button: VirtualButton.gesture, click: .system(.missionControl))]
+        let (session, shared, _, publisher) = makeSession(settings)
+        func virtual(_ type: CGEventType, _ number: Int) -> CGEvent {
+            let e = mouse(type, button: Int64(number))
+            e.setIntegerValueField(.eventSourceUserData, value: DivertedInput.buttonUserData)
+            return e
+        }
+        #expect(session.handle(type: .otherMouseDown, event: virtual(.otherMouseDown, VirtualButton.gesture)) == nil)
+        #expect(shared.pressedButtons.load() & (1 << UInt64(VirtualButton.gesture)) != 0, "the diagram sees it held")
+        #expect(session.handle(type: .otherMouseUp, event: virtual(.otherMouseUp, VirtualButton.gesture)) == nil)
+        var messages: [ActionMessage] = []
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.count == 1)
+        // An unbound virtual button (settings window preview) is swallowed too.
+        #expect(session.handle(type: .otherMouseDown, event: virtual(.otherMouseDown, VirtualButton.thumbTouch)) == nil)
+        #expect(session.handle(type: .otherMouseUp, event: virtual(.otherMouseUp, VirtualButton.thumbTouch)) == nil)
+        withExtendedLifetime(publisher) {}
+    }
+
+    @MainActor @Test func pressedMaskTracksRealButtons() {
+        let (session, shared, _, publisher) = makeSession(GlideSettings())
+        _ = session.handle(type: .leftMouseDown, event: mouse(.leftMouseDown, button: 0))
+        _ = session.handle(type: .otherMouseDown, event: mouse(.otherMouseDown, button: 3))
+        #expect(shared.pressedButtons.load() == 0b1001)
+        _ = session.handle(type: .leftMouseUp, event: mouse(.leftMouseUp, button: 0))
+        _ = session.handle(type: .otherMouseUp, event: mouse(.otherMouseUp, button: 3))
+        #expect(shared.pressedButtons.load() == 0)
+        withExtendedLifetime(publisher) {}
+    }
+
     @Test func messagesRoundTrip() {
         let m = ActionMessage(generation: 0x1234_5678, action: 513, layer: 4, direction: -1)
         #expect(ActionMessage(packed: m.packed) == m)

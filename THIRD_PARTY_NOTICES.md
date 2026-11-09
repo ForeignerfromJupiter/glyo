@@ -132,6 +132,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 - **LinearMouse** (MIT, https://github.com/linearmouse/linearmouse @ `93d38f1981427fde98ceca105c794dae32c58b7e`): Logitech receiver product IDs by family, HID++ 1.0 receiver register layouts (0x00, 0x02, 0xB5) and reply-addressing behaviour. Glide's HID++ module is written independently from Logitech's public HID++ documentation.
 - **libratbag** (MIT): HID++ 1.0 and 2.0 error code values, cross-checked against `src/hidpp-generic.h`.
+- **M4 HID++ feature layouts** (Reprog Controls V4, SmartShift, hi-res wheel, thumb wheel, adjustable DPI, battery, report rate): written from Logitech's published HID++ 2.0 feature documents, with gaps filled from facts in LinearMouse (MIT, same commit), libratbag (MIT, `8235b5bb6032dea15901ab58a8218956f4494d08`) and the `openlogi-hid` crate (MIT OR Apache-2.0). Sources per fact are in `docs/hidpp-feature-notes.md`. No code from any of them is in Glide.
 - **LinearMouse DockKit** (MIT, `Modules/DockKit` @ `93d38f1981427fde98ceca105c794dae32c58b7e`): the `CoreDockSendNotification` function name and its four notification names (Mission Control, App Exposé, Launchpad, Show Desktop). Glide's `DockActions.swift` is its own code, which looks the function up at runtime.
 
 ---

@@ -44,7 +44,7 @@ let package = Package(
         .testTarget(name: "GlideModelTests", dependencies: ["GlideModel"]),
         .testTarget(name: "HIDPPTests", dependencies: ["HIDPP"]),
         .testTarget(name: "DeviceDatabaseTests", dependencies: ["DeviceDatabase"], resources: [.copy("Fixtures")]),
-        .testTarget(name: "DeviceKitTests", dependencies: ["DeviceKit", "DeviceDatabase", "HIDPP"]),
+        .testTarget(name: "DeviceKitTests", dependencies: ["DeviceKit", "DeviceDatabase", "HIDPP", "GlideModel"], resources: [.copy("Fixtures")]),
         .testTarget(name: "ScrollEngineTests", dependencies: ["ScrollEngine"]),
         .testTarget(name: "ActionEngineTests", dependencies: ["ActionEngine"]),
         .testTarget(name: "GestureEmulationTests", dependencies: ["GestureEmulation"]),

@@ -9,7 +9,9 @@ public enum HIDPPFeature: UInt16, CaseIterable, Sendable {
     case unifiedBattery = 0x1004
     case changeHost = 0x1814
     case reprogControlsV4 = 0x1B04
+    case wirelessStatus = 0x1D4B
     case smartShift = 0x2110
+    case smartShiftEnhanced = 0x2111
     case hiResWheel = 0x2121
     case thumbWheel = 0x2150
     case adjustableDPI = 0x2201
@@ -28,7 +30,9 @@ public enum HIDPPFeature: UInt16, CaseIterable, Sendable {
         case .unifiedBattery: "Unified battery"
         case .changeHost: "Easy-Switch (change host)"
         case .reprogControlsV4: "Reprogrammable controls"
+        case .wirelessStatus: "Wireless status"
         case .smartShift: "SmartShift"
+        case .smartShiftEnhanced: "SmartShift with torque"
         case .hiResWheel: "Hi-res wheel"
         case .thumbWheel: "Thumb wheel"
         case .adjustableDPI: "Adjustable DPI"

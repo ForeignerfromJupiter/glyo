@@ -138,11 +138,14 @@ public struct DeviceScrollSettings: Codable, Equatable, Sendable {
     public var smoothScrolling: Bool
     public var reverseVertical: Bool
     public var reverseHorizontal: Bool
+    /// Logitech hardware settings (M4). Nil until the user changes one.
+    public var logitech: LogitechSettings?
 
-    public init(smoothScrolling: Bool = true, reverseVertical: Bool = false, reverseHorizontal: Bool = false) {
+    public init(smoothScrolling: Bool = true, reverseVertical: Bool = false, reverseHorizontal: Bool = false, logitech: LogitechSettings? = nil) {
         self.smoothScrolling = smoothScrolling
         self.reverseVertical = reverseVertical
         self.reverseHorizontal = reverseHorizontal
+        self.logitech = logitech
     }
 
     public static let `default` = DeviceScrollSettings()
@@ -182,14 +185,17 @@ public struct GlideSettings: Codable, Equatable, Sendable {
     /// Button triggers by button number (M3). Per-device and per-app layers arrive with Profiles in M6.
     public var buttons: [ButtonBinding]
     public var chords: [ChordBinding]
+    /// What a diverted thumb wheel does (PRD F3). Nil = scroll horizontally, which needs no divert.
+    public var thumbWheel: WheelLayer?
 
     public init(scrolling: Scrolling = Scrolling(), devices: [String: DeviceScrollSettings] = [:],
-                buttons: [ButtonBinding] = [], chords: [ChordBinding] = []) {
+                buttons: [ButtonBinding] = [], chords: [ChordBinding] = [], thumbWheel: WheelLayer? = nil) {
         version = Self.currentVersion
         self.scrolling = scrolling
         self.devices = devices
         self.buttons = buttons
         self.chords = chords
+        self.thumbWheel = thumbWheel
     }
 
     public init(from decoder: Decoder) throws {
@@ -199,6 +205,12 @@ public struct GlideSettings: Codable, Equatable, Sendable {
         devices = try c.decodeIfPresent([String: DeviceScrollSettings].self, forKey: .devices) ?? [:]
         buttons = try c.decodeIfPresent([ButtonBinding].self, forKey: .buttons) ?? []
         chords = try c.decodeIfPresent([ChordBinding].self, forKey: .chords) ?? []
+        thumbWheel = try c.decodeIfPresent(WheelLayer.self, forKey: .thumbWheel)
+    }
+
+    /// Logitech settings for one mouse (empty if never changed).
+    public func logitech(for id: String) -> LogitechSettings {
+        devices[id]?.logitech ?? LogitechSettings()
     }
 
     public func binding(for button: Int) -> ButtonBinding {
@@ -262,6 +274,7 @@ public struct GlideSettings: Codable, Equatable, Sendable {
             precisionMask: scrolling.modifiers.precision?.flag ?? 0,
             turboMask: scrolling.modifiers.turbo?.flag ?? 0,
             horizontalMask: scrolling.modifiers.horizontal?.flag ?? 0,
+            thumbWheelLayer: thumbWheel?.code ?? 0,
             actions: actions
         )
     }

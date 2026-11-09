@@ -6,6 +6,8 @@ struct SettingsView: View {
     let devices: DeviceMonitor
     let store: SettingsStore
     let recorder: ReferenceRecorder
+    let live: LiveInput
+    let runtime: RuntimeStatus
 
     enum Section: String, CaseIterable, Identifiable {
         case devices = "Devices"
@@ -37,7 +39,9 @@ struct SettingsView: View {
         }
     }
 
-    @State private var selection: Section? = .devices
+    /// Which page opens first (developer launch argument, see AppDelegate).
+    nonisolated(unsafe) static var initialSection: Section = .devices
+    @State private var selection: Section? = SettingsView.initialSection
 
     var body: some View {
         NavigationSplitView {
@@ -56,11 +60,11 @@ struct SettingsView: View {
     @ViewBuilder
     private func detail(for section: Section) -> some View {
         if section == .devices {
-            DevicesView(monitor: devices)
+            DevicesView(monitor: devices, store: store, live: live, runtime: runtime)
         } else if section == .scrolling {
             ScrollingView(store: store, devices: devices, recorder: recorder)
         } else if section == .buttons {
-            ButtonsView(store: store, devices: devices)
+            ButtonsView(store: store, devices: devices, live: live)
         } else if let comingIn = section.comingIn {
             ContentUnavailableView(section.rawValue, systemImage: section.symbol, description: Text(comingIn))
         } else {

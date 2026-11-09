@@ -20,5 +20,5 @@
     { "id": "thumbwheel", "kind": "wheel", "axis": "horizontal", "touch": true }
   ],
   "hidpp": { "protocol": "2.0", "expectFeatures": ["0x1b04", "0x2110", "0x2121", "0x2150", "0x2201", "0x1004"] },
-  "source": "PRD example + libratbag data/devices/logitech-MX-Master-3S.device (MIT); control IDs to be verified on the live device in M4"
+  "source": "PRD example + libratbag data/devices/logitech-MX-Master-3S.device (MIT); control IDs 0x00c3 and 0x00c4 verified on the live device in M4 (Nov 9, 2026)"
 }

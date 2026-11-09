@@ -106,6 +106,7 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         var workTail = 0
         var deadlineTimer: UnsafeMutableRawPointer?
         var workTimer: UnsafeMutableRawPointer?
+        var idleTimer: UnsafeMutableRawPointer?
         var zoomActive = false
         var pointerFrozen = false
         var ready = false
@@ -154,12 +155,17 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         let drain = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, .greatestFiniteMagnitude, 1e9, 0, 0) { [weak self] _ in
             self?.drainWork()
         }
-        guard let deadline, let drain else { return }
+        let idle = CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault, .greatestFiniteMagnitude, 1e9, 0, 0) { [weak self] _ in
+            self?.thumbZoomIdle()
+        }
+        guard let deadline, let drain, let idle else { return }
         CFRunLoopAddTimer(CFRunLoopGetCurrent(), deadline, .commonModes)
         CFRunLoopAddTimer(CFRunLoopGetCurrent(), drain, .commonModes)
-        timers = [deadline, drain]
+        CFRunLoopAddTimer(CFRunLoopGetCurrent(), idle, .commonModes)
+        timers = [deadline, drain, idle]
         state.pointee.deadlineTimer = Unmanaged.passUnretained(deadline).toOpaque()
         state.pointee.workTimer = Unmanaged.passUnretained(drain).toOpaque()
+        state.pointee.idleTimer = Unmanaged.passUnretained(idle).toOpaque()
         state.pointee.ready = true
     }
 
@@ -210,6 +216,18 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         state.pointee.heldButton = result.1
         apply(output, ticks: ticks)
         return output.decision
+    }
+
+    /// One step of the diverted thumb wheel's layer (PRD F3). Zoom from the thumb wheel has no button
+    /// release to end it, so it ends after a short pause instead.
+    @inline(__always)
+    func thumbWheelStep(layer: UInt8, lines: Double, ticks: UInt64) {
+        perform(.wheel(layer: layer, lines: lines), ticks: ticks)
+        if layer == WheelLayerCode.zoom, let timer = state.pointee.idleTimer {
+            _unsafePerformance {
+                CFRunLoopTimerSetNextFireDate(Unmanaged<CFRunLoopTimer>.fromOpaque(timer).takeUnretainedValue(), CFAbsoluteTimeGetCurrent() + 0.25)
+            }
+        }
     }
 
     /// Returns true if a held button turned the wheel into a layer (the scroll event is then swallowed).
@@ -301,6 +319,13 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         apply(output, ticks: now)
     }
 
+    private func thumbZoomIdle() {
+        // A held button's zoom layer ends with the button, so leave that one alone.
+        guard state.pointee.heldButton == 0 else { return }
+        drainWork()
+        run(.zoomEnd)
+    }
+
     private func drainWork() {
         while state.pointee.workTail != state.pointee.workHead {
             let item = work[state.pointee.workTail]
@@ -312,6 +337,8 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     private func run(_ item: Work) {
         switch item {
         case let .click(button, location):
+            // A virtual Logitech button has nothing to replay: apps never see those.
+            if VirtualButton.isVirtual(Int(button)) { return }
             let mouseButton = CGMouseButton(rawValue: UInt32(button)) ?? .center
             for type in [CGEventType.otherMouseDown, .otherMouseUp] {
                 guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: location, mouseButton: mouseButton) else { continue }

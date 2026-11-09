@@ -37,6 +37,15 @@ public struct RTShared: @unchecked Sendable {
     /// Actions for the main thread to perform (button triggers).
     public let actions = ActionMailbox()
 
+    // Live input, for the settings window's mouse diagram (read by the main thread only while it's shown)
+    /// Bit N set while mouse button N is held (0 left, 1 right, 2 middle, ..., 24+ virtual Logitech buttons).
+    public let pressedButtons = AtomicU64()
+    /// Wheel ticks seen, per direction, ever-increasing.
+    public let wheelUp = AtomicU64()
+    public let wheelDown = AtomicU64()
+    public let wheelLeft = AtomicU64()
+    public let wheelRight = AtomicU64()
+
     public init() {
         // Touch the lazily computed timebase here, on the main thread, so the RT thread never
         // pays for the one-time initialization.
@@ -49,7 +58,8 @@ public struct RTShared: @unchecked Sendable {
         recorder.deallocate()
         actions.deallocate()
         for atomic in [eventsSeen, tapReenables, userInputDisables, watchdogTrips, busySince,
-                       desiredEnabled, watchdogHolding, recoveryGaveUp, snapshotSlot, adoptedGeneration, lastScrollSender] {
+                       desiredEnabled, watchdogHolding, recoveryGaveUp, snapshotSlot, adoptedGeneration, lastScrollSender,
+                       pressedButtons, wheelUp, wheelDown, wheelLeft, wheelRight] {
             atomic.deallocate()
         }
     }

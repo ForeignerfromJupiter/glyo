@@ -1,0 +1,357 @@
+import Foundation
+import GlideModel
+import HIDPP
+import os
+
+/// What the app wants from one Logitech mouse right now (PRD F8).
+public struct LogitechDesired: Equatable, Sendable {
+    public var settings: LogitechSettings
+    /// Controls (CIDs) to take over, each with whether it also needs raw movement while held.
+    public var divert: [UInt16: Bool]
+    public var divertThumbWheel: Bool
+    public var reverseThumbWheel: Bool
+
+    public init(settings: LogitechSettings = LogitechSettings(), divert: [UInt16: Bool] = [:],
+                divertThumbWheel: Bool = false, reverseThumbWheel: Bool = false) {
+        self.settings = settings
+        self.divert = divert
+        self.divertThumbWheel = divertThumbWheel
+        self.reverseThumbWheel = reverseThumbWheel
+    }
+
+    /// Hands everything back to the mouse but keeps hardware settings as they are.
+    public var releasingInput: LogitechDesired { LogitechDesired(settings: settings) }
+}
+
+/// Simple conversions for the SmartShift slider.
+public enum LogitechWheelMath {
+    /// Out of the box, SmartShift lets go at 16 (= 4 wheel turns per second).
+    public static let defaultAutoDisengage = 16
+
+    /// The slider shows the raw threshold, 1...100 (quarter turns per second).
+    public static func threshold(fromAutoDisengage value: Int) -> Int {
+        value >= 0xFF || value == 0 ? defaultAutoDisengage : min(max(value, 1), 100)
+    }
+}
+
+/// One Logitech mouse Glide talks to over HID++, for as long as it's connected. Lives on the HID++ work
+/// queue only; its input router handles notifications on the input queue.
+final class LogitechSession: @unchecked Sendable {   // confined to the HID++ work queue
+    let id: String
+    let endpoint: HIDPPEndpoint
+    let router = SessionInputRouter()
+    /// Backups are keyed by the mouse's name, so they survive the mouse moving to another port or slot.
+    let backupKey: String
+
+    private(set) var state = LogitechDeviceState()
+    private var index: [UInt16: UInt8] = [:]
+    private var enhancedSmartShift = false
+    private var controls: [ReprogControls.ControlInfo] = []
+    private var thumbInfo: ThumbWheel.Info?
+    private var thumbInverted = false
+    private var unifiedHasPercent = false
+    private var diverted: [UInt16: Bool] = [:]
+    private var thumbDiverted = false
+    private var applied: LogitechDesired?
+    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "logitech")
+
+    init(id: String, endpoint: HIDPPEndpoint, name: String?) {
+        self.id = id
+        self.endpoint = endpoint
+        backupKey = name ?? id
+    }
+
+    var hasWheel: Bool { state.wheel != nil }
+    var hasDPI: Bool { state.dpi != nil }
+
+    // MARK: Reading
+
+    /// Discovers features and reads every setting Glide shows. Never assumes a feature index.
+    func attach(features: [UInt16], journal: DivertJournal, backups: LogitechBackupStore) {
+        for feature in [HIDPPFeature.reprogControlsV4, .smartShiftEnhanced, .smartShift, .hiResWheel, .thumbWheel, .adjustableDPI,
+                        .reportRate, .unifiedBattery, .batteryStatus, .wirelessStatus] where features.contains(feature.rawValue) {
+            if let i = try? endpoint.featureIndex(of: feature.rawValue) { index[feature.rawValue] = i }
+        }
+        enhancedSmartShift = index[HIDPPFeature.smartShiftEnhanced.rawValue] != nil
+
+        if let i = index[HIDPPFeature.reprogControlsV4.rawValue], let count = try? endpoint.controlCount(index: i) {
+            controls = (0..<min(count, 32)).compactMap { try? endpoint.controlInfo(index: i, at: $0) }
+            for c in controls {
+                log.info("\(self.id, privacy: .public) control \(String(format: "0x%04X", c.cid), privacy: .public) task \(String(format: "0x%04X", c.taskID), privacy: .public) flags \(String(format: "0x%02X/0x%02X", c.flags.rawValue, c.extraFlags.rawValue), privacy: .public)")
+            }
+        }
+        if let i = index[HIDPPFeature.thumbWheel.rawValue] {
+            thumbInfo = try? endpoint.thumbWheelInfo(index: i)
+            if let status = try? endpoint.thumbWheelStatus(index: i) {
+                thumbInverted = status.inverted
+                thumbDiverted = status.diverted
+            }
+        }
+        if let i = index[HIDPPFeature.unifiedBattery.rawValue] {
+            unifiedHasPercent = (try? endpoint.unifiedBatteryHasPercent(index: i)) ?? false
+        }
+        if let i = index[HIDPPFeature.hiResWheel.rawValue], let cap = try? endpoint.hiResCapability(index: i),
+           let mode = try? endpoint.hiResMode(index: i) {
+            state.hiRes = .init(enabled: mode.contains(.highResolution), multiplier: Int(cap.multiplier))
+            log.info("\(self.id, privacy: .public) hi-res wheel: multiplier \(cap.multiplier), mode 0x\(String(mode.rawValue, radix: 16), privacy: .public)")
+        }
+        readWheel()
+        readDPI()
+        readReportRate()
+        readBattery()
+        state.hasBackup = backups.backup(for: backupKey) != nil
+
+        router.configure { c in
+            c.reprogIndex = index[HIDPPFeature.reprogControlsV4.rawValue]
+            c.thumbIndex = index[HIDPPFeature.thumbWheel.rawValue]
+            c.batteryIndex = index[HIDPPFeature.batteryStatus.rawValue]
+            c.unifiedBatteryIndex = index[HIDPPFeature.unifiedBattery.rawValue]
+            c.unifiedHasPercent = unifiedHasPercent
+            c.wirelessIndex = index[HIDPPFeature.wirelessStatus.rawValue]
+            c.hiResIndex = index[HIDPPFeature.hiResWheel.rawValue]
+            if let info = thumbInfo, info.nativeResolution > 0 {
+                c.thumbUnitsPerStep = max(Int(info.divertedResolution / info.nativeResolution), 1)
+            }
+        }
+
+        // Crash recovery (upgrade 2): give back anything a previous run left taken over, before anything else.
+        if let leftover = journal.entry(for: id) {
+            log.notice("\(self.id, privacy: .public): releasing \(leftover.controls.count) control(s) left diverted by a previous run")
+            if let i = index[HIDPPFeature.reprogControlsV4.rawValue] {
+                for cid in leftover.controls { try? endpoint.setControlReporting(index: i, cid: cid, divert: false, rawXY: false) }
+            }
+            if leftover.thumbWheel, let i = index[HIDPPFeature.thumbWheel.rawValue] {
+                try? endpoint.setThumbWheelReporting(index: i, divert: false, invert: thumbInverted)
+                thumbDiverted = false
+            }
+            journal.set(DivertJournal.Entry(), for: id)
+        }
+        publishControls()
+    }
+
+    /// The mouse reconnected: it forgot temporary diverts, so the next apply redoes them.
+    func forgetDiverts() {
+        diverted = [:]
+        thumbDiverted = false
+        applied = nil
+        router.releaseAll()
+        publishControls()
+    }
+
+    func readWheel() {
+        if let i = index[HIDPPFeature.smartShiftEnhanced.rawValue] {
+            let caps = try? endpoint.smartShiftCapabilities(index: i)
+            if let s = try? endpoint.smartShift(index: i, enhanced: true) {
+                state.wheel = .init(freeSpinning: s.status.freeSpinning, autoDisengage: Int(s.status.autoDisengage),
+                                    autoDisengageDefault: caps.map { Int($0.autoDisengageDefault) },
+                                    torque: caps?.tunableTorque == true ? s.status.torque.map(Int.init) : nil,
+                                    supportsTorque: caps?.tunableTorque == true)
+            }
+        } else if let i = index[HIDPPFeature.smartShift.rawValue], let s = try? endpoint.smartShift(index: i, enhanced: false) {
+            state.wheel = .init(freeSpinning: s.status.freeSpinning, autoDisengage: Int(s.status.autoDisengage),
+                                autoDisengageDefault: s.autoDisengageDefault.map(Int.init))
+        }
+    }
+
+    private func readDPI() {
+        guard let i = index[HIDPPFeature.adjustableDPI.rawValue], let current = try? endpoint.dpi(index: i) else { return }
+        var choices = (try? endpoint.dpiChoices(index: i)) ?? []
+        if !choices.contains(current.dpi) { choices = (choices + [current.dpi]).sorted() }
+        state.dpi = .init(current: current.dpi, defaultValue: current.defaultDPI, choices: choices)
+    }
+
+    private func readReportRate() {
+        guard let i = index[HIDPPFeature.reportRate.rawValue], let ms = try? endpoint.reportRate(index: i) else { return }
+        let choices = (try? endpoint.reportRateChoices(index: i)) ?? [ms]
+        state.reportRate = .init(currentMs: ms, choicesMs: choices.isEmpty ? [ms] : choices)
+    }
+
+    func readBattery() {
+        if let i = index[HIDPPFeature.unifiedBattery.rawValue], let b = try? endpoint.unifiedBattery(index: i, hasPercent: unifiedHasPercent) {
+            setBattery(b)
+        } else if let i = index[HIDPPFeature.batteryStatus.rawValue], let b = try? endpoint.batteryStatus(index: i) {
+            setBattery(b)
+        }
+    }
+
+    func setBattery(_ b: BatteryReading) {
+        state.battery = .init(percent: b.percent, level: b.level?.rawValue, charging: b.charging, full: b.full)
+    }
+
+    // MARK: Applying
+
+    /// Brings the mouse in line with `desired`. Writes only what differs, backing up originals first.
+    func apply(_ desired: LogitechDesired, journal: DivertJournal, backups: LogitechBackupStore) {
+        state.problem = nil
+        applyWheel(desired.settings, backups: backups)
+        applyDPI(desired.settings.dpi, backups: backups)
+        applyReportRate(desired.settings.reportRateMs, backups: backups)
+        applyDiverts(desired, journal: journal)
+        applied = desired
+        state.hasBackup = backups.backup(for: backupKey) != nil
+    }
+
+    private func applyWheel(_ s: LogitechSettings, backups: LogitechBackupStore) {
+        guard let wheel = state.wheel, s.wheelMode != nil || s.smartShiftThreshold != nil || s.smartShiftTorque != nil,
+              let i = index[enhancedSmartShift ? HIDPPFeature.smartShiftEnhanced.rawValue : HIDPPFeature.smartShift.rawValue] else { return }
+        let mode = s.wheelMode ?? wheel.mode
+        var wantFree = false
+        var wantDisengage = wheel.autoDisengage
+        switch mode {
+        case .freeSpin:
+            wantFree = true
+        case .ratchet:
+            wantDisengage = 0xFF
+        case .smartShift:
+            wantDisengage = s.smartShiftThreshold.map { min(max($0, 1), 0xFE) }
+                ?? (wheel.autoDisengage >= 0xFF ? (wheel.autoDisengageDefault.flatMap { $0 < 0xFF ? $0 : nil } ?? LogitechWheelMath.defaultAutoDisengage) : wheel.autoDisengage)
+        }
+        let wantTorque = wheel.supportsTorque ? s.smartShiftTorque.map { min(max($0, 1), 100) } : nil
+        let modeChanges = wantFree != wheel.freeSpinning
+        let disengageChanges = !wantFree && wantDisengage != wheel.autoDisengage
+        let torqueChanges = wantTorque != nil && wantTorque != wheel.torque
+        guard modeChanges || disengageChanges || torqueChanges else { return }
+
+        backups.record(for: backupKey) { b in
+            if b.wheelMode == nil { b.wheelMode = wheel.freeSpinning ? SmartShift.freeSpin : SmartShift.ratchet }
+            if b.autoDisengage == nil { b.autoDisengage = UInt8(clamping: wheel.autoDisengage) }
+            if b.torque == nil, let t = wheel.torque { b.torque = UInt8(clamping: t) }
+        }
+        do {
+            try endpoint.setSmartShift(
+                index: i, enhanced: enhancedSmartShift,
+                // Torque only takes effect when the mode is written too (seen on newer mice), so write it whenever torque changes.
+                mode: (modeChanges || torqueChanges) ? (wantFree ? SmartShift.freeSpin : SmartShift.ratchet) : nil,
+                autoDisengage: disengageChanges ? UInt8(clamping: wantDisengage) : nil,
+                torque: torqueChanges ? wantTorque.map { UInt8(clamping: $0) } : nil
+            )
+        } catch {
+            state.problem = "The mouse didn't accept the wheel setting (\(error))."
+        }
+        readWheel()
+    }
+
+    private func applyDPI(_ want: Int?, backups: LogitechBackupStore) {
+        guard let want, let dpi = state.dpi, want != dpi.current, let i = index[HIDPPFeature.adjustableDPI.rawValue] else { return }
+        backups.record(for: backupKey) { if $0.dpi == nil { $0.dpi = dpi.current } }
+        do {
+            try endpoint.setDPI(index: i, want)
+        } catch {
+            state.problem = "The mouse didn't accept \(want) DPI (\(error))."
+        }
+        readDPI()
+        if state.problem == nil, state.dpi?.current != want {
+            state.problem = "The mouse kept \(state.dpi?.current ?? 0) DPI. It may be using its onboard profile."
+        }
+    }
+
+    private func applyReportRate(_ want: Int?, backups: LogitechBackupStore) {
+        guard let want, let rate = state.reportRate, want != rate.currentMs, let i = index[HIDPPFeature.reportRate.rawValue] else { return }
+        backups.record(for: backupKey) { if $0.reportRateMs == nil { $0.reportRateMs = rate.currentMs } }
+        do {
+            try endpoint.setReportRate(index: i, ms: want)
+        } catch {
+            state.problem = "The mouse didn't accept that report rate (\(error))."
+        }
+        readReportRate()
+    }
+
+    private func applyDiverts(_ desired: LogitechDesired, journal: DivertJournal) {
+        let reprog = index[HIDPPFeature.reprogControlsV4.rawValue]
+        let thumbIndex = index[HIDPPFeature.thumbWheel.rawValue]
+        var want: [UInt16: Bool] = [:]
+        if reprog != nil {
+            for (cid, rawXY) in desired.divert {
+                guard let info = controls.first(where: { $0.cid == cid }), info.divertable else { continue }
+                want[cid] = rawXY && info.supportsRawXY
+            }
+        }
+        let wantThumb = desired.divertThumbWheel && thumbIndex != nil
+
+        // Upgrade 2: the note lists everything that's diverted now or about to be, before any divert happens.
+        let union = Set(want.keys).union(diverted.keys)
+        journal.set(DivertJournal.Entry(controls: union.sorted(), thumbWheel: wantThumb || thumbDiverted), for: id)
+
+        router.configure { c in
+            var sign: Int32 = (thumbInfo?.positiveIsForward ?? true) ? -1 : 1
+            if desired.reverseThumbWheel { sign = -sign }
+            c.thumbSign = sign
+        }
+
+        if let reprog {
+            for (cid, rawXY) in diverted where want[cid] == nil {
+                do {
+                    try endpoint.setControlReporting(index: reprog, cid: cid, divert: false, rawXY: rawXY ? false : nil)
+                    diverted[cid] = nil
+                } catch {
+                    log.error("\(self.id, privacy: .public): release \(cid) failed: \(String(describing: error), privacy: .public)")
+                }
+            }
+            for (cid, rawXY) in want where diverted[cid] != rawXY {
+                do {
+                    try endpoint.setControlReporting(index: reprog, cid: cid, divert: true, rawXY: rawXY)
+                    diverted[cid] = rawXY
+                } catch {
+                    state.problem = "Couldn't take over \(LogitechControlNames.name(for: cid)) (\(error))."
+                }
+            }
+        }
+        if let thumbIndex, wantThumb != thumbDiverted {
+            do {
+                try endpoint.setThumbWheelReporting(index: thumbIndex, divert: wantThumb, invert: thumbInverted)
+                thumbDiverted = wantThumb
+            } catch {
+                state.problem = "Couldn't take over the thumb wheel (\(error))."
+            }
+        }
+        if diverted.isEmpty, !thumbDiverted { router.releaseAll() }
+        journal.set(DivertJournal.Entry(controls: diverted.keys.sorted(), thumbWheel: thumbDiverted), for: id)
+        publishControls()
+    }
+
+    private func publishControls() {
+        state.controls = controls.filter { !$0.flags.contains(.virtual) }.map {
+            .init(cid: $0.cid, divertable: $0.divertable, rawXY: $0.supportsRawXY, diverted: diverted[$0.cid] != nil)
+        }
+        state.thumbWheelTouch = thumbInfo.map(\.hasTouch)
+        state.thumbWheelDiverted = thumbDiverted
+    }
+
+    // MARK: Actions
+
+    func toggleWheelMode(backups: LogitechBackupStore) {
+        guard let wheel = state.wheel else { return }
+        var s = applied?.settings ?? LogitechSettings()
+        s.wheelMode = wheel.freeSpinning ? (wheel.autoDisengage >= 0xFF ? .ratchet : .smartShift) : .freeSpin
+        applyWheel(s, backups: backups)
+    }
+
+    func nextDPI(backups: LogitechBackupStore) {
+        guard let dpi = state.dpi, !dpi.choices.isEmpty else { return }
+        // Step through at most 5 evenly spread values, so it's useful on mice with long DPI lists.
+        let stops = dpi.choices.count <= 5 ? dpi.choices : (0..<5).map { dpi.choices[$0 * (dpi.choices.count - 1) / 4] }
+        let next = stops.first { $0 > dpi.current } ?? stops[0]
+        applyDPI(next, backups: backups)
+    }
+
+    /// Writes back the values saved before Glide's first change.
+    func restoreDefaults(backups: LogitechBackupStore) {
+        guard let b = backups.backup(for: backupKey) else { return }
+        if let i = index[enhancedSmartShift ? HIDPPFeature.smartShiftEnhanced.rawValue : HIDPPFeature.smartShift.rawValue],
+           b.wheelMode != nil || b.autoDisengage != nil {
+            try? endpoint.setSmartShift(index: i, enhanced: enhancedSmartShift, mode: b.wheelMode, autoDisengage: b.autoDisengage, torque: b.torque)
+            readWheel()
+        }
+        if let dpi = b.dpi, let i = index[HIDPPFeature.adjustableDPI.rawValue] {
+            try? endpoint.setDPI(index: i, dpi)
+            readDPI()
+        }
+        if let ms = b.reportRateMs, let i = index[HIDPPFeature.reportRate.rawValue] {
+            try? endpoint.setReportRate(index: i, ms: ms)
+            readReportRate()
+        }
+        backups.remove(backupKey)
+        state.hasBackup = false
+        applied?.settings = LogitechSettings()
+    }
+}

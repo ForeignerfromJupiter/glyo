@@ -4,8 +4,10 @@ Glide is a native macOS menu bar app (Swift 6, macOS 14+) that makes any mouse s
 
 ## Current milestone
 
-**M4 Logitech: in progress.** Logi Options+ must be uninstalled before Ashik tests it.
-M3 passed on Nov 9, 2026 (commit `M3HASH`). M2 passed on Nov 9, 2026 (commit `565f88f`). No reference recordings exist yet, so "Natural" is uncalibrated; calibrate whenever Ashik records them.
+**M5 Setup: in progress.**
+M4 passed on Nov 9, 2026 (commit `M4HASH`).
+M4 decisions: diverted Logitech buttons become "virtual buttons" 24–31 (`VirtualButton`), posted as tagged mouse events at the HID tap from the HID++ input queue, so they reuse the whole M3 button pipeline; the tap never passes them to apps. The diverted thumb wheel becomes tagged line-scroll events the same way. Hi-res wheel mode is read but NOT offered (macOS would scroll ~15× too fast; needs per-device normalising first). G304 DPI/report rate may be overridden by its onboard profile (0x8100 host mode is v2). Protocol facts: `docs/hidpp-feature-notes.md`. Dev launch args: `-GlideSelfTest YES`, `-GlideCaptureHIDPP YES` (fixtures into Application Support/Glide/hidpp-captures), `-GlideOpenSettings Devices`.
+M3 passed on Nov 9, 2026 (commit `38cd4e7`). M2 passed on Nov 9, 2026 (commit `565f88f`). No reference recordings exist yet, so "Natural" is uncalibrated; calibrate whenever Ashik records them.
 Spaces swipe that follows the hand (dock-swipe emulation) is NOT built. Spaces left/right use the ⌃←/⌃→ fallback the PRD allows. Facts would have to come from public sources, never Mac Mouse Fix.
 
 **Decision (Nov 9, 2026):** write our own HID++ transport and codec, with HID++ 1.0 and 2.0 and typed errors, from Logitech's public docs. LinearMouse and libratbag serve as fact references only, so nothing from them is copied.

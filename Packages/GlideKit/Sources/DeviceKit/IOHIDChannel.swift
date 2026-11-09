@@ -17,6 +17,8 @@ final class IOHIDChannel: HIDPPDeviceIO, @unchecked Sendable {
     private let cancelled = DispatchSemaphore(value: 0)
     private let stateLock = NSLock()
     private var active = false
+    /// Developer fixture capture (`-GlideCaptureHIDPP YES`): every report sent and received, in order.
+    let capture: HIDPPCapture? = UserDefaults.standard.bool(forKey: "GlideCaptureHIDPP") ? HIDPPCapture() : nil
 
     /// Opens a HID++ channel to the device behind `service`. Returns nil if the device can't be opened
     /// (usually Input Monitoring is off, or another app has seized it).
@@ -58,6 +60,7 @@ final class IOHIDChannel: HIDPPDeviceIO, @unchecked Sendable {
     }
 
     func send(_ report: [UInt8]) throws(HIDPPError) {
+        capture?.add("out", report)
         let status = report.withUnsafeBufferPointer { pointer in
             IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, CFIndex(report[0]), pointer.baseAddress!, pointer.count)
         }
@@ -66,7 +69,9 @@ final class IOHIDChannel: HIDPPDeviceIO, @unchecked Sendable {
 
     fileprivate func deliver(_ pointer: UnsafeMutablePointer<UInt8>, length: Int) {
         guard length > 0 else { return }
-        channel?.receive(Array(UnsafeBufferPointer(start: pointer, count: length)))
+        let bytes = Array(UnsafeBufferPointer(start: pointer, count: length))
+        capture?.add("in", bytes)
+        channel?.receive(bytes)
     }
 
     /// Closes the channel. Safe to call more than once and from any queue except `ioQueue`.
@@ -92,5 +97,28 @@ enum IOHIDChannelCallbacks {
     static let inputReport: IOHIDReportCallback = { context, _, _, _, _, report, length in
         guard let context else { return }
         Unmanaged<IOHIDChannel>.fromOpaque(context).takeUnretainedValue().deliver(report, length: length)
+    }
+}
+
+/// Request/reply bytes recorded from a real mouse, saved as a test fixture. Only HID++ protocol traffic
+/// is recorded (names, settings, button presses as control IDs), never keystrokes.
+final class HIDPPCapture: @unchecked Sendable {
+    struct Entry: Codable { var dir: String; var hex: String }
+    private let lock = NSLock()
+    private var entries: [Entry] = []
+
+    func add(_ direction: String, _ bytes: [UInt8]) {
+        let hex = bytes.map { String(format: "%02x", $0) }.joined(separator: " ")
+        lock.withLock { if entries.count < 2000 { entries.append(Entry(dir: direction, hex: hex)) } }
+    }
+
+    func write(name: String, to directory: URL) {
+        let entries = lock.withLock { self.entries }
+        let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: " ", with: "-").lowercased()
+        let url = directory.appendingPathComponent("hidpp-captures").appendingPathComponent("\(safe).json")
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted]
+        try? encoder.encode(entries).write(to: url, options: .atomic)
     }
 }

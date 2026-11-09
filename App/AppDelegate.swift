@@ -32,14 +32,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let permissions = PermissionMonitor()
     let devices: DeviceMonitor = {
         do {
-            return DeviceMonitor(database: try DeviceDatabase.bundled())
+            return DeviceMonitor(database: try DeviceDatabase.bundled(), supportDirectory: AppPaths.support)
         } catch {
             Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "app").fault("Device database failed to load: \(String(describing: error), privacy: .public)")
-            return DeviceMonitor(database: DeviceDatabase(entries: []))
+            return DeviceMonitor(database: DeviceDatabase(entries: []), supportDirectory: AppPaths.support)
         }
     }()
     let settings = SettingsStore()
     let actions = ActionPerformer()
+    let optionsDetector = LogiOptionsDetector()
+    let runtime = RuntimeStatus()
+    private(set) lazy var live = LiveInput(shared: input.shared)
     private(set) lazy var referenceRecorder = ReferenceRecorder(input: input)
     private(set) var pauseReason: PauseReason?
     private var steppedAside = false
@@ -52,8 +55,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glide", size: NSSize(width: 540, height: 400)) { [permissions] in
         PermissionGuideView(monitor: permissions)
     }
-    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 820, height: 600)) { [devices, settings, referenceRecorder] in
-        SettingsView(devices: devices, store: settings, recorder: referenceRecorder)
+    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 980, height: 700)) { [devices, settings, referenceRecorder, live, runtime] in
+        SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime)
     }
 
     var status: GlideStatus {
@@ -91,12 +94,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions.onChange = { [weak self] in self?.permissionsChanged() }
         permissions.startMonitoring()
         // Device detection only reads from devices, so it runs in safe mode too.
-        input.onAction = { [weak self] action in self?.actions.perform(action) }
-        input.onWheelLayer = { [weak self] layer, direction in self?.actions.performWheelLayer(layer, direction: direction) }
+        input.onAction = { [weak self] action in
+            self?.actions.perform(action)
+            self?.live.noteAction(action)
+        }
+        input.onWheelLayer = { [weak self] layer, direction in
+            self?.actions.performWheelLayer(layer, direction: direction)
+            self?.live.noteWheelLayer(layer, direction: direction)
+        }
+        actions.onLogitechAction = { [weak self] action in
+            self?.devices.performLogitech(action == .toggleWheelMode ? .toggleWheelMode : .nextDPI)
+        }
         devices.onChange = { [weak self] in self?.applySettings() }
+        devices.onLogitechChange = { [weak self] id, old, new in self?.logitechChanged(id: id, old: old, new: new) }
         settings.onChange = { [weak self] in self?.applySettings() }
+        live.onWatchingChange = { [weak self] in self?.applyLogitech() }
+        optionsDetector.onChange = { [weak self] in
+            guard let self else { return }
+            self.runtime.logiOptionsRunning = self.optionsDetector.isRunning
+            self.statusMenu.refresh()
+            if self.optionsDetector.isRunning {
+                HUD.show("Logi Options+ is running\nIt and Glide will fight over your mouse. Quit it to use Glide.", symbol: "exclamationmark.triangle")
+            }
+        }
+        optionsDetector.start()
+        runtime.logiOptionsRunning = optionsDetector.isRunning
+        if !devices.leftoverDiverts.isEmpty {
+            log.notice("A previous run left Logitech controls taken over; they're released as each mouse connects")
+        }
         devices.start()
         applySettings()
+
+        if UserDefaults.standard.bool(forKey: "GlideSelfTest") { runSelfTest() }
+        // Developer shortcut: `open Glide.app --args -GlideOpenSettings Devices` opens a settings page at launch.
+        if let page = UserDefaults.standard.string(forKey: "GlideOpenSettings") {
+            SettingsView.initialSection = SettingsView.Section(rawValue: page) ?? .devices
+            showSettings()
+        }
 
         if let reason = decision.safeModeReason {
             pauseReason = .safeMode(reason)
@@ -115,6 +149,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // Leave the event path first, so no button or modifier can stay held (PRD safety).
         input.stop()
+        // Then hand every Logitech button and wheel back to the mice (PRD: release all diverts on quit).
+        devices.releaseLogitechInputAndWait()
         settings.save()
         hotKey?.unregister()
         launchStore.save(LaunchGuard.markClean())
@@ -127,6 +163,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applySettings() {
         let connected = devices.configurableDevices.map { (id: $0.id, senderIDs: $0.senderIDs) }
         input.apply(settings.settings.runtimeConfig(devices: connected))
+        applyLogitech()
+    }
+
+    /// Tells each Logitech mouse what Glide needs from it (PRD F8). Buttons are taken over only while they
+    /// have something to do and Glide is active. While the settings window shows the mouse diagram, the
+    /// gesture button and thumb wheel are taken over too, so pressing them lights up the drawing.
+    func applyLogitech() {
+        let s = settings.settings
+        let active = status == .active
+        var safeMode = false
+        if case .safeMode = pauseReason { safeMode = true }
+        let previewing = live.isWatching
+        var desired: [String: LogitechDesired] = [:]
+        for device in devices.configurableDevices where device.vendorID == 0x046D {
+            var divert: [UInt16: Bool] = [:]
+            for number in [VirtualButton.gesture, VirtualButton.modeShift] {
+                guard let cid = VirtualButton.controlID(for: number) else { continue }
+                let binding = s.binding(for: number)
+                let inChord = s.chords.contains { $0.buttons.contains(number) }
+                // The SmartShift button keeps its own job during preview unless it has an action.
+                let preview = previewing && number == VirtualButton.gesture
+                if !binding.isEmpty || inChord || preview {
+                    divert[cid] = binding.hasGestures || binding.dragToPan
+                }
+            }
+            let thumb = !s.binding(for: VirtualButton.thumbTouch).isEmpty || s.thumbWheel != nil || previewing
+            let wanted = LogitechDesired(settings: s.logitech(for: device.id), divert: divert, divertThumbWheel: thumb,
+                                         reverseThumbWheel: s.deviceSettings(for: device.id).reverseHorizontal)
+            // Safe mode writes nothing; a pause only gives the buttons back.
+            desired[device.id] = safeMode ? LogitechDesired() : (active ? wanted : wanted.releasingInput)
+        }
+        devices.setLogitechDesired(desired)
+    }
+
+    /// Wheel mode and battery changes go to the live feed.
+    private func logitechChanged(id: String, old: LogitechDeviceState?, new: LogitechDeviceState?) {
+        guard let new else { return }
+        if let before = old?.wheel?.mode, let after = new.wheel?.mode, before != after {
+            live.note(symbol: "gearshape.2", text: "Wheel switched to \(after.title)")
+        }
+        if let before = old?.wheel?.freeSpinning, let after = new.wheel?.freeSpinning, before != after, old?.wheel?.mode == new.wheel?.mode {
+            live.note(symbol: "gearshape.2", text: after ? "Wheel is spinning free" : "Wheel ratchet engaged")
+        }
+        if let battery = new.battery, old?.battery?.charging != battery.charging, old != nil {
+            live.note(symbol: "battery.100percent.bolt", text: battery.charging ? "Charging" : "Stopped charging")
+        }
+        statusMenu?.refresh()
     }
 
     /// Puts Glide in or out of the event path to match the current state.
@@ -137,6 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if !shouldRun, input.state == .running {
             input.stop()
         }
+        runtime.isActive = status == .active
+        applyLogitech()
         statusMenu?.refresh()
     }
 
@@ -182,6 +267,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             resume()
             HUD.show(status == .active ? "Glide resumed" : "Glide needs permission", symbol: status == .active ? "play.circle" : "exclamationmark.triangle")
+        }
+    }
+
+    /// Checks that events Glide makes from HID++ input reach its own tap (see `DivertedInputSelfTest`).
+    private func runSelfTest() {
+        let shared = input.shared
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [log] in
+            let wheelBefore = shared.wheelLeft.load() + shared.wheelRight.load()
+            DivertedInputSelfTest.postButton(VirtualButton.gesture, down: true)
+            DivertedInputSelfTest.postThumbStep(1)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                let held = shared.pressedButtons.load() & (1 << UInt64(VirtualButton.gesture)) != 0
+                let wheel = shared.wheelLeft.load() + shared.wheelRight.load() != wheelBefore
+                DivertedInputSelfTest.postButton(VirtualButton.gesture, down: false)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                    let released = shared.pressedButtons.load() & (1 << UInt64(VirtualButton.gesture)) == 0
+                    log.notice("Self-test: virtual button seen \(held), released \(released), thumb wheel step seen \(wheel)")
+                }
+            }
         }
     }
 

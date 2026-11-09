@@ -80,3 +80,35 @@ import Testing
         #expect(settings.scrolling.modifiers == ScrollModifiers())
     }
 }
+
+@Suite struct LogitechSettingsTests {
+    @Test func logitechAndThumbWheelSettingsRoundTrip() throws {
+        var settings = GlideSettings()
+        settings.devices["mx"] = DeviceScrollSettings(logitech: LogitechSettings(wheelMode: .freeSpin, dpi: 1600))
+        settings.thumbWheel = .volume
+        settings.buttons = [ButtonBinding(button: VirtualButton.gesture, click: .logitech(.toggleWheelMode))]
+        let decoded = try JSONDecoder().decode(GlideSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded == settings)
+        #expect(decoded.logitech(for: "mx").dpi == 1600)
+        #expect(decoded.logitech(for: "other").isEmpty)
+        #expect(decoded.runtimeConfig(devices: []).thumbWheelLayer == WheelLayer.volume.code)
+    }
+
+    @Test func m3SettingsFilesStillLoad() throws {
+        let json = #"{"version":1,"devices":{"mx":{"smoothScrolling":true,"reverseVertical":false,"reverseHorizontal":true}}}"#
+        let decoded = try JSONDecoder().decode(GlideSettings.self, from: Data(json.utf8))
+        #expect(decoded.devices["mx"]?.reverseHorizontal == true)
+        #expect(decoded.devices["mx"]?.logitech == nil)
+        #expect(decoded.thumbWheel == nil)
+    }
+
+    @Test func virtualButtonNumbersAreFixedPerControl() {
+        #expect(VirtualButton.number(forControlID: 0x00C3) == VirtualButton.gesture)
+        #expect(VirtualButton.number(forControlID: 0x00C4) == VirtualButton.modeShift)
+        #expect(VirtualButton.number(forControlID: 0x0053) == nil)
+        #expect(VirtualButton.controlID(for: VirtualButton.gesture) == 0x00C3)
+        #expect(VirtualButton.range.contains(VirtualButton.thumbTouch))
+        #expect(VirtualButton.range.upperBound < RuntimeSnapshot.buttonCount)
+    }
+}
+

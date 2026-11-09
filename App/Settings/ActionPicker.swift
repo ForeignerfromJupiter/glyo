@@ -36,6 +36,11 @@ struct ActionPicker: View {
                         Button(item.title) { action = .mouse(item) }
                     }
                 }
+                Menu("Logitech") {
+                    ForEach(LogitechAction.allCases, id: \.self) { item in
+                        Button(item.title) { action = .logitech(item) }
+                    }
+                }
                 Divider()
                 Button("Open app…") { chooseApp() }
                 Button("Open URL…") { editor = .url }
