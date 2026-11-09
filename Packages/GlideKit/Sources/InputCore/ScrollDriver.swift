@@ -91,6 +91,22 @@ public final class ScrollDriver: NSObject, @unchecked Sendable {
         resume()
     }
 
+    /// Drag to pan: pointer movement becomes scrolling (PRD F5).
+    @inline(__always)
+    func pan(deltaX: Double, deltaY: Double, ticks: UInt64, location: CGPoint) {
+        engine.pointee.pan(deltaX: deltaX, deltaY: deltaY, at: Double(ticks) * state.pointee.secondsPerTick)
+        state.pointee.location = location
+        state.pointee.flags = CGEventFlags(rawValue: 0)   // not `[]`: the array-literal init is generic
+        selectLink(for: location)
+        resume()
+    }
+
+    @inline(__always)
+    func panRelease(ticks: UInt64) {
+        engine.pointee.panRelease(at: Double(ticks) * state.pointee.secondsPerTick)
+        resume()
+    }
+
     /// Uses the display link of the screen the pointer is on, so frames match that screen's refresh rate.
     @inline(__always)
     private func selectLink(for location: CGPoint) {

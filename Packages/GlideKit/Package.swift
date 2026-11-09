@@ -33,7 +33,7 @@ let package = Package(
         ),
         .target(name: "DeviceKit", dependencies: ["GlideModel", "DeviceDatabase", "HIDPP"]),
         .target(name: "ScrollEngine", dependencies: ["GlideModel"]),
-        .target(name: "ActionEngine", dependencies: ["GlideModel"]),
+        .target(name: "ActionEngine", dependencies: ["GlideModel", "GestureEmulation"]),
         .target(name: "GestureEmulation", dependencies: ["GlideModel"]),
         .target(name: "Profiles", dependencies: ["GlideModel", "DeviceDatabase"]),
         .target(

@@ -14,6 +14,7 @@ Projects that Glide only read for protocol facts or ideas (Solaar, logiops, Mac 
 | --- | --- | --- | --- |
 | `Packages/GlideKit/Sources/GestureEmulation/GestureEventFields.swift` | `Modules/GestureKit/Sources/GestureKit/CGEventField+Extensions.swift` | `93d38f1981427fde98ceca105c794dae32c58b7e` | Adapted |
 | `Packages/GlideKit/Sources/GestureEmulation/ScrollGestureEvents.swift` | `Modules/GestureKit/Sources/GestureKit/GestureEvent+Scroll.swift` | `93d38f1981427fde98ceca105c794dae32c58b7e` | Adapted |
+| `Packages/GlideKit/Sources/GestureEmulation/ZoomGestureEvents.swift` | `Modules/GestureKit/Sources/GestureKit/GestureEvent+Zoom.swift` | `93d38f1981427fde98ceca105c794dae32c58b7e` | Adapted |
 
 <details><summary>License text</summary>
 
@@ -131,6 +132,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 - **LinearMouse** (MIT, https://github.com/linearmouse/linearmouse @ `93d38f1981427fde98ceca105c794dae32c58b7e`): Logitech receiver product IDs by family, HID++ 1.0 receiver register layouts (0x00, 0x02, 0xB5) and reply-addressing behaviour. Glide's HID++ module is written independently from Logitech's public HID++ documentation.
 - **libratbag** (MIT): HID++ 1.0 and 2.0 error code values, cross-checked against `src/hidpp-generic.h`.
+- **LinearMouse DockKit** (MIT, `Modules/DockKit` @ `93d38f1981427fde98ceca105c794dae32c58b7e`): the `CoreDockSendNotification` function name and its four notification names (Mission Control, App Exposé, Launchpad, Show Desktop). Glide's `DockActions.swift` is its own code, which looks the function up at runtime.
 
 ---
 

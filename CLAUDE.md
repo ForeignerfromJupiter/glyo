@@ -4,8 +4,9 @@ Glide is a native macOS menu bar app (Swift 6, macOS 14+) that makes any mouse s
 
 ## Current milestone
 
-**M2 Scrolling: built, waiting for Ashik's manual check** (`docs/testing.md`, M2 section). The Natural preset will then be calibrated against Ashik's reference recordings (Settings → Scrolling → Playground → Record reference, saved in `~/Library/Application Support/Glide/recordings/reference-*.json`).
-M1 passed on Nov 9, 2026 (commit `74e71e8`).
+**M4 Logitech: in progress.** Logi Options+ must be uninstalled before Ashik tests it.
+M3 passed on Nov 9, 2026 (commit `M3HASH`). M2 passed on Nov 9, 2026 (commit `565f88f`). No reference recordings exist yet, so "Natural" is uncalibrated; calibrate whenever Ashik records them.
+Spaces swipe that follows the hand (dock-swipe emulation) is NOT built. Spaces left/right use the ⌃←/⌃→ fallback the PRD allows. Facts would have to come from public sources, never Mac Mouse Fix.
 
 **Decision (Nov 9, 2026):** write our own HID++ transport and codec, with HID++ 1.0 and 2.0 and typed errors, from Logitech's public docs. LinearMouse and libratbag serve as fact references only, so nothing from them is copied.
 The architecture was approved on Nov 9, 2026 (`docs/ARCHITECTURE.md`, including upgrades 1–7).
@@ -102,7 +103,9 @@ The real-time path is the event tap, the input pipeline and the output. It never
 - **One RT thread.** The event tap and (from M2) the display link both run on one dedicated thread with its own run loop. RT state is touched only by that thread, so it needs no locks.
 - **Snapshots are passed lock-free.** The main thread publishes an immutable `RuntimeSnapshot` pointer into an atomic slot, and the tap adopts it at the start of the next event. The main thread keeps ownership and frees old snapshots once the RT thread has acknowledged the newer generation. The RT thread never retains, releases or frees snapshots. Nobody ever waits synchronously on the RT thread.
 - **The RT thread talks back only through atomics** (counters and flags). The main thread polls them about once a second to log, update the UI and react.
-- **The only allowed allocation on the RT thread** is creating outgoing `CGEvent`s in the display-link tick (M2+), because macOS gives no other way to post events.
+- **The only allowed allocation on the RT thread** is creating outgoing `CGEvent`s, and only outside the tap callback: in the display-link tick (scrolling) or the ButtonDriver's work timer (replayed clicks, zoom events, freezing the pointer). The tap callback queues that work and may only change the current event in place (for example turning a drag into a button-down).
+- **RT to main:** `ActionMailbox` (a lock-free single-producer ring) plus `dispatch_source_merge_data` to wake the main thread. Messages carry action numbers, and the main thread keeps the action tables of recent snapshots.
+- **Known gap in the compile-time check:** calls into `ButtonRecognizer` (ActionEngine) are wrapped in `_unsafePerformance`, because Swift 6.4's check can't see into that module (ScrollEngine works; the cause is unknown). The recognizer is covered by its tests and by the benchmark tests instead.
 - **Private API #2:** `CGEventCopyIOHIDEvent` + `IOHIDEventGetSenderID` (in `GlideRTSupport`, weak-linked) tell which mouse sent a scroll event. They're only called when some mouse has its own settings (`RuntimeSnapshot.needsSenderLookup`).
 - **Writing for the `@_noLocks` check:** use structs and raw pointers rather than class references, `Unmanaged` with `_withUnsafeGuaranteedRef`, free functions rather than `Self.`/static methods, `@inlinable` for anything called across modules, and no `||`/`&&` whose right side touches `self` (its autoclosure retains it). Wrap OS calls known to be lock-free in `_unsafePerformance { }`, with a comment saying why.
 - **The hot path is measured.** The tap callback stamps its timing into a pre-allocated ring buffer, the ⌥ debug menu shows p50/p99/max, and a benchmark test fails if p99 is 1 ms or more.

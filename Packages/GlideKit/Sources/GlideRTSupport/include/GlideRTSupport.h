@@ -26,6 +26,22 @@ static inline int glide_atomic_cas_u64(uint64_t *p, uint64_t expected, uint64_t 
                                                    memory_order_acq_rel, memory_order_acquire);
 }
 
+// MARK: Waking the main thread from the RT thread
+//
+// dispatch_source_merge_data on a DISPATCH_SOURCE_TYPE_DATA_ADD source is an atomic add plus a wake-up:
+// no allocation, no lock. The source is passed as a plain pointer so Swift does no reference counting.
+#include <dispatch/dispatch.h>
+
+#if __has_feature(objc_arc)
+#define GLIDE_AS_SOURCE(p) ((__bridge dispatch_source_t)(p))
+#else
+#define GLIDE_AS_SOURCE(p) ((dispatch_source_t)(p))
+#endif
+
+static inline void glide_signal_source(void *source) {
+    if (source != NULL) dispatch_source_merge_data(GLIDE_AS_SOURCE(source), 1);
+}
+
 // MARK: Which device sent this event (private API, isolated here)
 //
 // macOS has no public way to tell which mouse produced a CGEvent. CoreGraphics keeps the original

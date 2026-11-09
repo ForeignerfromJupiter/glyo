@@ -1,3 +1,4 @@
+import ActionEngine
 import AppKit
 import DeviceDatabase
 import DeviceKit
@@ -38,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }()
     let settings = SettingsStore()
+    let actions = ActionPerformer()
     private(set) lazy var referenceRecorder = ReferenceRecorder(input: input)
     private(set) var pauseReason: PauseReason?
     private var steppedAside = false
@@ -89,6 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions.onChange = { [weak self] in self?.permissionsChanged() }
         permissions.startMonitoring()
         // Device detection only reads from devices, so it runs in safe mode too.
+        input.onAction = { [weak self] action in self?.actions.perform(action) }
+        input.onWheelLayer = { [weak self] layer, direction in self?.actions.performWheelLayer(layer, direction: direction) }
         devices.onChange = { [weak self] in self?.applySettings() }
         settings.onChange = { [weak self] in self?.applySettings() }
         devices.start()

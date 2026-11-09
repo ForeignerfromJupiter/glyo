@@ -114,3 +114,42 @@ Setup: **quit Logi Options+** (menu bar icon → Quit). It has its own smooth sc
 - [ ] Press ⌃⌥⌘G while a glide is running: it stops at once, and the mice scroll normally (unsmoothed) while paused.
 - [ ] The ⌥ debug menu shows p99 still well under 1000 µs after a few minutes of scrolling.
 - [ ] Simulate 1 s Stall while scrolling: scrolling keeps working (unsmoothed) during the stall and recovers afterwards.
+
+---
+
+## M3 Buttons and gestures
+
+Setup: Logi Options+ quit. Run `make run`, then menu → Settings… → **Buttons**. Settings apply instantly, with no restart. For now they apply to every mouse; per-mouse and per-app profiles come in M6. The MX Master's gesture and SmartShift buttons come in M4.
+
+**Clicks, double-clicks, holds**
+- [ ] Back button → Click: **System → Mission Control**. Pressing back opens Mission Control.
+- [ ] Back button → Double-click: **Media → Play / Pause**. A double press plays or pauses music; a single press still opens Mission Control (after a short pause).
+- [ ] Forward button → Hold: **Keyboard shortcut…** → record ⌘⇧4. Holding forward for half a second starts a screenshot selection; a quick press still goes forward in Safari.
+- [ ] Middle button with only "Hold" set: a quick middle-click still works normally (for example it opens a link in a new tab in Safari).
+- [ ] Try **Open app…** (pick Calculator), **Open URL…**, **Run Apple Shortcut…**, **Run shell command…** (`open ~/Downloads`). Each runs when you press the button.
+
+**Click and drag gestures**
+- [ ] Back button → turn on **Click and drag for gestures**. Hold it and drag up: Mission Control. Down: App Exposé. Left and right: change Spaces. (This needs "Move left/right a space" turned on in System Settings → Keyboard → Keyboard Shortcuts → Mission Control.)
+- [ ] With gestures on, a quick press without dragging still does its Click action.
+
+**Drag to pan**
+- [ ] Middle button → **Hold and move to pan**. In Maps, a long web page or the Playground canvas: hold the middle button and move the mouse. The content follows your hand in any direction and the pointer stays still. Release while moving and it keeps gliding; release while still and it stops.
+- [ ] After panning, the pointer moves normally again.
+
+**Hold and scroll**
+- [ ] Forward button → Hold and scroll: **Zoom**. In Preview, Maps or Safari, hold forward and turn the wheel: it pinch-zooms smoothly.
+- [ ] Try **Volume** and **Switch tabs** (Safari). Each wheel click is one step.
+- [ ] Holding the button and scrolling doesn't also trigger its Click action.
+
+**Chords**
+- [ ] Add chord **Back + Forward** → Show Desktop. Pressing both together shows the desktop, and neither button's own action runs.
+
+**Scroll modifier keys** (Settings → Scrolling → Feel)
+- [ ] Precision = ⌥ Option: holding ⌥ while scrolling moves in much smaller steps.
+- [ ] Turbo = ⌘ Command: holding ⌘ scrolls much further per click, and doesn't zoom or do anything else in the app.
+- [ ] Scroll horizontally = ⇧ Shift: holding ⇧ turns the wheel into horizontal scrolling (try the Playground canvas).
+
+**Safety**
+- [ ] ⌃⌥⌘G in the middle of a pan: the panning stops, the pointer is free, and all buttons work normally while paused.
+- [ ] Unassigned buttons behave exactly as before Glide.
+- [ ] The ⌥ debug menu still shows p99 well under 1000 µs.

@@ -30,7 +30,7 @@ struct SettingsView: View {
             switch self {
             case .devices: nil
             case .scrolling: nil
-            case .buttons: "Button mapping and gestures arrive in M3."
+            case .buttons: nil
             case .profiles: "Per-app, per-device and per-display profiles arrive in M6."
             case .about: nil
             }
@@ -59,6 +59,8 @@ struct SettingsView: View {
             DevicesView(monitor: devices)
         } else if section == .scrolling {
             ScrollingView(store: store, devices: devices, recorder: recorder)
+        } else if section == .buttons {
+            ButtonsView(store: store, devices: devices)
         } else if let comingIn = section.comingIn {
             ContentUnavailableView(section.rawValue, systemImage: section.symbol, description: Text(comingIn))
         } else {

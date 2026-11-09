@@ -51,6 +51,16 @@ final class SettingsStore {
         settings.devices[id] = device == .default ? nil : device
     }
 
+    // MARK: Buttons
+
+    func updateButton(_ number: Int, _ change: (inout ButtonBinding) -> Void) {
+        var binding = settings.binding(for: number)
+        change(&binding)
+        settings.buttons.removeAll { $0.button == number }
+        if !binding.isEmpty { settings.buttons.append(binding) }
+        settings.buttons.sort { $0.button < $1.button }
+    }
+
     // MARK: Saving
 
     private func scheduleSave() {

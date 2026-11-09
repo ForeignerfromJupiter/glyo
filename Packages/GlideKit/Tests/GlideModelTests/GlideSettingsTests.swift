@@ -39,3 +39,44 @@ import Testing
         #expect(decoded.scrolling.matchesPreset == false)
     }
 }
+
+@Suite struct ButtonConfigTests {
+    @Test func bindingsBecomeNumberedTriggers() {
+        var settings = GlideSettings()
+        settings.buttons = [
+            ButtonBinding(button: 3, click: .system(.missionControl), hold: .media(.playPause)),
+            ButtonBinding(button: 4, click: .system(.missionControl), dragToPan: true),
+            ButtonBinding(button: 0, click: .media(.mute)),   // left button: never bound
+        ]
+        settings.chords = [ChordBinding(3, 4, action: .system(.showDesktop))]
+        let config = settings.runtimeConfig(devices: [])
+        let snapshot = RuntimeSnapshot(generation: 1, config: config)
+        let back = snapshot.triggers(forButton: 3)
+        #expect(snapshot.action(back.click) == .system(.missionControl))
+        #expect(snapshot.action(back.hold) == .media(.playPause))
+        #expect(snapshot.triggers(forButton: 4).click == back.click, "the same action shares one number")
+        #expect(snapshot.triggers(forButton: 4).dragToPan)
+        #expect(snapshot.triggers(forButton: 0).isBound == false)
+        #expect(snapshot.action(snapshot.chordAction(4, 3)) == .system(.showDesktop))
+        #expect(snapshot.chordAction(3, 5) == 0)
+        #expect(snapshot.hasButtonBindings)
+        #expect(snapshot.triggers(forButton: 99) == ButtonTriggers())
+    }
+
+    @Test func modifierLayersBecomeMasks() {
+        var settings = GlideSettings()
+        settings.scrolling.modifiers = ScrollModifiers(precision: .option, turbo: nil, horizontal: .shift)
+        let snapshot = RuntimeSnapshot(generation: 1, config: settings.runtimeConfig(devices: []))
+        #expect(snapshot.precisionMask == KeyShortcut.option)
+        #expect(snapshot.turboMask == 0)
+        #expect(snapshot.horizontalMask == KeyShortcut.shift)
+    }
+
+    @Test func oldSettingsFilesStillLoad() throws {
+        let m2File = #"{"version":1,"scrolling":{"preset":"fast","tuning":{"speed":1.4,"acceleration":1.6,"glide":1.35,"momentum":true}},"devices":{}}"#
+        let settings = try JSONDecoder().decode(GlideSettings.self, from: Data(m2File.utf8))
+        #expect(settings.scrolling.preset == .fast)
+        #expect(settings.buttons.isEmpty)
+        #expect(settings.scrolling.modifiers == ScrollModifiers())
+    }
+}

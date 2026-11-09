@@ -215,3 +215,52 @@ func ticks(_ count: Int, every interval: Double, from start: Double = 0.01, line
         #expect(wild.glide == ScrollTuning.glideRange.upperBound)
     }
 }
+
+@Suite struct PanTests {
+    @Test func panFollowsTheHandExactlyAndStopsWhenReleasedStill() {
+        var engine = ScrollEngine(parameters: .natural)
+        var total = 0.0
+        var t = 0.0
+        for _ in 0..<20 {
+            t += 0.008
+            engine.pan(deltaX: 0, deltaY: 3, at: t)
+            let out = engine.frame(at: t)
+            total += (out.first?.deltaY ?? 0) + (out.second?.deltaY ?? 0)
+        }
+        t += 0.2   // hand stops, then releases
+        engine.panRelease(at: t)
+        var momentum = 0
+        for _ in 0..<200 {
+            t += 1.0 / 120
+            let out = engine.frame(at: t)
+            for f in [out.first, out.second].compactMap({ $0 }) {
+                total += f.deltaY
+                if f.momentumPhase != 0 { momentum += 1 }
+            }
+        }
+        #expect(abs(total - 60) < 0.5, "moved \(total) for 60 points of hand movement")
+        #expect(momentum == 0, "no glide when released without moving")
+        #expect(engine.isActive == false)
+    }
+
+    @Test func flingingThePanGlides() {
+        var engine = ScrollEngine(parameters: .natural)
+        var t = 0.0
+        var frames: [ScrollEngine.Frame] = []
+        for _ in 0..<15 {
+            t += 0.008
+            engine.pan(deltaX: 12, deltaY: 0, at: t)   // 1500 pt/s
+            let out = engine.frame(at: t)
+            frames += [out.first, out.second].compactMap { $0 }
+        }
+        engine.panRelease(at: t + 0.01)
+        for _ in 0..<600 {
+            t += 1.0 / 120
+            let out = engine.frame(at: t)
+            frames += [out.first, out.second].compactMap { $0 }
+        }
+        #expect(frames.contains { $0.momentumPhase == 1 })
+        #expect(frames.last { $0.momentumPhase != 0 }?.momentumPhase == 3)
+        #expect(frames.allSatisfy { $0.deltaX >= 0 })
+    }
+}

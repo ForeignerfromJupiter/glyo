@@ -1,3 +1,4 @@
+import ActionEngine
 import CoreGraphics
 import GestureEmulation
 import GlideModel
@@ -25,11 +26,15 @@ public final class TapSession: @unchecked Sendable {
     /// The scroll driver, kept alive by `driverOwner` and used through a plain pointer on the hot path.
     private let driverOwner: ScrollDriver?
     private let driverRef: Unmanaged<ScrollDriver>?
+    private let buttonsOwner: ButtonDriver?
+    private let buttonsRef: Unmanaged<ButtonDriver>?
 
-    public init(shared: RTShared, driver: ScrollDriver? = nil) {
+    public init(shared: RTShared, driver: ScrollDriver? = nil, buttons: ButtonDriver? = nil) {
         self.shared = shared
         driverOwner = driver
         driverRef = driver.map { Unmanaged.passUnretained($0) }
+        buttonsOwner = buttons
+        buttonsRef = buttons.map { Unmanaged.passUnretained($0) }
         // Converted once here, so the RT thread works in raw mach ticks and never converts.
         recovery = TapRecoveryPolicy(maxTimeouts: 5, window: MachClock.ticks(fromNanoseconds: 10_000_000_000))
     }
@@ -92,6 +97,12 @@ public final class TapSession: @unchecked Sendable {
             adoptLatestSnapshot()
             shared.recorder.capture(event, timestampTicks: start)
             let result = handleScroll(event, ticks: start)
+            finish(start: start)
+            return result
+        case .otherMouseDown, .otherMouseUp, .otherMouseDragged:
+            shared.eventsSeen.increment()
+            adoptLatestSnapshot()
+            let result = handleButton(type: type, event: event, ticks: start)
             finish(start: start)
             return result
         default:
@@ -159,6 +170,12 @@ public final class TapSession: @unchecked Sendable {
         let reverseY = flags.reversesVertical
         let reverseX = flags.reversesHorizontal
 
+        // A held button can turn the wheel into a layer (zoom, volume, ...) before normal scrolling.
+        if let buttonsRef, snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) {
+            let lines = wheelTickLines(line: f.lineY, fixed: f.fixedY)
+            if lines != 0, buttonsRef._withUnsafeGuaranteedRef({ $0.wheel(lines: lines, ticks: ticks) }) { return nil }
+        }
+
         guard flags.isSmooth, let driverRef, driverRef._withUnsafeGuaranteedRef({ $0.isReady }) else {
             // Smoothing off for this mouse: pass the tick through, flipped if this mouse is reversed.
             if reverseY || reverseX {
@@ -169,13 +186,84 @@ public final class TapSession: @unchecked Sendable {
 
         // One event is one tick per axis. Line counts above 1 are macOS's own acceleration, which Glide
         // replaces with its own curve. A hi-res wheel that reports only fractions keeps its fraction.
-        let linesY = wheelTickLines(line: f.lineY, fixed: f.fixedY) * (reverseY ? -1 : 1)
-        let linesX = wheelTickLines(line: f.lineX, fixed: f.fixedX) * (reverseX ? -1 : 1)
+        var linesY = wheelTickLines(line: f.lineY, fixed: f.fixedY) * (reverseY ? -1 : 1)
+        var linesX = wheelTickLines(line: f.lineX, fixed: f.fixedX) * (reverseX ? -1 : 1)
         if linesY == 0 && linesX == 0 { return passed }
+
+        // Modifier layers (PRD F2): held keys change this scroll, and are removed from what apps see,
+        // so for example ⌥ for precision doesn't also trigger an app's ⌥-scroll behaviour.
+        var outFlags = f.flags.rawValue
+        let precision = snapshot._withUnsafeGuaranteedRef { $0.precisionMask }
+        let turbo = snapshot._withUnsafeGuaranteedRef { $0.turboMask }
+        let horizontal = snapshot._withUnsafeGuaranteedRef { $0.horizontalMask }
+        if precision != 0, outFlags & precision == precision {
+            linesY *= 0.3
+            linesX *= 0.3
+            outFlags &= ~precision
+        }
+        if turbo != 0, outFlags & turbo == turbo {
+            linesY *= 3
+            linesX *= 3
+            outFlags &= ~turbo
+        }
+        if horizontal != 0, outFlags & horizontal == horizontal, linesX == 0 {
+            linesX = linesY
+            linesY = 0
+            outFlags &= ~horizontal
+        }
+        let postFlags = CGEventFlags(rawValue: outFlags)
         driverRef._withUnsafeGuaranteedRef {
-            $0.input(linesY: linesY, linesX: linesX, ticks: ticks, location: f.location, flags: f.flags)
+            $0.input(linesY: linesY, linesX: linesX, ticks: ticks, location: f.location, flags: postFlags)
         }
         return nil
+    }
+
+    /// Middle, back, forward and extra buttons (PRD F4, F5, F6). Left and right are never touched.
+    /// Unbound buttons pass straight through.
+    @inline(__always)
+    private func handleButton(type: CGEventType, event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
+        let passed = Unmanaged.passUnretained(event)
+        guard !passThrough, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }),
+              let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
+        let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
+        guard snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) else { return passed }
+        let eventBits = passed.toOpaque()
+
+        let fields: (button: Int64, userData: Int64, dx: Int64, dy: Int64, location: CGPoint) = _unsafePerformance {
+            let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
+            return (e.getIntegerValueField(.mouseEventButtonNumber), e.getIntegerValueField(.eventSourceUserData),
+                    e.getIntegerValueField(.mouseEventDeltaX), e.getIntegerValueField(.mouseEventDeltaY), e.location)
+        }
+        if fields.userData == ScrollGestureEvents.glideEventSourceUserData { return passed }
+        guard fields.button >= 2, fields.button < 32 else { return passed }
+        let button = UInt8(truncatingIfNeeded: fields.button)
+
+        let decision: ButtonRecognizer.Decision
+        switch type {
+        case .otherMouseDown:
+            let triggers = snapshot._withUnsafeGuaranteedRef { $0.triggers(forButton: fields.button) }
+            let held = buttonsRef._withUnsafeGuaranteedRef { $0.activeButton }
+            let chord = held != 0 ? snapshot._withUnsafeGuaranteedRef { $0.chordAction(held, button) } : 0
+            decision = buttonsRef._withUnsafeGuaranteedRef {
+                $0.down(button: button, triggers: triggers, chordAction: chord, ticks: ticks, location: fields.location)
+            }
+        case .otherMouseUp:
+            decision = buttonsRef._withUnsafeGuaranteedRef { $0.up(button: button, ticks: ticks, location: fields.location) }
+        default:
+            decision = buttonsRef._withUnsafeGuaranteedRef {
+                $0.drag(deltaX: Double(fields.dx), deltaY: Double(fields.dy), ticks: ticks, location: fields.location)
+            }
+        }
+        switch decision {
+        case .pass:
+            return passed
+        case .swallow:
+            return nil
+        case .replaceWithDown:
+            // This drag event becomes the button's press, so the app sees press, drags, release.
+            _unsafePerformance { Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue().type = .otherMouseDown }
+            return passed
+        }
     }
 
 
@@ -210,6 +298,10 @@ public final class TapSession: @unchecked Sendable {
             let parameters = snapshot._withUnsafeGuaranteedRef { $0.scroll }
             driverRef._withUnsafeGuaranteedRef { $0.setParameters(parameters) }
         }
+        if let buttonsRef {
+            let generation = snapshot._withUnsafeGuaranteedRef { $0.generation }
+            buttonsRef._withUnsafeGuaranteedRef { $0.setGeneration(generation) }
+        }
         shared.adoptedGeneration.store(snapshot._withUnsafeGuaranteedRef { $0.generation })
     }
 }
@@ -243,6 +335,8 @@ public final class SnapshotPublisher {
     }
 
     /// Frees snapshots older than the one the RT thread is using.
+    public var currentGeneration: UInt64 { generation }
+
     public func collectRetired() {
         let adopted = shared.adoptedGeneration.load()
         live.removeAll { $0.generation < adopted }

@@ -154,10 +154,19 @@ public struct GlideSettings: Codable, Equatable, Sendable {
     public struct Scrolling: Codable, Equatable, Sendable {
         public var preset: ScrollPreset
         public var tuning: ScrollTuning
+        public var modifiers: ScrollModifiers
 
-        public init(preset: ScrollPreset = .natural, tuning: ScrollTuning? = nil) {
+        public init(preset: ScrollPreset = .natural, tuning: ScrollTuning? = nil, modifiers: ScrollModifiers = ScrollModifiers()) {
             self.preset = preset
             self.tuning = tuning ?? preset.defaults
+            self.modifiers = modifiers
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            preset = try c.decode(ScrollPreset.self, forKey: .preset)
+            tuning = try c.decode(ScrollTuning.self, forKey: .tuning)
+            modifiers = try c.decodeIfPresent(ScrollModifiers.self, forKey: .modifiers) ?? ScrollModifiers()
         }
 
         /// True when the sliders still match the preset's own values.
@@ -170,11 +179,30 @@ public struct GlideSettings: Codable, Equatable, Sendable {
     public var scrolling: Scrolling
     /// Per-device overrides, keyed by `PointingDevice.id`. A device without an entry uses the defaults.
     public var devices: [String: DeviceScrollSettings]
+    /// Button triggers by button number (M3). Per-device and per-app layers arrive with Profiles in M6.
+    public var buttons: [ButtonBinding]
+    public var chords: [ChordBinding]
 
-    public init(scrolling: Scrolling = Scrolling(), devices: [String: DeviceScrollSettings] = [:]) {
+    public init(scrolling: Scrolling = Scrolling(), devices: [String: DeviceScrollSettings] = [:],
+                buttons: [ButtonBinding] = [], chords: [ChordBinding] = []) {
         version = Self.currentVersion
         self.scrolling = scrolling
         self.devices = devices
+        self.buttons = buttons
+        self.chords = chords
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
+        scrolling = try c.decodeIfPresent(Scrolling.self, forKey: .scrolling) ?? Scrolling()
+        devices = try c.decodeIfPresent([String: DeviceScrollSettings].self, forKey: .devices) ?? [:]
+        buttons = try c.decodeIfPresent([ButtonBinding].self, forKey: .buttons) ?? []
+        chords = try c.decodeIfPresent([ChordBinding].self, forKey: .chords) ?? []
+    }
+
+    public func binding(for button: Int) -> ButtonBinding {
+        buttons.first { $0.button == button } ?? ButtonBinding(button: button)
     }
 
     public func deviceSettings(for id: String) -> DeviceScrollSettings {
@@ -192,11 +220,49 @@ public struct GlideSettings: Codable, Equatable, Sendable {
                 rules.append((sender, flags))
             }
         }
+        // Actions get numbers 1...N in first-use order; the RT thread only ever sees the numbers.
+        var actions: [GlideAction] = []
+        func number(_ action: GlideAction?) -> UInt16 {
+            guard let action else { return 0 }
+            if let index = actions.firstIndex(of: action) { return UInt16(index + 1) }
+            actions.append(action)
+            return UInt16(actions.count)
+        }
+        var table = [ButtonTriggers](repeating: ButtonTriggers(), count: RuntimeSnapshot.buttonCount)
+        for binding in buttons where binding.button >= 2 && binding.button < RuntimeSnapshot.buttonCount {
+            var t = ButtonTriggers()
+            t.click = number(binding.click)
+            t.doubleClick = number(binding.doubleClick)
+            t.hold = number(binding.hold)
+            t.dragUp = number(binding.dragUp)
+            t.dragDown = number(binding.dragDown)
+            t.dragLeft = number(binding.dragLeft)
+            t.dragRight = number(binding.dragRight)
+            t.dragToPan = binding.dragToPan
+            t.wheelLayer = binding.wheelLayer?.code ?? 0
+            table[binding.button] = t
+        }
+        let chordTable: [(a: UInt8, b: UInt8, action: UInt16)] = chords.compactMap { chord in
+            let pair = chord.buttons.sorted()
+            guard pair.count == 2, pair[0] >= 2, pair[1] < RuntimeSnapshot.buttonCount else { return nil }
+            return (UInt8(pair[0]), UInt8(pair[1]), number(chord.action))
+        }
+        // A chord's buttons must be handled by Glide, even if they have nothing else bound.
+        for chord in chordTable {
+            table[Int(chord.a)].chordMember = true
+            table[Int(chord.b)].chordMember = true
+        }
         return RuntimeConfig(
             passThrough: passThrough,
             scroll: ScrollParameters.from(scrolling.tuning),
             defaultFlags: defaultFlags,
-            deviceRules: rules
+            deviceRules: rules,
+            buttons: table,
+            chords: chordTable,
+            precisionMask: scrolling.modifiers.precision?.flag ?? 0,
+            turboMask: scrolling.modifiers.turbo?.flag ?? 0,
+            horizontalMask: scrolling.modifiers.horizontal?.flag ?? 0,
+            actions: actions
         )
     }
 }

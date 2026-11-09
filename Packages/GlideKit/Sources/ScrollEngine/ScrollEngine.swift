@@ -68,6 +68,10 @@ public struct ScrollEngine: Sendable {
     @usableFromInline var fastTickRun = 0
     @usableFromInline var needsBegan = false
     @usableFromInline var cancelMomentumPending = false
+    @usableFromInline var isPanning = false
+    @usableFromInline var panVelocityX = 0.0
+    @usableFromInline var panVelocityY = 0.0
+    @usableFromInline var lastPanTime = 0.0
 
     public init(parameters: ScrollParameters) {
         self.parameters = parameters
@@ -131,6 +135,48 @@ public struct ScrollEngine: Sendable {
         }
     }
 
+    // MARK: Drag to pan (PRD F5)
+
+    /// Pointer movement while a pan button is held. The content follows the hand directly
+    /// (dragging down shows what's above), and the recent hand speed is tracked for the glide on release.
+    @inlinable
+    public mutating func pan(deltaX: Double, deltaY: Double, at time: Double) {
+        guard deltaX.isFinite, deltaY.isFinite, time.isFinite else { return }
+        if phase == .momentum {
+            cancelMomentumPending = true
+            velocityX = 0
+            velocityY = 0
+            phase = .idle
+        }
+        if phase != .touching {
+            phase = .touching
+            needsBegan = true
+            panVelocityX = 0
+            panVelocityY = 0
+            lastPanTime = time
+        }
+        isPanning = true
+        pendingX += deltaX
+        pendingY += deltaY
+        let dt = max(time - lastPanTime, 0.004)
+        panVelocityX = panVelocityX * 0.5 + (deltaX / dt) * 0.5
+        panVelocityY = panVelocityY * 0.5 + (deltaY / dt) * 0.5
+        lastPanTime = time
+        lastTickTime = time
+    }
+
+    /// The pan button was released. It glides on if the hand was still moving.
+    @inlinable
+    public mutating func panRelease(at time: Double) {
+        guard isPanning else { return }
+        isPanning = false
+        let stillMoving = time - lastPanTime < 0.06
+        tickVelocityX = stillMoving ? panVelocityX : 0
+        tickVelocityY = stillMoving ? panVelocityY : 0
+        ticksInGesture = 3
+        lastTickTime = -.infinity
+    }
+
     // MARK: Output
 
     /// Advances to `time` (normally the display's next-frame timestamp) and returns the frames to post.
@@ -151,7 +197,8 @@ public struct ScrollEngine: Sendable {
             return output
 
         case .touching:
-            let ease = 1 - exp(-dt / parameters.easingTime)
+            // Panning follows the hand almost directly; wheel ticks ease out.
+            let ease = 1 - exp(-dt / (isPanning ? 0.012 : parameters.easingTime))
             let stepX = pendingX * ease
             let stepY = pendingY * ease
             pendingX -= stepX
@@ -160,6 +207,7 @@ public struct ScrollEngine: Sendable {
             needsBegan = false
             append(&output, Frame(deltaX: stepX, deltaY: stepY, scrollPhase: began ? 1 : 2, momentumPhase: 0))
 
+            if isPanning { return output }
             let quietFor = time - lastTickTime
             let endDelay = gestureEndDelay
             guard quietFor >= endDelay else { return output }
@@ -240,6 +288,7 @@ public struct ScrollEngine: Sendable {
         fastTickRun = 0
         isFlick = false
         needsMomentumBegin = false
+        isPanning = false
         if !keepPhase { phase = .idle }
     }
 

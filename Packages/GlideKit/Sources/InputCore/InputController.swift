@@ -42,6 +42,14 @@ public final class InputController {
     private let rt = RealtimeThread()
     private let publisher: SnapshotPublisher
     private let driver: ScrollDriver
+    private let buttons: ButtonDriver
+    private var actionSource: DispatchSourceUserDataAdd?
+    /// Recent action tables by snapshot generation, so a message always finds the actions it meant.
+    private var actionTables: [UInt64: [GlideAction]] = [:]
+    /// Called on the main thread for each action the RT thread asks for.
+    public var onAction: ((GlideAction) -> Void)?
+    /// Called on the main thread for each discrete wheel-layer step.
+    public var onWheelLayer: ((WheelLayer, Int) -> Void)?
     private var linksInstalled = false
     private var screenObserver: NSObjectProtocol?
     /// The settings currently handed to the RT thread.
@@ -57,14 +65,46 @@ public final class InputController {
     public init() {
         publisher = SnapshotPublisher(shared: shared)
         driver = ScrollDriver(shared: shared)
+        buttons = ButtonDriver(shared: shared, scroll: driver)
+        publish(config)
+        installActionSource()
+    }
+
+    private func publish(_ config: RuntimeConfig) {
         publisher.publish(config)
+        actionTables[publisher.currentGeneration] = config.actions
+        // Keep the last few tables only.
+        let keep = Set(actionTables.keys.sorted().suffix(8))
+        actionTables = actionTables.filter { keep.contains($0.key) }
+    }
+
+    /// The RT thread signals this source (lock-free) after queuing action messages.
+    private func installActionSource() {
+        let source = DispatchSource.makeUserDataAddSource(queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated { self?.drainActions() }
+        }
+        source.resume()
+        actionSource = source
+        shared.actions.signal.pointee = Unmanaged.passUnretained(source as AnyObject).toOpaque()
+    }
+
+    private func drainActions() {
+        shared.actions.drain { packed in
+            let message = ActionMessage(packed: packed)
+            if message.layer != 0, let layer = WheelLayer(code: message.layer) {
+                onWheelLayer?(layer, Int(message.direction))
+            } else if let table = actionTables[message.generation], message.action >= 1, Int(message.action) <= table.count {
+                onAction?(table[Int(message.action) - 1])
+            }
+        }
     }
 
     /// Hands new settings to the RT thread (lock-free snapshot swap). Call whenever settings or devices change.
     public func apply(_ config: RuntimeConfig) {
         guard config != self.config else { return }
         self.config = config
-        publisher.publish(config)
+        publish(config)
     }
 
     /// Creates the tap and starts handling events. Returns false if macOS refused, which usually
@@ -74,8 +114,10 @@ public final class InputController {
         if state == .running { return true }
         rt.start()
         installDisplayLinksIfNeeded()
+        let buttons = self.buttons
+        rt.performAsync { buttons.attach() }
 
-        let session = TapSession(shared: shared, driver: driver)
+        let session = TapSession(shared: shared, driver: driver, buttons: buttons)
         let refcon = Unmanaged.passUnretained(session).toOpaque()
         guard let port = CGEvent.tapCreate(
             tap: .cghidEventTap,
@@ -116,7 +158,11 @@ public final class InputController {
     public func stop(reason: State = .stopped) {
         // End any scroll gesture in progress, so no app thinks a finger is still down (PRD safety).
         let driver = self.driver
-        rt.performAsync { driver.cancel() }
+        let buttons = self.buttons
+        rt.performAsync {
+            buttons.cancel()
+            driver.cancel()
+        }
         healthTimer?.invalidate()
         healthTimer = nil
         watchdog?.stop()

@@ -78,6 +78,16 @@ private struct FeelSettings: View {
             }
 
             Section {
+                modifierPicker("Precision (smaller steps)", \.precision)
+                modifierPicker("Turbo (bigger steps)", \.turbo)
+                modifierPicker("Scroll horizontally", \.horizontal)
+            } header: {
+                Text("Hold a key while scrolling")
+            } footer: {
+                Text("The key is only used by Glide while you scroll, so apps don't also react to it.")
+            }
+
+            Section {
                 let mice = devices.configurableDevices
                 if mice.isEmpty {
                     Text("No mouse connected.").foregroundStyle(.secondary)
@@ -92,6 +102,23 @@ private struct FeelSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func modifierPicker(_ title: String, _ keyPath: WritableKeyPath<ScrollModifiers, ScrollModifierKey?>) -> some View {
+        Picker(title, selection: Binding(
+            get: { store.settings.scrolling.modifiers[keyPath: keyPath] },
+            set: { key in
+                var modifiers = store.settings.scrolling.modifiers
+                // One key, one layer: taking a key away from another layer.
+                for other in [\ScrollModifiers.precision, \.turbo, \.horizontal] where other != keyPath && modifiers[keyPath: other] == key && key != nil {
+                    modifiers[keyPath: other] = nil
+                }
+                modifiers[keyPath: keyPath] = key
+                store.settings.scrolling.modifiers = modifiers
+            })) {
+            Text("None").tag(ScrollModifierKey?.none)
+            ForEach(ScrollModifierKey.allCases, id: \.self) { Text($0.symbol).tag(Optional($0)) }
+        }
     }
 
     private var curveDescription: String {

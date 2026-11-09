@@ -34,18 +34,40 @@ public struct RuntimeConfig: Equatable, Sendable {
     public var defaultFlags: DeviceScrollFlags
     /// Per-device rules, keyed by the HID event-service registry IDs of each mouse.
     public var deviceRules: [(senderID: UInt64, flags: DeviceScrollFlags)]
+    /// Triggers per CGMouseButton number (index 0...31). Left (0) and right (1) are never bound.
+    public var buttons: [ButtonTriggers]
+    /// Chords: two button numbers and an action number.
+    public var chords: [(a: UInt8, b: UInt8, action: UInt16)]
+    /// Modifier masks (CGEventFlags bits) for the scroll modifier layers, 0 = off.
+    public var precisionMask: UInt64
+    public var turboMask: UInt64
+    public var horizontalMask: UInt64
+    /// Action number N is `actions[N - 1]`. Only the main thread reads this.
+    public var actions: [GlideAction]
 
-    public init(passThrough: Bool, scroll: ScrollParameters = .natural, defaultFlags: DeviceScrollFlags = [.smooth], deviceRules: [(senderID: UInt64, flags: DeviceScrollFlags)] = []) {
+    public init(passThrough: Bool, scroll: ScrollParameters = .natural, defaultFlags: DeviceScrollFlags = [.smooth],
+                deviceRules: [(senderID: UInt64, flags: DeviceScrollFlags)] = [],
+                buttons: [ButtonTriggers] = [], chords: [(a: UInt8, b: UInt8, action: UInt16)] = [],
+                precisionMask: UInt64 = 0, turboMask: UInt64 = 0, horizontalMask: UInt64 = 0, actions: [GlideAction] = []) {
         self.passThrough = passThrough
         self.scroll = scroll
         self.defaultFlags = defaultFlags
         self.deviceRules = deviceRules
+        self.buttons = buttons
+        self.chords = chords
+        self.precisionMask = precisionMask
+        self.turboMask = turboMask
+        self.horizontalMask = horizontalMask
+        self.actions = actions
     }
 
     public static func == (a: RuntimeConfig, b: RuntimeConfig) -> Bool {
         a.passThrough == b.passThrough && a.scroll == b.scroll && a.defaultFlags == b.defaultFlags
             && a.deviceRules.map(\.senderID) == b.deviceRules.map(\.senderID)
             && a.deviceRules.map(\.flags) == b.deviceRules.map(\.flags)
+            && a.buttons == b.buttons && a.actions == b.actions
+            && a.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] } == b.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] }
+            && a.precisionMask == b.precisionMask && a.turboMask == b.turboMask && a.horizontalMask == b.horizontalMask
     }
 }
 
@@ -69,7 +91,35 @@ public final class RuntimeSnapshot: @unchecked Sendable {
     @usableFromInline let flags: UnsafeMutablePointer<UInt8>
     public let ruleCount: Int
 
+    public static let buttonCount = 32
+    public static let maxChords = 16
+    @usableFromInline let buttonTable: UnsafeMutablePointer<ButtonTriggers>
+    @usableFromInline let chordTable: UnsafeMutablePointer<(UInt8, UInt8, UInt16)>
+    public let chordCount: Int
+    /// True when any button, chord or scroll modifier is set, so the RT thread has work to do for buttons.
+    public let hasButtonBindings: Bool
+    public let precisionMask: UInt64
+    public let turboMask: UInt64
+    public let horizontalMask: UInt64
+    /// Main thread only: action number N is `actions[N - 1]`.
+    public let actions: [GlideAction]
+
     public init(generation: UInt64, config: RuntimeConfig) {
+        buttonTable = .allocate(capacity: Self.buttonCount)
+        buttonTable.initialize(repeating: ButtonTriggers(), count: Self.buttonCount)
+        for (i, triggers) in config.buttons.prefix(Self.buttonCount).enumerated() where i >= 2 {
+            buttonTable[i] = triggers
+        }
+        chordCount = min(config.chords.count, Self.maxChords)
+        chordTable = .allocate(capacity: max(chordCount, 1))
+        for (i, chord) in config.chords.prefix(chordCount).enumerated() {
+            chordTable[i] = (chord.a, chord.b, chord.action)
+        }
+        precisionMask = config.precisionMask
+        turboMask = config.turboMask
+        horizontalMask = config.horizontalMask
+        actions = config.actions
+        hasButtonBindings = config.buttons.contains { $0.isBound } || chordCount > 0
         self.generation = generation
         passThrough = config.passThrough
         scroll = config.scroll
@@ -92,6 +142,33 @@ public final class RuntimeSnapshot: @unchecked Sendable {
     deinit {
         senderIDs.deallocate()
         flags.deallocate()
+        buttonTable.deallocate()
+        chordTable.deallocate()
+    }
+
+    /// Triggers for a CGMouseButton number. RT-safe.
+    @inlinable
+    public func triggers(forButton button: Int64) -> ButtonTriggers {
+        guard button >= 2, button < Int64(RuntimeSnapshot.buttonCount) else { return ButtonTriggers() }
+        return buttonTable[Int(button)]
+    }
+
+    /// Chord action for two buttons pressed together, or 0. RT-safe.
+    @inlinable
+    public func chordAction(_ a: UInt8, _ b: UInt8) -> UInt16 {
+        var i = 0
+        while i < chordCount {
+            let chord = chordTable[i]
+            if (chord.0 == a && chord.1 == b) || (chord.0 == b && chord.1 == a) { return chord.2 }
+            i += 1
+        }
+        return 0
+    }
+
+    /// Main thread: the action for an action number.
+    public func action(_ number: UInt16) -> GlideAction? {
+        let index = Int(number) - 1
+        return actions.indices.contains(index) ? actions[index] : nil
     }
 
     /// Flags for the device whose event service sent the event. RT-safe: a linear scan of a small table.
