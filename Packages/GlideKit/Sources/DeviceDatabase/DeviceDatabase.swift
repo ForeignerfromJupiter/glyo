@@ -2,28 +2,84 @@ import Foundation
 
 /// The bundled device database plus vendor-name lookups. Loaded once, then read-only.
 public final class DeviceDatabase: Sendable {
+    /// User files first (they win when matching), then bundled files.
     public let entries: [DeviceEntry]
+    /// Setup templates (device files without `match`), in order from fewest to most buttons.
+    public let templates: [DeviceEntry]
+    /// IDs of entries that came from the user's own folder (made by setup).
+    public let userEntryIDs: Set<String>
     private let usbVendors: [String: String]
     private let bluetoothCompanies: [String: String]
 
-    public init(entries: [DeviceEntry], usbVendors: [String: String] = [:], bluetoothCompanies: [String: String] = [:]) {
+    public init(entries: [DeviceEntry], templates: [DeviceEntry] = [], userEntryIDs: Set<String> = [],
+                usbVendors: [String: String] = [:], bluetoothCompanies: [String: String] = [:]) {
         self.entries = entries
+        self.templates = templates
+        self.userEntryIDs = userEntryIDs
         self.usbVendors = usbVendors
         self.bluetoothCompanies = bluetoothCompanies
     }
 
     /// Loads everything bundled with Glide. Hand-written files win over generated (libratbag) files
     /// with the same id.
-    public static func bundled() throws -> DeviceDatabase {
+    ///
+    /// - Parameter userDirectory: the user's own device files (made by setup). They come first, so a
+    ///   learned mouse wins over a bundled file for the same product. Invalid user files are skipped.
+    public static func bundled(userDirectory: URL? = nil) throws -> DeviceDatabase {
         let decoder = JSONDecoder()
         var byID: [String: DeviceEntry] = [:]
         for (url, curated) in try bundledDeviceFiles() {
             let entry = try decoder.decode(DeviceEntry.self, from: Data(contentsOf: url))
             if curated || byID[entry.id] == nil { byID[entry.id] = entry }
         }
+        let user = userDirectory.map(loadUserFiles) ?? []
+        let userIDs = Set(user.map(\.id))
+        let bundled = byID.values.filter { !userIDs.contains($0.id) }.sorted { $0.id < $1.id }
         let usb = try loadVendorTable("usb-vendors", key: "vendors")
         let bt = try loadVendorTable("bluetooth-companies", key: "companies")
-        return DeviceDatabase(entries: byID.values.sorted { $0.id < $1.id }, usbVendors: usb, bluetoothCompanies: bt)
+        return DeviceDatabase(entries: user + bundled, templates: try bundledTemplates(), userEntryIDs: userIDs,
+                              usbVendors: usb, bluetoothCompanies: bt)
+    }
+
+    /// The order templates are offered in, fewest buttons first.
+    public static let templateOrder = ["basic", "travel", "everyday", "gaming", "productivity", "vertical", "trackball", "ambidextrous", "mmo"]
+
+    public static func bundledTemplates() throws -> [DeviceEntry] {
+        guard let root = Bundle.module.url(forResource: "templates", withExtension: nil) else { return [] }
+        let urls = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
+        let entries = try urls.map { try JSONDecoder().decode(DeviceEntry.self, from: Data(contentsOf: $0)) }
+        return entries.sorted { (templateOrder.firstIndex(of: $0.id) ?? 99) < (templateOrder.firstIndex(of: $1.id) ?? 99) }
+    }
+
+    public static func templateFiles() -> [URL] {
+        guard let root = Bundle.module.url(forResource: "templates", withExtension: nil) else { return [] }
+        return ((try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }
+    }
+
+    /// Valid files from the user's folder, sorted by id.
+    public static func loadUserFiles(_ directory: URL) -> [DeviceEntry] {
+        let urls = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.pathExtension == "json" }
+        return urls.compactMap { url -> DeviceEntry? in
+            guard let data = try? Data(contentsOf: url),
+                  DeviceValidation.problems(inJSON: data, fileName: url.lastPathComponent).isEmpty else { return nil }
+            return try? JSONDecoder().decode(DeviceEntry.self, from: data)
+        }
+        .sorted { $0.id < $1.id }
+    }
+
+    /// Writes a learned device file into the user's folder (pretty, stable key order, so it's easy to share).
+    public static func saveUserFile(_ entry: DeviceEntry, to directory: URL) throws -> URL {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("\(entry.id).json")
+        try encode(entry).write(to: url, options: .atomic)
+        return url
+    }
+
+    public static func encode(_ entry: DeviceEntry) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(entry)
     }
 
     /// All bundled device files, flagged as hand-written (top level) or generated (subfolders).

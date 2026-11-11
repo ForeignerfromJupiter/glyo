@@ -37,6 +37,82 @@ import Testing
         withExtendedLifetime(publisher) {}
     }
 
+    /// What Logi Options+ posts for an MX Master wheel it has diverted over HID++ (recorded Nov 10, 2026):
+    /// continuous, no scroll phase, no momentum phase, line and point deltas, no device behind it.
+    private func optionsPlusWheel(lines: Int32, points: Int64) -> CGEvent {
+        let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines, wheel2: 0, wheel3: 0)!
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: points)
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: Double(lines))
+        return event
+    }
+
+    @MainActor @Test func logiOptionsRepostedWheelIsSmoothedLikeAWheel() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        #expect(session.handle(type: .scrollWheel, event: optionsPlusWheel(lines: -1, points: -13)) == nil,
+                "a phaseless continuous event from software is a wheel tick: Glide replaces it with smooth output")
+        #expect(session.handle(type: .scrollWheel, event: optionsPlusWheel(lines: -10, points: -103)) == nil)
+        withExtendedLifetime(publisher) {}
+    }
+
+    @MainActor @Test func logiOptionsRepostedWheelPassesThroughWhenSmoothingIsOff() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false, defaultFlags: []))
+        let event = optionsPlusWheel(lines: 3, points: 30)
+        #expect(session.handle(type: .scrollWheel, event: event)?.takeUnretainedValue() === event)
+        #expect(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 30)
+        withExtendedLifetime(publisher) {}
+    }
+
+    @MainActor @Test func trackpadMomentumPassesThroughUntouched() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        let glide = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 5, wheel2: 0, wheel3: 0)!
+        glide.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        glide.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 2)
+        #expect(session.handle(type: .scrollWheel, event: glide)?.takeUnretainedValue() === glide)
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// macOS moves the pointer to a posted scroll event's location. Glide's glide frames must carry where the
+    /// pointer is now, not where the wheel was turned, or the pointer is held in place for the whole glide (Nov 11, 2026).
+    @MainActor @Test func glideOutputFollowsThePointerNotTheWheelPosition() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        let tick = wheelTick(-1)
+        tick.location = CGPoint(x: 10, y: 20)   // where the wheel was turned
+        #expect(session.handle(type: .scrollWheel, event: tick) == nil)
+        driver.currentPointerLocation = { CGPoint(x: 640, y: 480) }   // the pointer has moved on since
+        let frame = driver.outputEvent(deltaX: 0, deltaY: -4, pointX: 0, pointY: -4, scrollPhase: 0, momentumPhase: 2,
+                                       flags: CGEventFlags(rawValue: 0))
+        #expect(frame?.location == CGPoint(x: 640, y: 480))
+        withExtendedLifetime(publisher) {}
+    }
+
+    @Test func repostedWheelNeedsNoPhaseAndNoDevice() {
+        #expect(isRepostedWheel(scrollPhase: 0, momentumPhase: 0, senderID: 0), "Logi Options+")
+        #expect(!isRepostedWheel(scrollPhase: 2, momentumPhase: 0, senderID: 0), "trackpad-style gesture")
+        #expect(!isRepostedWheel(scrollPhase: 0, momentumPhase: 2, senderID: 0), "momentum after a gesture")
+        #expect(!isRepostedWheel(scrollPhase: 0, momentumPhase: 0, senderID: 0x1000_0A1B), "a real device sent it")
+    }
+
     @MainActor @Test func reversedMouseWithoutSmoothingIsFlippedInPlace() {
         let shared = RTShared()
         let session = TapSession(shared: shared, driver: nil)

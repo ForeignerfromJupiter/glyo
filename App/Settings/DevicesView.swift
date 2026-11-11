@@ -35,37 +35,60 @@ struct DevicesView: View {
     }
 
     private var deviceList: some View {
-        List(selection: Binding(get: { selected?.id }, set: { selectedID = $0 })) {
-            let configurable = monitor.devices.filter { !$0.isUntouched }
-            let untouched = monitor.devices.filter(\.isUntouched)
-            if !configurable.isEmpty {
-                Section("Mice") {
-                    ForEach(configurable) { DeviceRow(device: $0, logitech: monitor.logitech[$0.id]).tag($0.id) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                let configurable = monitor.devices.filter { !$0.isUntouched }
+                let untouched = monitor.devices.filter(\.isUntouched)
+                if !configurable.isEmpty {
+                    listHeading("Mice")
+                    ForEach(configurable) { tile($0, name: store.displayName($0), logitech: monitor.logitech[$0.id]) }
+                }
+                if !untouched.isEmpty {
+                    listHeading("Left untouched").padding(.top, 10)
+                    ForEach(untouched) { tile($0, name: $0.name, logitech: nil) }
                 }
             }
-            if !untouched.isEmpty {
-                Section("Left untouched") {
-                    ForEach(untouched) { DeviceRow(device: $0, logitech: nil).tag($0.id) }
-                }
-            }
+            .padding(12)
         }
-        .listStyle(.sidebar)
+    }
+
+    private func listHeading(_ text: String) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
+            .padding(.horizontal, 6)
+    }
+
+    private func tile(_ device: PointingDevice, name: String, logitech: LogitechDeviceState?) -> some View {
+        let isSelected = selected?.id == device.id
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Button {
+            withAnimation(.snappy(duration: 0.2)) { selectedID = device.id }
+        } label: {
+            DeviceRow(device: device, name: name, logitech: logitech, isSelected: isSelected)
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(shape.fill(isSelected ? Color.accentColor.opacity(0.16) : Color.primary.opacity(0.0001)))
+                .overlay(shape.strokeBorder(isSelected ? Color.accentColor.opacity(0.7) : .clear, lineWidth: 1))
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
 private struct DeviceRow: View {
     let device: PointingDevice
+    let name: String
     let logitech: LogitechDeviceState?
+    var isSelected = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: device.isUntouched ? (device.connection == .builtIn ? "rectangle.and.hand.point.up.left" : "magicmouse") : "computermouse")
-                .font(.title3)
-                .frame(width: 24)
-                .foregroundStyle(device.isOnline ? .primary : .tertiary)
-                .accessibilityHidden(true)
+            DeviceIcon(device: device, size: 34, highlighted: isSelected)
             VStack(alignment: .leading, spacing: 1) {
-                Text(device.name).lineLimit(1)
+                Text(name).lineLimit(1)
                 Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
@@ -95,52 +118,93 @@ private struct DeviceDetailView: View {
             VStack(alignment: .leading, spacing: 22) {
                 header
                 if !device.isUntouched {
-                    GroupBox {
-                        LiveMouseView(layout: layout, live: live)
-                            .padding(8)
-                    } label: {
-                        Label("Try it: press buttons and scroll", systemImage: "hand.tap")
+                    EditorGroup("Try it: press buttons and scroll", symbol: "hand.tap") {
+                        LiveCalloutView(device: device, store: store, live: live, showsCards: false)
+                            .frame(height: 380)
                     }
-                }
-                GroupBox {
-                    SignalPathView(stages: SignalPathView.stages(
-                        device: device, logitech: logitech, glideActive: runtime.isActive && !device.isUntouched,
-                        smoothScrolling: store.deviceSettings(device.id).smoothScrolling,
-                        remappedButtons: store.settings.buttons.filter { !$0.isEmpty }.count
-                    ), pulse: live.events.first?.id ?? 0)
-                    .padding(.vertical, 8)
-                } label: {
-                    Label("What's happening", systemImage: "point.3.connected.trianglepath.dotted")
                 }
                 if let logitech, device.isOnline {
                     LogitechPanel(device: device, state: logitech, monitor: monitor, store: store)
                 } else if device.vendorID == HIDPP.logitechVendorID, device.hidpp != nil, !device.isOnline {
                     Text("Turn the mouse on to see its Logitech settings.").foregroundStyle(.secondary)
                 }
-                GroupBox {
+                EditorGroup("Details", symbol: "info.circle") {
                     DeviceFacts(device: device)
-                        .padding(6)
-                } label: {
-                    Label("Details", systemImage: "info.circle")
                 }
             }
-            .padding(20)
+            .padding(22)
         }
     }
 
-    private var layout: MouseLayout {
-        MouseLayout.make(template: device.entry?.template, controls: device.entry.map { Set(($0.controls ?? []).map(\.id)) })
+    /// The live event list and the signal path, tucked behind two small icons next to the status badge.
+    private var insightButtons: some View {
+        HStack(spacing: 6) {
+            if !device.isUntouched {
+                IconPopoverButton(symbol: "dot.radiowaves.left.and.right", title: "Live activity",
+                                  pulseKey: live.events.first.map { AnyHashable($0.id) }, showsTitle: false) {
+                    LiveActivityView(live: live)
+                        .padding(16)
+                        .frame(width: 400)
+                }
+            }
+            IconPopoverButton(symbol: "point.3.connected.trianglepath.dotted", title: "What's happening") {
+                SignalPathView(stages: SignalPathView.stages(
+                    device: device, logitech: logitech, glideActive: runtime.isActive && !device.isUntouched,
+                    smoothScrolling: store.deviceSettings(device.id).smoothScrolling,
+                    remappedButtons: store.settings.buttons.filter { !$0.isEmpty }.count
+                ), pulse: live.events.first?.id ?? 0)
+                .padding(20)
+                .frame(width: 660)
+            }
+        }
     }
 
+    @State private var renaming = false
+    @State private var newName = ""
+    @Environment(\.openSetup) private var openSetup
+
     private var header: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(device.name).font(.title2.weight(.semibold))
-                Text([device.brand, device.connection.rawValue].compactMap { $0 }.joined(separator: " · "))
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                DeviceIcon(device: device, size: 52, highlighted: true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(store.displayName(device)).font(.title2.weight(.semibold))
+                    Text([store.displayName(device) == device.name ? nil : device.name, device.brand, device.connection.rawValue]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                insightButtons
+                StatusBadge(device: device)
             }
-            Spacer()
-            StatusBadge(device: device)
+            if !device.isUntouched {
+                HStack(spacing: 8) {
+                    Button {
+                        newName = store.displayName(device)
+                        renaming = true
+                    } label: {
+                        Label("Rename…", systemImage: "pencil")
+                    }
+                    Button { openSetup(device.id) } label: {
+                        Label(device.identification == .needsSetup ? "Set Up This Mouse…" : "Run Setup Again…", systemImage: "wand.and.stars")
+                    }
+                    if device.identification == .needsSetup {
+                        Label("Glide doesn't know this mouse yet. Setup takes about a minute.", systemImage: "questionmark.circle")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+            }
+        }
+        .alert("Rename \(device.name)", isPresented: $renaming) {
+            TextField("Name", text: $newName)
+            Button("Rename") { store.rename(device, to: newName) }
+            Button("Use Original Name") { store.rename(device, to: "") }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The name is used only inside Glide.")
         }
     }
 }
@@ -151,9 +215,12 @@ private struct StatusBadge: View {
 
     var body: some View {
         Label(text, systemImage: symbol)
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            .font(.callout.weight(.medium))
             .labelStyle(.titleAndIcon)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1)))
     }
 
     private var text: String {
@@ -189,21 +256,25 @@ private struct LogitechPanel: View {
     private var settings: LogitechSettings { store.settings.logitech(for: device.id) }
 
     var body: some View {
-        GroupBox {
-            Form {
+        EditorGroup("Logitech hardware", symbol: "cpu") {
                 if let battery = state.battery {
-                    LabeledContent("Battery") {
+                    EditorRow("Battery") {
                         BatteryGauge(battery: battery)
                     }
                 }
                 if let wheel = state.wheel {
-                    Picker("Wheel", selection: Binding(get: { wheel.mode }, set: { mode in update { $0.wheelMode = mode } })) {
-                        ForEach(LogitechSettings.WheelMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Wheel")
+                        PillPicker(selection: Binding(get: { wheel.mode }, set: { mode in update { $0.wheelMode = mode } }),
+                                   options: LogitechSettings.WheelMode.allCases.map { ($0, $0.title) })
                     }
-                    .pickerStyle(.segmented)
-                    if wheel.mode == .smartShift {
-                        sliderRow("Free-spin kicks in", value: settings.smartShiftThreshold ?? LogitechWheelMath.threshold(fromAutoDisengage: wheel.autoDisengage),
-                                  low: "on a gentle flick", high: "only on a hard flick") { v in update { $0.smartShiftThreshold = v } }
+                    // Always shown: moving it turns SmartShift on, whatever mode the wheel is in now.
+                    sliderRow("Spins free on a flick", value: settings.smartShiftThreshold ?? LogitechWheelMath.threshold(fromAutoDisengage: wheel.autoDisengage),
+                              low: "gentle", high: "hard") { v in update { $0.wheelMode = .smartShift; $0.smartShiftThreshold = v } }
+                    if wheel.mode != .smartShift {
+                        GroupNote(wheel.mode == .freeSpin
+                                  ? "The wheel is spinning freely, so it can't release on a flick right now. Pick SmartShift above, move the slider, or press the button behind the wheel."
+                                  : "The wheel always clicks right now. Pick SmartShift above, or move the slider, to let it spin free on a flick.")
                     }
                     if wheel.supportsTorque, wheel.mode != .freeSpin, let torque = wheel.torque {
                         sliderRow("Ratchet strength", value: settings.smartShiftTorque ?? torque, low: "light", high: "firm") { v in
@@ -215,12 +286,14 @@ private struct LogitechPanel: View {
                     DPIRow(dpi: dpi) { value in update { $0.dpi = value } }
                 }
                 if let rate = state.reportRate, rate.choicesMs.count > 1 {
-                    Picker("Report rate", selection: Binding(get: { rate.currentMs }, set: { ms in update { $0.reportRateMs = ms } })) {
-                        ForEach(rate.choicesMs, id: \.self) { ms in Text("\(1000 / max(ms, 1)) Hz").tag(ms) }
+                    EditorRow("Report rate") {
+                        Picker("Report rate", selection: Binding(get: { rate.currentMs }, set: { ms in update { $0.reportRateMs = ms } })) {
+                            ForEach(rate.choicesMs, id: \.self) { ms in Text("\(1000 / max(ms, 1)) Hz").tag(ms) }
+                        }
                     }
                 }
                 if !state.controls.isEmpty {
-                    LabeledContent("Taken over by Glide") {
+                    EditorRow("Taken over by Glide") {
                         Text(state.divertedControls.isEmpty ? "Nothing right now" : state.divertedControls.map(\.name).joined(separator: ", "))
                             .foregroundStyle(.secondary)
                     }
@@ -231,13 +304,10 @@ private struct LogitechPanel: View {
                 HStack {
                     Spacer()
                     Button("Restore Device Defaults…") { confirmRestore = true }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                         .disabled(!state.hasBackup && settings.isEmpty)
                 }
-            }
-            .formStyle(.columns)
-            .padding(8)
-        } label: {
-            Label("Logitech hardware", systemImage: "cpu")
         }
         .confirmationDialog("Restore \(device.name) to how it was before Glide changed it?", isPresented: $confirmRestore) {
             Button("Restore Defaults", role: .destructive) {
@@ -258,10 +328,15 @@ private struct LogitechPanel: View {
     }
 
     private func sliderRow(_ title: String, value: Int, low: String, high: String, set: @escaping (Int) -> Void) -> some View {
-        LabeledContent(title) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(value)").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Slider(value: Binding(get: { Double(value) }, set: { set(Int($0.rounded())) }), in: 1...100)
-                    .frame(minWidth: 220)
+                    .accessibilityLabel(title)
                     .accessibilityValue("\(value) of 100")
                 HStack {
                     Text(low)
@@ -283,7 +358,8 @@ private struct DPIRow: View {
 
     var body: some View {
         let index = Double(dpi.choices.firstIndex(of: dpi.current) ?? nearest(dpi.current))
-        LabeledContent("Pointer speed (DPI)") {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Pointer speed (DPI)")
             HStack {
                 Slider(value: Binding(get: { dragging ?? index }, set: { dragging = $0 }),
                        in: 0...Double(dpi.choices.count - 1), step: 1) { editing in
@@ -292,7 +368,7 @@ private struct DPIRow: View {
                         self.dragging = nil
                     }
                 }
-                .frame(minWidth: 200)
+                .accessibilityLabel("Pointer speed")
                 .accessibilityValue("\(shown) DPI")
                 Text("\(shown)").monospacedDigit().frame(width: 52, alignment: .trailing)
             }
@@ -389,6 +465,71 @@ private struct DeviceFacts: View {
         GridRow {
             Text(label).foregroundStyle(.secondary)
             Text(value)
+        }
+    }
+}
+
+/// The device's picture as a tinted tile: a mouse, the trackpad or a Magic Mouse.
+private struct DeviceIcon: View {
+    let device: PointingDevice
+    var size: CGFloat = 34
+    var highlighted = false
+
+    var body: some View {
+        let symbol = device.isUntouched ? (device.connection == .builtIn ? "rectangle.and.hand.point.up.left" : "magicmouse") : "computermouse.fill"
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.44, weight: .semibold))
+            .foregroundStyle(highlighted ? Color.white : (device.isOnline ? Color.accentColor : Color.secondary))
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+                .fill(highlighted ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(Color.accentColor.opacity(device.isOnline ? 0.15 : 0.06))))
+            .opacity(device.isOnline ? 1 : 0.6)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A round icon button that opens its content in a popover. With `pulseKey`, it flashes whenever the key
+/// changes (a new live event), so you can tell something happened without opening it.
+private struct IconPopoverButton<Content: View>: View {
+    let symbol: String
+    let title: String
+    var pulseKey: AnyHashable? = nil
+    var showsTitle = true
+    @ViewBuilder var content: () -> Content
+
+    @State private var open = false
+    @State private var hovered = false
+    @State private var flash = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(open || flash ? Color.accentColor : Color.secondary)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(open || flash ? Color.accentColor.opacity(0.18) : Color.primary.opacity(hovered ? 0.12 : 0.07)))
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.1)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
+        .onHover { hovered = $0 }
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 0) {
+                if showsTitle {
+                    Text(title)
+                        .font(.headline)
+                        .padding([.horizontal, .top], 16)
+                }
+                content()
+            }
+        }
+        .onChange(of: pulseKey) { _, _ in
+            guard !reduceMotion, !open else { return }
+            withAnimation(.easeOut(duration: 0.12)) { flash = true }
+            withAnimation(.easeIn(duration: 0.6).delay(0.25)) { flash = false }
         }
     }
 }

@@ -165,7 +165,12 @@ public struct PointingDevice: Equatable, Sendable, Identifiable {
     public var hidpp: HIDPPDetails?
     public var entry: DeviceEntry?
     /// Event-service registry IDs that mean "this mouse sent the event". Mice on one receiver share them.
+    /// Includes the mouse's own keyboard interface, if it has one (for buttons that send keystrokes).
     public var senderIDs: [UInt64] = []
+    /// Where the mouse is plugged in, to tell two identical mice apart (learn mode).
+    public var locationID: UInt32?
+    /// The file came from the user's own setup (M5), not from Glide's bundled list.
+    public var isUserDefined = false
 
     public var isUntouched: Bool { identification == .appleUntouched }
 }

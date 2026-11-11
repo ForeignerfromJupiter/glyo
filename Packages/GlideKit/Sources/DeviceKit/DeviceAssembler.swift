@@ -120,9 +120,12 @@ public enum DeviceAssembler {
                 transport: record.transport, hidpp: details, entry: match?.entry
             ))
         }
+        let locations = Dictionary(records.map { (groupingKey($0), $0.locationID) }, uniquingKeysWith: { a, _ in a })
         for i in result.indices {
             let key = result[i].receiverSlot == nil ? result[i].id : receiverKey(fromRowID: result[i].id)
             result[i].senderIDs = sendersByKey[key] ?? []
+            result[i].locationID = locations[key] ?? nil
+            if let id = result[i].entry?.id { result[i].isUserDefined = database.userEntryIDs.contains(id) }
         }
         return result.sorted(by: displayOrder)
     }

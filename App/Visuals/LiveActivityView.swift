@@ -55,12 +55,14 @@ struct LiveMouseView: View {
     var selected: String?
     var onSelect: ((MouseHotspot) -> Void)?
     var showsFeed = true
+    /// Which drawn control a button number belongs to on this mouse (from its device file).
+    var controlForButton: (Int) -> String? = ButtonNames.controlID(for:)
 
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
             VStack(spacing: 8) {
                 MouseDiagram(layout: layout, selected: selected, pressed: pressedIDs, wheelPulse: live.wheelPulse, onSelect: onSelect)
-                    .frame(maxWidth: 210, maxHeight: 280)
+                    .frame(maxWidth: 260, maxHeight: 340)
                 Text(caption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -78,7 +80,7 @@ struct LiveMouseView: View {
 
     private var pressedIDs: Set<String> {
         Set(live.pressedButtons.compactMap { button in
-            ButtonNames.controlID(for: button).flatMap { id in
+            controlForButton(button).flatMap { id in
                 layout.hotspots.contains(where: { $0.id == id }) ? id : nil
             }
         })

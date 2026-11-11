@@ -1,0 +1,43 @@
+{
+  "comment": "Part map for ambidextrous-source.png (traced by scripts/vectorize-line-art.swift; region numbers from its debug image). See productivity.labels.json for what each key means.",
+  "gap": 2,
+  "regions": {
+    "left": [
+      3
+    ],
+    "right": [
+      2
+    ],
+    "forward": [
+      43
+    ],
+    "back": [
+      55
+    ],
+    "forward2": [
+      41
+    ],
+    "back2": [
+      49
+    ]
+  },
+  "autoWheel": {
+    "middle": {
+      "box": [
+        375,
+        258,
+        512,
+        405
+      ],
+      "dropBelow": 1000
+    }
+  },
+  "quads": {
+    "forward": 43,
+    "back": 55,
+    "forward2": 41,
+    "back2": 49
+  },
+  "quadCorner": 10,
+  "quadInset": 2
+}

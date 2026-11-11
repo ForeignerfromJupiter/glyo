@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import GestureEmulation
 import GlideModel
 import os
 
@@ -51,6 +52,7 @@ public final class InputController {
     /// Called on the main thread for each discrete wheel-layer step.
     public var onWheelLayer: ((WheelLayer, Int) -> Void)?
     private var linksInstalled = false
+    private var timedRecordingChecked = false
     private var screenObserver: NSObjectProtocol?
     /// The settings currently handed to the RT thread.
     public private(set) var config = RuntimeConfig(passThrough: false)
@@ -112,6 +114,7 @@ public final class InputController {
     @discardableResult
     public func start() -> Bool {
         if state == .running { return true }
+        if UserDefaults.standard.bool(forKey: "GlideCheckScrollLocation") { checkScrollLocationAndExit() }
         rt.start()
         installDisplayLinksIfNeeded()
         let buttons = self.buttons
@@ -151,6 +154,10 @@ public final class InputController {
         startHealthTimer()
         log.info("Event tap started")
         state = .running
+        if !timedRecordingChecked {
+            timedRecordingChecked = true
+            startTimedRecordingIfRequested()
+        }
         return true
     }
 
@@ -228,7 +235,56 @@ public final class InputController {
         shared.recorder.stop(label: label)
     }
 
+    /// Dev launch argument `-GlideRecordScrollSeconds N`: records scrolling for N seconds from launch and saves it
+    /// to Application Support/Glide/recordings/auto-<date>.json, so a scroll bug can be captured without any clicks.
+    private func startTimedRecordingIfRequested() {
+        let seconds = UserDefaults.standard.double(forKey: "GlideRecordScrollSeconds")
+        guard seconds > 0 else { return }
+        startRecording()
+        log.info("Timed scroll recording started (\(seconds, privacy: .public) s)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let recording = self.stopRecording(label: "timed")
+                let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("Glide/recordings", isDirectory: true)
+                let stamp = ISO8601DateFormatter().string(from: recording.recordedAt).replacingOccurrences(of: ":", with: "-")
+                let url = folder.appendingPathComponent("auto-\(stamp).json")
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try recording.encoded().write(to: url)
+                    self.log.info("Timed scroll recording saved: \(recording.samples.count, privacy: .public) samples")
+                } catch {
+                    self.log.error("Timed scroll recording not saved: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        }
+    }
+
     // MARK: Debug
+
+    /// Dev launch argument `-GlideCheckScrollLocation YES` (Nov 11, 2026 stuck-cursor bug): posts one zero-distance
+    /// scroll event like Glide's glide frames, stamped 200 pt away from the pointer, logs whether macOS moved the
+    /// pointer there, puts the pointer back and quits. The event tap is never started.
+    private func checkScrollLocationAndExit() -> Never {
+        let start = CGEvent(source: nil)?.location ?? .zero
+        let target = CGPoint(x: start.x + 200, y: start.y + 120)
+        for (label, momentum, scrollPhase) in [("momentum", Int64(2), Int64(0)), ("changed", Int64(0), Int64(2))] {
+            if let event = ScrollGestureEvents.scrollWheel(deltaX: 0, deltaY: 0, pointX: 0, pointY: 0, scrollPhase: scrollPhase,
+                                                           momentumPhase: momentum, location: target, flags: CGEventFlags(rawValue: 0)) {
+                event.post(tap: .cgSessionEventTap)
+            }
+            usleep(200_000)
+            let after = CGEvent(source: nil)?.location ?? .zero
+            // Compared with where it started: the target may be clamped at a screen edge.
+            let moved = hypot(after.x - start.x, after.y - start.y) > 2
+            log.info("Scroll location check (\(label, privacy: .public)): pointer \(moved ? "MOVED to the event's location" : "stayed put", privacy: .public) (start \(start.x, privacy: .public),\(start.y, privacy: .public) after \(after.x, privacy: .public),\(after.y, privacy: .public))")
+            CGWarpMouseCursorPosition(start)
+            CGAssociateMouseAndMouseCursorPosition(1)
+            usleep(100_000)
+        }
+        exit(0)
+    }
 
     /// Blocks the RT thread on purpose, so the watchdog can be seen working. Debug menu only.
     public func simulateStall(milliseconds: UInt32) {

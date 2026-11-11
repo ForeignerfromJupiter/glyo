@@ -59,6 +59,9 @@ public final class TapSession: @unchecked Sendable {
             .otherMouseDown, .otherMouseUp,
             .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
             .scrollWheel,
+            // M5: some mice send keystrokes for extra buttons. Key events are checked only against the small
+            // table of learned mouse key-buttons, by sender; they're never read further, stored or logged.
+            .keyDown, .keyUp,
         ]
         return types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << CGEventMask($1.rawValue)) }
     }()
@@ -110,6 +113,11 @@ public final class TapSession: @unchecked Sendable {
             let result = handleButton(type: type, event: event, ticks: start)
             finish(start: start)
             return result
+        case .keyDown, .keyUp:
+            adoptLatestSnapshot()
+            let result = handleKey(down: type == .keyDown, event: event, ticks: start)
+            finish(start: start)
+            return result
         default:
             shared.eventsSeen.increment()
             adoptLatestSnapshot()
@@ -143,6 +151,8 @@ public final class TapSession: @unchecked Sendable {
     /// Plain values read from a scroll event in one go.
     private struct ScrollFields {
         var continuous: Int64
+        var scrollPhase: Int64
+        var momentumPhase: Int64
         var userData: Int64
         var lineY: Int64
         var lineX: Int64
@@ -154,6 +164,7 @@ public final class TapSession: @unchecked Sendable {
 
     /// Wheel ticks from a mouse go to the scroll engine and are swallowed (Glide posts the smooth version).
     /// Trackpads and the Magic Mouse already send phased, continuous scrolling, so they pass through untouched.
+    /// A wheel re-posted by software without phases (Logi Options+) counts as a wheel.
     @inline(__always)
     private func handleScroll(_ event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
         let passed = Unmanaged.passUnretained(event)
@@ -166,6 +177,8 @@ public final class TapSession: @unchecked Sendable {
             let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
             return ScrollFields(
                 continuous: e.getIntegerValueField(.scrollWheelEventIsContinuous),
+                scrollPhase: e.getIntegerValueField(.scrollWheelEventScrollPhase),
+                momentumPhase: e.getIntegerValueField(.scrollWheelEventMomentumPhase),
                 userData: e.getIntegerValueField(.eventSourceUserData),
                 lineY: e.getIntegerValueField(.scrollWheelEventDeltaAxis1),
                 lineX: e.getIntegerValueField(.scrollWheelEventDeltaAxis2),
@@ -175,7 +188,20 @@ public final class TapSession: @unchecked Sendable {
                 flags: e.flags
             )
         }
-        if f.continuous != 0 || f.userData == ScrollGestureEvents.glideEventSourceUserData { return passed }
+        if f.userData == ScrollGestureEvents.glideEventSourceUserData { return passed }
+        // Trackpads and the Magic Mouse send continuous scrolling with gesture phases: already smooth, left alone.
+        // Logi Options+ (when it has taken over a Logitech wheel) re-posts the wheel as continuous events with
+        // no phase at all. Those are wheel ticks in disguise, so they're smoothed like any wheel (bug, Nov 9, 2026).
+        var reposted = false
+        if f.continuous != 0 {
+            if f.scrollPhase != 0 { return passed }
+            if f.momentumPhase != 0 { return passed }
+            let sender: UInt64 = _unsafePerformance {
+                glide_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
+            }
+            if !isRepostedWheel(scrollPhase: f.scrollPhase, momentumPhase: f.momentumPhase, senderID: sender) { return passed }
+            reposted = true
+        }
         noteWheel(y: Double(f.lineY) + f.fixedY, x: Double(f.lineX) + f.fixedX)
 
         // The diverted Logitech thumb wheel (M4): Glide made this event from HID++ input and already applied
@@ -191,7 +217,8 @@ public final class TapSession: @unchecked Sendable {
         }
 
         // Which mouse sent it? Only looked up when some mouse has its own settings.
-        let needsLookup = !fromThumbWheel && snapshot._withUnsafeGuaranteedRef { $0.needsSenderLookup }
+        // A re-posted wheel has no device behind it (sender 0), so it always uses the default settings.
+        let needsLookup = !fromThumbWheel && !reposted && snapshot._withUnsafeGuaranteedRef { $0.needsSenderLookup }
         var flags = snapshot._withUnsafeGuaranteedRef { $0.defaultFlags }
         if fromThumbWheel { flags = DeviceScrollFlags(rawValue: flags.rawValue & ~UInt8(1 << 2)) }   // reverseHorizontal
         if needsLookup {
@@ -272,12 +299,49 @@ public final class TapSession: @unchecked Sendable {
         let untouched: Unmanaged<CGEvent>? = virtual ? nil : passed
         if type != .otherMouseDragged { notePress(button: fields.button, down: type == .otherMouseDown) }
 
+        guard fields.button >= 2, fields.button < 32 else { return untouched }
+        return routeButton(type: type, button: UInt8(truncatingIfNeeded: fields.button), dx: fields.dx, dy: fields.dy,
+                           location: fields.location, ticks: ticks, untouched: untouched, eventBits: eventBits, canReplace: !virtual)
+    }
+
+    /// A keystroke that a mouse button sends (M5). Everything that isn't a learned, bound mouse key-button
+    /// leaves untouched right away.
+    @inline(__always)
+    private func handleKey(down: Bool, event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
+        let passed = Unmanaged.passUnretained(event)
+        guard !passThrough, let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
+        let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
+        guard snapshot._withUnsafeGuaranteedRef({ $0.keyButtonCount }) > 0 else { return passed }
+        let eventBits = passed.toOpaque()
+        let fields: (keyCode: Int64, userData: Int64, repeating: Int64, location: CGPoint) = _unsafePerformance {
+            let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
+            return (e.getIntegerValueField(.keyboardEventKeycode), e.getIntegerValueField(.eventSourceUserData),
+                    e.getIntegerValueField(.keyboardEventAutorepeat), e.location)
+        }
+        if fields.userData == ScrollGestureEvents.glideEventSourceUserData { return passed }
+        let sender: UInt64 = _unsafePerformance { glide_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()) }
+        let button = snapshot._withUnsafeGuaranteedRef { $0.keyButton(sender: sender, keyCode: UInt16(truncatingIfNeeded: fields.keyCode)) }
+        guard button != 0 else { return passed }
+        shared.eventsSeen.increment()
+        if fields.repeating != 0 { return nil }   // held key-button: the recognizer times holds itself
+        notePress(button: Int64(button), down: down)
+        if let buttonsRef, down {
+            let code = UInt16(truncatingIfNeeded: fields.keyCode)
+            buttonsRef._withUnsafeGuaranteedRef { $0.noteKeyCode(code, forButton: button) }
+        }
+        return routeButton(type: down ? .otherMouseDown : .otherMouseUp, button: button, dx: 0, dy: 0,
+                           location: fields.location, ticks: ticks, untouched: passed, eventBits: eventBits, canReplace: false)
+    }
+
+    /// The shared part of button handling: real buttons, virtual Logitech buttons and mouse key-buttons.
+    @inline(__always)
+    private func routeButton(type: CGEventType, button: UInt8, dx: Int64, dy: Int64, location: CGPoint, ticks: UInt64,
+                             untouched: Unmanaged<CGEvent>?, eventBits: UnsafeMutableRawPointer, canReplace: Bool) -> Unmanaged<CGEvent>? {
         guard !passThrough, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }),
               let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return untouched }
         let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
         guard snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) else { return untouched }
-        guard fields.button >= 2, fields.button < 32 else { return untouched }
-        let button = UInt8(truncatingIfNeeded: fields.button)
+        let fields = (button: Int64(button), dx: dx, dy: dy, location: location)
 
         let decision: ButtonRecognizer.Decision
         switch type {
@@ -301,10 +365,10 @@ public final class TapSession: @unchecked Sendable {
         case .swallow:
             return nil
         case .replaceWithDown:
-            if virtual { return nil }
+            if !canReplace { return untouched }
             // This drag event becomes the button's press, so the app sees press, drags, release.
             _unsafePerformance { Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue().type = .otherMouseDown }
-            return passed
+            return untouched
         }
     }
 
@@ -392,6 +456,17 @@ func wheelTickLines(line: Int64, fixed: Double) -> Double {
     if line != 0 { return line > 0 ? 1 : -1 }
     guard fixed != 0, fixed.isFinite else { return 0 }
     return min(max(fixed, -1), 1)
+}
+
+/// True for scroll input that software re-posted on a wheel's behalf: marked continuous, but with no gesture or
+/// momentum phase and no HID device behind it. Logi Options+ does this for a Logitech wheel it has taken over
+/// over HID++. Real trackpads and the Magic Mouse always carry a phase; real wheels have a sender.
+/// (Written with plain `if`s: `&&` takes an autoclosure, which the no-lock check can reject.)
+@inline(__always)
+func isRepostedWheel(scrollPhase: Int64, momentumPhase: Int64, senderID: UInt64) -> Bool {
+    if scrollPhase != 0 { return false }
+    if momentumPhase != 0 { return false }
+    return senderID == 0
 }
 
 /// Reverses a wheel event in place (all delta fields, so every app sees the same direction).

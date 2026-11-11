@@ -1,0 +1,43 @@
+{
+  "comment": "Part map for trackball-source.png (traced by scripts/vectorize-line-art.swift; region numbers from its debug image). See productivity.labels.json for what each key means.",
+  "gap": 2,
+  "regions": {
+    "left": [
+      1
+    ],
+    "right": [
+      2
+    ],
+    "ball": [
+      63
+    ],
+    "forward": [
+      66
+    ],
+    "back": [
+      67
+    ]
+  },
+  "autoWheel": {
+    "middle": {
+      "box": [
+        450,
+        222,
+        552,
+        360
+      ],
+      "dropBelow": 1000,
+      "slotVisible": false,
+      "slotScale": [
+        0.95,
+        0.85
+      ]
+    }
+  },
+  "quads": {
+    "forward": 66,
+    "back": 67
+  },
+  "quadCorner": 40,
+  "quadInset": 2
+}

@@ -16,19 +16,24 @@ struct ScrollingView: View {
 
     @State private var tab: Tab = .feel
 
-    var body: some View {
-        VStack(spacing: 0) {
-            Picker("View", selection: $tab) {
-                ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 260)
-            .padding(.vertical, 10)
+    private var tabPicker: some View {
+        PillPicker(selection: $tab, options: Tab.allCases.map { ($0, $0.rawValue) })
+            .frame(width: 240)
+    }
 
-            switch tab {
-            case .feel: FeelSettings(store: store, devices: devices)
-            case .playground: PlaygroundView(store: store, recorder: recorder)
+    var body: some View {
+        switch tab {
+        case .feel:
+            SettingsPage("Scrolling", subtitle: "How your mouse wheel feels. Changes apply right away.") {
+                tabPicker
+            } content: {
+                FeelSettings(store: store, devices: devices)
+            }
+        case .playground:
+            VStack(spacing: 12) {
+                PageHeader("Scrolling", subtitle: "Try your settings on a long list or a canvas.") { tabPicker }
+                    .padding([.horizontal, .top], 22)
+                PlaygroundView(store: store, recorder: recorder)
             }
         }
     }
@@ -39,73 +44,81 @@ private struct FeelSettings: View {
     let devices: DeviceMonitor
 
     var body: some View {
-        Form {
-            Section("Feel") {
-                Picker("Preset", selection: Binding(get: { store.settings.scrolling.preset }, set: { store.choose($0) })) {
-                    ForEach(ScrollPreset.allCases) { preset in
-                        Text(preset.displayName).tag(preset)
-                    }
-                }
-                .pickerStyle(.segmented)
-                Text(store.settings.scrolling.preset.summary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                slider("Speed", value: \.speed, range: ScrollTuning.speedRange,
-                       help: "How far one gentle click of the wheel moves.")
-                slider("Acceleration", value: \.acceleration, range: ScrollTuning.accelerationRange,
-                       help: "How much faster spinning covers more ground.")
-                Toggle("Glide after scrolling", isOn: tuningBinding(\.momentum))
-                if store.settings.scrolling.tuning.momentum {
-                    slider("Glide length", value: \.glide, range: ScrollTuning.glideRange,
-                           help: "How long the page keeps moving after a quick scroll.")
-                }
-                CurvePreview(parameters: ScrollParameters.from(store.settings.scrolling.tuning))
-                    .frame(height: 120)
-                    .accessibilityLabel("Acceleration curve")
-                    .accessibilityValue(curveDescription)
-                if !store.settings.scrolling.matchesPreset {
-                    Button("Reset to \(store.settings.scrolling.preset.displayName)") {
-                        store.choose(store.settings.scrolling.preset)
-                    }
-                }
-            } header: {
-                Text("Curve")
-            } footer: {
-                Text("Changes apply right away. Try them in the Playground tab.")
-            }
-
-            Section {
+        VStack(alignment: .leading, spacing: 22) {
+            presets
+            curveGroup
+            EditorGroup("Hold a key while scrolling", symbol: "command") {
                 modifierPicker("Precision (smaller steps)", \.precision)
                 modifierPicker("Turbo (bigger steps)", \.turbo)
                 modifierPicker("Scroll horizontally", \.horizontal)
-            } header: {
-                Text("Hold a key while scrolling")
-            } footer: {
-                Text("The key is only used by Glide while you scroll, so apps don't also react to it.")
+                GroupNote("The key is only used by Glide while you scroll, so apps don't also react to it.")
             }
+            perMouseGroup
+        }
+    }
 
-            Section {
-                let mice = devices.configurableDevices
-                if mice.isEmpty {
-                    Text("No mouse connected.").foregroundStyle(.secondary)
+    private var presets: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Feel", systemImage: "sparkles")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: ScrollPreset.allCases.count), spacing: 10) {
+                ForEach(ScrollPreset.allCases) { preset in
+                    PresetCard(preset: preset, isSelected: store.settings.scrolling.preset == preset,
+                               isTuned: store.settings.scrolling.preset == preset && !store.settings.scrolling.matchesPreset) {
+                        withAnimation(.snappy(duration: 0.25)) { store.choose(preset) }
+                    }
                 }
-                ForEach(mice) { device in
-                    DeviceScrollRow(device: device, store: store)
-                }
-            } header: {
-                Text("Per mouse")
-            } footer: {
-                Text("Trackpads and the Magic Mouse already scroll natively, so Glide leaves them alone. Reverse works independently of the system's natural scrolling setting.")
             }
         }
-        .formStyle(.grouped)
+    }
+
+    private var curveGroup: some View {
+        EditorGroup("Curve", symbol: "chart.xyaxis.line") {
+            CurvePreview(parameters: ScrollParameters.from(store.settings.scrolling.tuning))
+                .frame(height: 150)
+                .accessibilityLabel("Acceleration curve")
+                .accessibilityValue(curveDescription)
+            Divider()
+            slider("Speed", value: \.speed, range: ScrollTuning.speedRange,
+                   help: "How far one gentle click of the wheel moves.")
+            slider("Acceleration", value: \.acceleration, range: ScrollTuning.accelerationRange,
+                   help: "How much faster spinning covers more ground.")
+            EditorToggle("Glide after scrolling", isOn: tuningBinding(\.momentum))
+            if store.settings.scrolling.tuning.momentum {
+                slider("Glide length", value: \.glide, range: ScrollTuning.glideRange,
+                       help: "How long the page keeps moving after a quick scroll.")
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            if !store.settings.scrolling.matchesPreset {
+                Button {
+                    withAnimation(.snappy) { store.choose(store.settings.scrolling.preset) }
+                } label: {
+                    Label("Reset to \(store.settings.scrolling.preset.displayName)", systemImage: "arrow.counterclockwise")
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: store.settings.scrolling.tuning.momentum)
+    }
+
+    private var perMouseGroup: some View {
+        EditorGroup("Per mouse", symbol: "computermouse") {
+            let mice = devices.configurableDevices
+            if mice.isEmpty {
+                Text("No mouse connected.").foregroundStyle(.secondary)
+            }
+            ForEach(Array(mice.enumerated()), id: \.element.id) { index, device in
+                if index > 0 { Divider() }
+                DeviceScrollRow(device: device, store: store)
+            }
+            GroupNote("Trackpads and the Magic Mouse already scroll natively, so Glide leaves them alone. Reverse works independently of the system's natural scrolling setting.")
+        }
     }
 
     private func modifierPicker(_ title: String, _ keyPath: WritableKeyPath<ScrollModifiers, ScrollModifierKey?>) -> some View {
-        Picker(title, selection: Binding(
+        EditorRow(title) { Picker(title, selection: Binding(
             get: { store.settings.scrolling.modifiers[keyPath: keyPath] },
             set: { key in
                 var modifiers = store.settings.scrolling.modifiers
@@ -118,7 +131,7 @@ private struct FeelSettings: View {
             })) {
             Text("None").tag(ScrollModifierKey?.none)
             ForEach(ScrollModifierKey.allCases, id: \.self) { Text($0.symbol).tag(Optional($0)) }
-        }
+        } }
     }
 
     private var curveDescription: String {
@@ -132,12 +145,20 @@ private struct FeelSettings: View {
     }
 
     private func slider(_ title: String, value: WritableKeyPath<ScrollTuning, Double>, range: ClosedRange<Double>, help: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            LabeledContent(title) {
-                Slider(value: tuningBinding(value), in: range)
-                    .frame(minWidth: 220)
-                    .accessibilityValue(String(format: "%.0f percent", store.settings.scrolling.tuning[keyPath: value] * 100))
+        let current = store.settings.scrolling.tuning[keyPath: value]
+        let fraction = (current - range.lowerBound) / max(range.upperBound - range.lowerBound, 0.0001)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(Int((fraction * 100).rounded()))%")
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
             }
+            Slider(value: tuningBinding(value), in: range)
+                .accessibilityLabel(title)
+                .accessibilityValue(String(format: "%.0f percent", current * 100))
             Text(help).font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -148,14 +169,21 @@ private struct DeviceScrollRow: View {
     @Bindable var store: SettingsStore
 
     var body: some View {
-        DisclosureGroup {
-            Toggle("Smooth scrolling", isOn: binding(\.smoothScrolling))
-            Toggle("Reverse vertical", isOn: binding(\.reverseVertical))
-            Toggle("Reverse horizontal (thumb wheel)", isOn: binding(\.reverseHorizontal))
-        } label: {
-            LabeledContent(device.name) {
-                Text(summary).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "computermouse.fill")
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 26, height: 26)
+                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.accentColor.opacity(0.15)))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(store.displayName(device)).font(.callout.weight(.semibold))
+                    Text(summary).font(.caption).foregroundStyle(.secondary)
+                }
             }
+            EditorToggle("Smooth scrolling", isOn: binding(\.smoothScrolling))
+            EditorToggle("Reverse vertical", isOn: binding(\.reverseVertical))
+            EditorToggle("Reverse horizontal (thumb wheel)", isOn: binding(\.reverseHorizontal))
         }
     }
 
@@ -180,7 +208,7 @@ private struct CurvePreview: View {
     var body: some View {
         Canvas { context, size in
             let maxRate = 60.0
-            let maxDistance = max(parameters.distancePerTick(atRate: maxRate), parameters.baseDistance) * 1.1
+            let maxDistance = max(parameters.distancePerTick(atRate: maxRate), parameters.baseDistance) * 1.3
             var path = Path()
             for step in 0...60 {
                 let rate = Double(step) / 60 * maxRate
@@ -188,11 +216,80 @@ private struct CurvePreview: View {
                                     y: size.height * (1 - parameters.distancePerTick(atRate: rate) / maxDistance))
                 if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
             }
-            context.stroke(path, with: .color(.accentColor), lineWidth: 2)
+            var area = path
+            area.addLine(to: CGPoint(x: size.width, y: size.height))
+            area.addLine(to: CGPoint(x: 0, y: size.height))
+            area.closeSubpath()
+            context.fill(area, with: .linearGradient(Gradient(colors: [Color.accentColor.opacity(0.3), Color.accentColor.opacity(0.02)]),
+                                                     startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            for i in 1...3 {
+                let y = size.height * CGFloat(i) / 4
+                context.stroke(Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) },
+                               with: .color(.primary.opacity(0.06)), lineWidth: 1)
+            }
+            context.stroke(path, with: .color(.accentColor), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             context.draw(Text("slow").font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: 18, y: size.height - 8))
             context.draw(Text("fast spin").font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: size.width - 30, y: size.height - 8))
             context.draw(Text("distance per click").font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: 52, y: 8))
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// One scrolling preset as a selectable card.
+private struct PresetCard: View {
+    let preset: ScrollPreset
+    let isSelected: Bool
+    /// Picked, then fine-tuned with the sliders.
+    let isTuned: Bool
+    let choose: () -> Void
+    @State private var hovered = false
+
+    private var symbol: String {
+        switch preset {
+        case .precise: "scope"
+        case .natural: "hand.draw"
+        case .fast: "hare"
+        case .mosLike: "pause.circle"
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        Button(action: choose) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: symbol)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(isSelected ? Color.white : Color.accentColor)
+                        .frame(width: 30, height: 30)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(isSelected ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(Color.accentColor.opacity(0.15))))
+                    Spacer()
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(Color.accentColor)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                Text(preset.displayName + (isTuned ? " · tuned" : "")).font(.callout.weight(.semibold))
+                Text(preset.summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3, reservesSpace: true)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(shape.fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(hovered ? 0.07 : 0.045)))
+            .overlay(shape.strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: isSelected ? 1.5 : 1))
+            .shadow(color: isSelected ? Color.accentColor.opacity(0.3) : .clear, radius: 10, y: 2)
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.snappy(duration: 0.18), value: hovered)
+        .accessibilityLabel("\(preset.displayName): \(preset.summary)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

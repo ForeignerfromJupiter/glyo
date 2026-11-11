@@ -1,0 +1,192 @@
+{
+  "comment": "Which traced region is which control, and each region's grey tone, for productivity-source.png. Region numbers come from the tracer's debug image. 'capsules' [cx, cy, length, width, angleDeg] and 'roundRects' [cx, cy, length, width, angleDeg, corner] are clean designed shapes (source pixels) that replace 'dropRegions'; 'decor' are designed outlines with no button (wheel slots). 'clearStrokesIn' removes traced lines in boxes that get redrawn; 'ridges' adds evenly spaced ridges across a wheel. 'lines' are straight designed lines [x0, y0, x1, y1]. Designed slots ('decor') are cut-outs: traced lines stop at their edge. 'hiddenDecor' lists decor shapes that only cut out (hide) traced lines and aren't drawn themselves.",
+  "regions": {
+    "left": [
+      1
+    ],
+    "right": [
+      2
+    ],
+    "smartshift": [],
+    "forward": [],
+    "back": [],
+    "gesture": [
+      83
+    ]
+  },
+  "tones": {
+    "3": 0.46,
+    "1": 0.57,
+    "2": 0.55,
+    "6": 0.37,
+    "83": 0.31,
+    "18": 0.27,
+    "84": 0.33,
+    "27": 0.62,
+    "75": 0.52,
+    "76": 0.52,
+    "77": 0.52,
+    "80": 0.52,
+    "81": 0.52,
+    "4": 0.2,
+    "8": 0.2,
+    "15": 0.2,
+    "20": 0.2,
+    "26": 0.2,
+    "50": 0.25,
+    "71": 0.25
+  },
+  "defaultTone": 0.24,
+  "extraTones": {
+    "middle": 0.66,
+    "thumbwheel": 0.62
+  },
+  "metal": [
+    "middle",
+    "thumbwheel"
+  ],
+  "styles": {
+    "left": "shellRegion",
+    "right": "shellRegion",
+    "middle": "wheel",
+    "thumbwheel": "thumbWheel",
+    "gesture": "pad"
+  },
+  "buttons": {
+    "left": 0,
+    "right": 1,
+    "middle": 2,
+    "back": 3,
+    "forward": 4,
+    "gesture": 24,
+    "smartshift": 25,
+    "thumbwheel": 26
+  },
+  "labels": {
+    "left": "Left button",
+    "right": "Right button",
+    "middle": "Wheel (click and scroll)",
+    "smartshift": "SmartShift button",
+    "forward": "Forward button",
+    "back": "Back button",
+    "gesture": "Gesture button",
+    "thumbwheel": "Thumb wheel"
+  },
+  "dropRegions": [
+    75,
+    76,
+    77,
+    80,
+    81,
+    4,
+    8,
+    15,
+    20,
+    26,
+    50,
+    71,
+    27
+  ],
+  "capsules": {
+    "forward": [
+      347,
+      626,
+      58,
+      19,
+      68
+    ],
+    "back": [
+      377,
+      704,
+      66,
+      19,
+      68
+    ]
+  },
+  "clearStrokesIn": [
+    [
+      390,
+      228,
+      540,
+      392
+    ],
+    [
+      270,
+      436,
+      372,
+      600
+    ],
+    [
+      296,
+      578,
+      412,
+      770
+    ],
+    [
+      536,
+      440,
+      612,
+      600
+    ]
+  ],
+  "ridges": {
+    "middle": 11,
+    "thumbwheel": 10
+  },
+  "roundRects": {
+    "middle": [
+      471,
+      311,
+      120,
+      34,
+      57,
+      14
+    ],
+    "thumbwheel": [
+      324,
+      518,
+      108,
+      28,
+      68,
+      12
+    ],
+    "smartshift": [
+      531,
+      425,
+      44,
+      34,
+      60,
+      8
+    ]
+  },
+  "decor": [
+    [
+      471,
+      311,
+      150,
+      50,
+      57,
+      22
+    ],
+    [
+      324,
+      518,
+      134,
+      46,
+      68,
+      18
+    ]
+  ],
+  "lines": [
+    [
+      551,
+      450,
+      601,
+      592
+    ]
+  ],
+  "hiddenDecor": [
+    0
+  ],
+  "gap": 2
+}

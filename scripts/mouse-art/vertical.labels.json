@@ -1,0 +1,70 @@
+{
+  "comment": "Part map for vertical-source.png (traced by scripts/vectorize-line-art.swift; region numbers from its debug image). See productivity.labels.json for what each key means.",
+  "gap": 4,
+  "regions": {
+    "left": [
+      3
+    ],
+    "right": [
+      29
+    ],
+    "forward": [
+      6
+    ],
+    "back": [
+      20
+    ]
+  },
+  "autoWheel": {
+    "middle": {
+      "box": [
+        610,
+        440,
+        760,
+        610
+      ],
+      "dropBelow": 3200,
+      "widthScale": 0.6,
+      "lengthScale": 1.0,
+      "slotScale": [
+        1.0,
+        0.95
+      ],
+      "slotVisible": false,
+      "ridgeSpan": 0.7
+    }
+  },
+  "quads": {
+    "forward": 6,
+    "back": 20
+  },
+  "quadCorner": 15,
+  "hideLines": [
+    [
+      606,
+      420,
+      620,
+      434,
+      16
+    ],
+    [
+      634,
+      575,
+      646,
+      587,
+      16
+    ],
+    [
+      740,
+      601,
+      754,
+      615,
+      16
+    ]
+  ],
+  "dropRegions": [
+    9,
+    30
+  ],
+  "rotate": -7
+}

@@ -140,12 +140,16 @@ public struct DeviceScrollSettings: Codable, Equatable, Sendable {
     public var reverseHorizontal: Bool
     /// Logitech hardware settings (M4). Nil until the user changes one.
     public var logitech: LogitechSettings?
+    /// The user's own name for this mouse (M5). Nil = the name Glide found.
+    public var nickname: String?
 
-    public init(smoothScrolling: Bool = true, reverseVertical: Bool = false, reverseHorizontal: Bool = false, logitech: LogitechSettings? = nil) {
+    public init(smoothScrolling: Bool = true, reverseVertical: Bool = false, reverseHorizontal: Bool = false,
+                logitech: LogitechSettings? = nil, nickname: String? = nil) {
         self.smoothScrolling = smoothScrolling
         self.reverseVertical = reverseVertical
         self.reverseHorizontal = reverseHorizontal
         self.logitech = logitech
+        self.nickname = nickname
     }
 
     public static let `default` = DeviceScrollSettings()
@@ -187,6 +191,8 @@ public struct GlideSettings: Codable, Equatable, Sendable {
     public var chords: [ChordBinding]
     /// What a diverted thumb wheel does (PRD F3). Nil = scroll horizontally, which needs no divert.
     public var thumbWheel: WheelLayer?
+    /// Unknown mice whose setup the user cancelled: setup doesn't open by itself for them again (M5).
+    public var setupDeclined: Set<String> = []
 
     public init(scrolling: Scrolling = Scrolling(), devices: [String: DeviceScrollSettings] = [:],
                 buttons: [ButtonBinding] = [], chords: [ChordBinding] = [], thumbWheel: WheelLayer? = nil) {
@@ -206,6 +212,7 @@ public struct GlideSettings: Codable, Equatable, Sendable {
         buttons = try c.decodeIfPresent([ButtonBinding].self, forKey: .buttons) ?? []
         chords = try c.decodeIfPresent([ChordBinding].self, forKey: .chords) ?? []
         thumbWheel = try c.decodeIfPresent(WheelLayer.self, forKey: .thumbWheel)
+        setupDeclined = try c.decodeIfPresent(Set<String>.self, forKey: .setupDeclined) ?? []
     }
 
     /// Logitech settings for one mouse (empty if never changed).
@@ -222,7 +229,11 @@ public struct GlideSettings: Codable, Equatable, Sendable {
     }
 
     /// Builds what the RT thread needs. `devices` pairs each connected mouse's ID with its event-service IDs.
-    public func runtimeConfig(devices connected: [(id: String, senderIDs: [UInt64])], passThrough: Bool = false) -> RuntimeConfig {
+    ///
+    /// `keyButtons` lists, per mouse, the buttons that send keystrokes (learned in setup). Only those with
+    /// something bound are handed to the RT thread; every other keystroke passes through untouched.
+    public func runtimeConfig(devices connected: [(id: String, senderIDs: [UInt64])], passThrough: Bool = false,
+                              keyButtons: [(senderIDs: [UInt64], keyCode: Int, button: Int)] = []) -> RuntimeConfig {
         let defaultFlags = DeviceScrollFlags(DeviceScrollSettings.default)
         var rules: [(senderID: UInt64, flags: DeviceScrollFlags)] = []
         var seen = Set<UInt64>()
@@ -275,6 +286,11 @@ public struct GlideSettings: Codable, Equatable, Sendable {
             turboMask: scrolling.modifiers.turbo?.flag ?? 0,
             horizontalMask: scrolling.modifiers.horizontal?.flag ?? 0,
             thumbWheelLayer: thumbWheel?.code ?? 0,
+            keyButtons: keyButtons.flatMap { k -> [(sender: UInt64, keyCode: UInt16, button: UInt8)] in
+                let bound = !binding(for: k.button).isEmpty || chords.contains { $0.buttons.contains(k.button) }
+                guard bound, VirtualButton.isVirtual(k.button), (0...127).contains(k.keyCode) else { return [] }
+                return k.senderIDs.map { (sender: $0, keyCode: UInt16(k.keyCode), button: UInt8(k.button)) }
+            },
             actions: actions
         )
     }

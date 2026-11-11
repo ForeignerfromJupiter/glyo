@@ -1,0 +1,58 @@
+{
+  "comment": "Part map for everyday-source.png (traced by scripts/vectorize-line-art.swift; region numbers from its debug image). See productivity.labels.json for what each key means.",
+  "gap": 2,
+  "regions": {
+    "forward": [
+      29
+    ],
+    "back": [
+      30
+    ]
+  },
+  "split": {
+    "regions": [
+      2
+    ],
+    "nose": [
+      378,
+      245
+    ],
+    "tail": [
+      866,
+      1000
+    ],
+    "cut": 0.4,
+    "bow": 75,
+    "span": 340
+  },
+  "clearStrokesIn": [
+    [
+      360,
+      230,
+      410,
+      300
+    ],
+    [
+      525,
+      470,
+      590,
+      590
+    ]
+  ],
+  "autoWheel": {
+    "middle": {
+      "box": [
+        380,
+        285,
+        525,
+        440
+      ],
+      "dropBelow": 1000
+    }
+  },
+  "quads": {
+    "forward": 29,
+    "back": 30
+  },
+  "quadInset": 1.5
+}

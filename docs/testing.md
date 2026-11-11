@@ -196,3 +196,58 @@ Setup: **uninstall Logi Options+ first** (Logitech's uninstaller, or drag `logio
 **G304 (Lightspeed receiver)**
 - [ ] Devices → G304: the battery shows (Logitech reports it in rough steps, like 90% then 50%).
 - [ ] DPI slider and Report rate (125 to 1000 Hz) change the mouse. If the box says "The mouse kept … DPI. It may be using its onboard profile", tell me: that's the G304's built-in profile mode, and the fix belongs to v2.
+
+## M5 Setup
+
+Setup: `make run`. Both your mice are already known, so setup won't open by itself. Run it by hand from Settings → Devices → **Run Setup Again…**. If you have any other mouse, plug it in: Glide should open setup for it on its own.
+
+**The drawings**
+- [ ] Devices and Buttons pages: the mouse is drawn at a three-quarter angle. You can see its thumb side, and the side buttons and thumb wheel sit on that side. It looks right in both Light and Dark mode (System Settings → Appearance).
+
+**Setup with the G304 (USB receiver)**
+- [ ] Devices → G304 → Run Setup Again… The first step shows six shapes plus "Mine's different". **Gaming** is picked, because that's what the G304's file says.
+- [ ] Continue. "Scroll the wheel up a little": scroll once and the wheel gets a green check.
+- [ ] "Press the Back button": press back. It turns green, and the panel says "Got it: Mouse button 4". Do the same for forward.
+- [ ] "Press the DPI button": press it. Nothing happens (it's handled inside the mouse). After about 7 seconds you see "We can't see the DPI button" with Try Again and Skip. Press **Skip**: it gets an orange dashed outline and a cross.
+- [ ] Press back again: "That's the Back button again", and nothing new is added.
+- [ ] While setup is open, your button actions don't fire (setup has Glide stand aside). Close setup and they work again.
+- [ ] Continue → name it "My G304" → **Save**. A "My G304 is set up" message appears. The Devices page now says "Recognized", and the Buttons page shows back and forward but not DPI.
+- [ ] Try **Export…** on the last step: it saves a readable .json file.
+
+**Pressing ahead, extra buttons**
+- [ ] Run setup again and pick **Basic** on purpose. When it asks you to scroll, press back instead: Glide says it found an extra button and suggests **Everyday**. Switch: back is already checked.
+- [ ] Click a green-checked part of the drawing: it asks for that button again.
+
+**MX Master**
+- [ ] Run setup on the MX Master, pick Productivity. The gesture and SmartShift buttons are already checked (Glide handles them over Logitech's protocol). Finish it and check the gesture button still works as in M4.
+
+**Rename**
+- [ ] Devices → Rename… → "Work mouse". The new name shows in the device list, the Buttons page and the menu bar menu. "Use Original Name" puts it back.
+
+**Mice that send keystrokes** (only if you have a gaming mouse whose extra buttons send keys)
+- [ ] Set it up: the panel says "Keystroke F13" (or similar) for that button. Give it an action on the Buttons page: it runs. Pressing the same key on your keyboard still types normally.
+
+**Clean quit**
+- [ ] After `make run`, `ls ~/Library/Application\ Support/Glide/` shows no `diverts-active.json` (Glide now quits cleanly when stopped).
+
+### Bug fix: smooth scrolling with Logi Options+ running (Nov 11, 2026)
+
+Setup: leave Logi Options+ running, then `make run`.
+- [ ] Scroll the MX Master's main wheel up and down on a long web page. It scrolls smoothly and glides on after a flick, the same as with Options+ quit.
+- [ ] A fast free-spin flick carries the page far, and stops when you touch the wheel.
+- [ ] The trackpad still scrolls exactly as it did before (Glide leaves it alone).
+- [ ] The G304's wheel is still smooth.
+
+### Bug fix: pointer stuck while a scroll glides (Nov 11, 2026)
+
+Setup: `make run`.
+- [ ] Flick the MX wheel so the page glides, and move the mouse straight away: the pointer moves freely while the page keeps gliding.
+- [ ] Scroll on and off for a minute while moving the pointer between windows: the pointer never sticks.
+
+### Bug fix: the wheel-mode button keeps its choice (Nov 11, 2026)
+
+Setup: `make run`. Settings → Devices → MX Master → Wheel: **SmartShift (auto)**.
+- [ ] Scroll slowly: the wheel clicks. Flick it hard: it spins free, then clicks again as it slows.
+- [ ] Press the button behind the wheel: it switches to free-spin and stays that way, even after you open and close Settings or change another setting.
+- [ ] Quit and start Glide (or switch the mouse off and on): the wheel goes back to your saved choice.
+

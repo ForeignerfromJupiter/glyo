@@ -16,6 +16,14 @@ public struct DeviceEntry: Codable, Equatable, Sendable, Identifiable {
         public var wirelessPid: String?
         public var hidppName: String?
 
+        public init(transport: Transport, vendorId: String? = nil, productId: String? = nil, wirelessPid: String? = nil, hidppName: String? = nil) {
+            self.transport = transport
+            self.vendorId = vendorId
+            self.productId = productId
+            self.wirelessPid = wirelessPid
+            self.hidppName = hidppName
+        }
+
         public var vendorID: UInt16? { vendorId.flatMap(DeviceEntry.parseHex16) }
         public var productID: UInt16? { productId.flatMap(DeviceEntry.parseHex16) }
         public var wirelessPID: UInt16? { wirelessPid.flatMap(DeviceEntry.parseHex16) }
@@ -34,6 +42,25 @@ public struct DeviceEntry: Codable, Equatable, Sendable, Identifiable {
         public var axis: Axis?
         public var freeSpin: Bool?
         public var touch: Bool?
+        /// For buttons that send a keystroke instead of a mouse button (common on budget gaming mice):
+        /// the macOS virtual key code it sends. Learned in setup (M5). `cgButton` is then a virtual number.
+        public var keyCode: Int?
+        /// Shown instead of a generic name, for example "Side button 3". Set by setup for extra buttons.
+        public var label: String?
+
+        public init(id: String, kind: Kind, cgButton: Int? = nil, hidppControlId: String? = nil, hardwareOnly: Bool? = nil,
+                    axis: Axis? = nil, freeSpin: Bool? = nil, touch: Bool? = nil, keyCode: Int? = nil, label: String? = nil) {
+            self.id = id
+            self.kind = kind
+            self.cgButton = cgButton
+            self.hidppControlId = hidppControlId
+            self.hardwareOnly = hardwareOnly
+            self.axis = axis
+            self.freeSpin = freeSpin
+            self.touch = touch
+            self.keyCode = keyCode
+            self.label = label
+        }
     }
 
     public struct HIDPPInfo: Codable, Equatable, Sendable {
@@ -51,7 +78,22 @@ public struct DeviceEntry: Codable, Equatable, Sendable, Identifiable {
     public var hidpp: HIDPPInfo?
     public var source: String
 
+    public init(id: String, name: String, brand: String, match: [MatchRule]? = nil, template: String? = nil,
+                illustration: String? = nil, controls: [Control]? = nil, hidpp: HIDPPInfo? = nil, source: String) {
+        self.id = id
+        self.name = name
+        self.brand = brand
+        self.match = match
+        self.template = template
+        self.illustration = illustration
+        self.controls = controls
+        self.hidpp = hidpp
+        self.source = source
+    }
+
     /// Parses "0x046d"-style IDs. Only lowercase, 4 hex digits (the schema's format).
+    public static func hex16(_ value: UInt16) -> String { String(format: "0x%04x", value) }
+
     public static func parseHex16(_ text: String) -> UInt16? {
         guard text.count == 6, text.hasPrefix("0x") else { return nil }
         let digits = text.dropFirst(2)
@@ -59,5 +101,5 @@ public struct DeviceEntry: Codable, Equatable, Sendable, Identifiable {
         return UInt16(digits, radix: 16)
     }
 
-    public static let validTemplates: Set<String> = ["basic", "everyday", "gaming", "productivity", "ambidextrous", "mmo"]
+    public static let validTemplates: Set<String> = ["basic", "travel", "everyday", "gaming", "productivity", "vertical", "trackball", "ambidextrous", "mmo"]
 }

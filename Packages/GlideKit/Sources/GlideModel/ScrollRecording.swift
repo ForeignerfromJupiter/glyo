@@ -25,15 +25,26 @@ public struct ScrollSample: Codable, Equatable, Sendable {
     /// "input" = what the mouse or trackpad sent (seen at the HID tap), "glide" = what Glide posted.
     /// Missing in older recordings, where everything is input.
     public var source: String?
+    /// Process ID of the app that posted the event (0 = the HID system, a real device). Lets a recording tell
+    /// a mouse's own ticks apart from scroll events another app re-posts, such as Logi Options+. Missing in older recordings.
+    public var sourcePID: Int64?
+    /// `eventSourceUserData`, the tag a posting app may put on its events. Missing in older recordings.
+    public var userData: Int64?
+    /// Registry ID of the HID service that produced the event (0 = posted by software). Missing in older recordings.
+    public var senderID: UInt64?
 
     public init(
         time: Double,
         lineDeltaY: Int64, lineDeltaX: Int64,
         pointDeltaY: Int64, pointDeltaX: Int64,
         fixedDeltaY: Double, fixedDeltaX: Double,
-        isContinuous: Bool, scrollPhase: Int64, momentumPhase: Int64, source: String? = nil
+        isContinuous: Bool, scrollPhase: Int64, momentumPhase: Int64, source: String? = nil,
+        sourcePID: Int64? = nil, userData: Int64? = nil, senderID: UInt64? = nil
     ) {
         self.source = source
+        self.sourcePID = sourcePID
+        self.userData = userData
+        self.senderID = senderID
         self.time = time
         self.lineDeltaY = lineDeltaY
         self.lineDeltaX = lineDeltaX
@@ -58,9 +69,12 @@ public struct ScrollRecording: Codable, Equatable, Sendable {
     /// True if the recorder ran out of room before it was stopped.
     public var truncated: Bool
     public var samples: [ScrollSample]
+    /// Wall-clock time of the first sample, so a recording can be lined up with logs. Missing in older recordings.
+    public var firstSampleAt: Date?
 
-    public init(recordedAt: Date, label: String, truncated: Bool, samples: [ScrollSample]) {
+    public init(recordedAt: Date, label: String, truncated: Bool, samples: [ScrollSample], firstSampleAt: Date? = nil) {
         self.formatVersion = Self.currentFormatVersion
+        self.firstSampleAt = firstSampleAt
         self.recordedAt = recordedAt
         self.label = label
         self.truncated = truncated

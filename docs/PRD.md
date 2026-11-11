@@ -278,7 +278,7 @@ Glide sits in the path of every mouse event, so it must never add felt latency, 
 
 v2 widens brand support and adds power-user features once v1 is stable on both test mice.
 
-- **Radial menu:** hold a button to open a ring of actions around the cursor, per app.
+- ~~Radial menu~~: moved into M6 as the action ring (Nov 12, 2026).
 - **Easy-Switch button** (Change Host 0x1814) and **G304 DPI button** via onboard profile host mode.
 - **Device stats:** real wheel and movement counters from the mouse; fun totals ("2.4 km scrolled today").
 - **Gaming brand drivers:** SteelSeries, ASUS ROG, Glorious, generic Sinowealth-based mice, learning from libratbag (MIT). Razer only via an independent implementation.
@@ -315,7 +315,7 @@ Eight milestones, each ending in something Ashik can install and feel; no milest
 4. **M3 Buttons and gestures:** mapping triggers and actions, click-and-drag gestures, drag to pan, button + wheel layers.
 5. **M4 Logitech:** HID++ module, diverts, SmartShift, hi-res wheel, thumb wheel touch, DPI, battery, report rate, restore defaults.
 6. **M5 Setup:** templates, learn mode, rename, device diagrams.
-7. **M6 Profiles and polish:** per app/device/display, import/export, accessibility, performance targets.
+7. **M6 Profiles and polish:** per app/device/display, import/export, the action ring (moved from v2 on Nov 12, 2026), accessibility, performance targets.
 8. **M7 Release:** notarized DMG, Sparkle, README, THIRD\_PARTY\_NOTICES, GitHub Release.
 
 **Test matrix**

@@ -8,16 +8,33 @@ struct ActionPicker: View {
     @Binding var action: GlideAction?
     var noneTitle = "Normal"
 
-    @State private var editor: Editor?
-
     enum Editor: Identifiable {
         case shortcut, app, url, appleShortcut, appleScript, shell
         var id: Self { self }
     }
 
     var body: some View {
-        LabeledContent(title) {
-            Menu(action?.title ?? noneTitle) {
+        EditorRow(title) {
+            ActionMenu(action: $action, noneTitle: noneTitle) {
+                Text(action?.title ?? noneTitle)
+            }
+            .frame(maxWidth: 220)
+            .accessibilityLabel("\(title): \(action?.title ?? noneTitle)")
+        }
+    }
+}
+
+/// The menu of every action, with any label. Used by `ActionPicker` and the gesture cross.
+struct ActionMenu<MenuLabel: View>: View {
+    @Binding var action: GlideAction?
+    var noneTitle = "Normal"
+    @ViewBuilder var label: () -> MenuLabel
+
+    @State private var editor: ActionPicker.Editor?
+
+    var body: some View {
+        Group {
+            Menu {
                 Button(noneTitle) { action = nil }
                 Divider()
                 Button("Keyboard shortcut…") { editor = .shortcut }
@@ -47,9 +64,9 @@ struct ActionPicker: View {
                 Button("Run Apple Shortcut…") { editor = .appleShortcut }
                 Button("Run AppleScript…") { editor = .appleScript }
                 Button("Run shell command…") { editor = .shell }
+            } label: {
+                label()
             }
-            .frame(maxWidth: 260, alignment: .trailing)
-            .accessibilityLabel("\(title): \(action?.title ?? noneTitle)")
         }
         .sheet(item: $editor) { editor in
             ActionEditor(kind: editor, action: $action)

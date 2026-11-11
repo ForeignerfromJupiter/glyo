@@ -16,6 +16,8 @@ final class WindowPresenter<Content: View>: NSObject, NSWindowDelegate {
     }
 
     var isVisible: Bool { window?.isVisible ?? false }
+    /// Called when the window closes, however it was closed.
+    var onClose: (() -> Void)?
 
     func show() {
         if window == nil {
@@ -26,6 +28,8 @@ final class WindowPresenter<Content: View>: NSObject, NSWindowDelegate {
                 defer: false
             )
             window.title = title
+            window.titlebarAppearsTransparent = true
+            window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
             window.contentViewController = NSHostingController(rootView: makeContent())
             window.setContentSize(size)
@@ -33,8 +37,15 @@ final class WindowPresenter<Content: View>: NSObject, NSWindowDelegate {
             window.delegate = self
             self.window = window
         }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        // Called from the menu bar menu, which is still closing at this point. macOS ignores an activation
+        // request made while a menu is tracking, so the window used to need a second click to come forward.
+        // Wait for the menu to finish, then activate and bring the window forward regardless.
+        DispatchQueue.main.async { [weak self] in
+            guard let window = self?.window else { return }
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
+        }
     }
 
     func close() {
@@ -45,5 +56,6 @@ final class WindowPresenter<Content: View>: NSObject, NSWindowDelegate {
         // Release the SwiftUI tree so a closed window costs no memory (PRD: under 60 MB).
         window?.contentViewController = nil
         window = nil
+        onClose?()
     }
 }

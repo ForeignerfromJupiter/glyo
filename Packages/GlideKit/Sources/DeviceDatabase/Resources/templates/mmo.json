@@ -1,0 +1,89 @@
+{
+  "id": "mmo",
+  "name": "MMO",
+  "brand": "Template",
+  "template": "mmo",
+  "controls": [
+    {
+      "id": "left",
+      "kind": "button",
+      "cgButton": 0
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "cgButton": 1
+    },
+    {
+      "id": "middle",
+      "kind": "button",
+      "cgButton": 2
+    },
+    {
+      "id": "wheel",
+      "kind": "wheel",
+      "axis": "vertical"
+    },
+    {
+      "id": "side1",
+      "kind": "button",
+      "label": "Side button 1"
+    },
+    {
+      "id": "side2",
+      "kind": "button",
+      "label": "Side button 2"
+    },
+    {
+      "id": "side3",
+      "kind": "button",
+      "label": "Side button 3"
+    },
+    {
+      "id": "side4",
+      "kind": "button",
+      "label": "Side button 4"
+    },
+    {
+      "id": "side5",
+      "kind": "button",
+      "label": "Side button 5"
+    },
+    {
+      "id": "side6",
+      "kind": "button",
+      "label": "Side button 6"
+    },
+    {
+      "id": "side7",
+      "kind": "button",
+      "label": "Side button 7"
+    },
+    {
+      "id": "side8",
+      "kind": "button",
+      "label": "Side button 8"
+    },
+    {
+      "id": "side9",
+      "kind": "button",
+      "label": "Side button 9"
+    },
+    {
+      "id": "side10",
+      "kind": "button",
+      "label": "Side button 10"
+    },
+    {
+      "id": "side11",
+      "kind": "button",
+      "label": "Side button 11"
+    },
+    {
+      "id": "side12",
+      "kind": "button",
+      "label": "Side button 12"
+    }
+  ],
+  "source": "Glide setup template: A grid of side buttons"
+}

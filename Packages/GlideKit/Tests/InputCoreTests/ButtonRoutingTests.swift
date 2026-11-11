@@ -94,6 +94,37 @@ import Testing
         withExtendedLifetime(publisher) {}
     }
 
+    /// M5: a mouse button that sends a keystroke. Only that key, from that mouse, and only while bound.
+    @MainActor @Test func mouseKeyButtonsAreRecognizedOnlyFromThatMouse() {
+        var settings = GlideSettings()
+        settings.buttons = [ButtonBinding(button: 27, click: .system(.missionControl))]
+        let shared = RTShared()
+        let scroll = ScrollDriver(shared: shared)
+        scroll.installLinks([])
+        let buttons = ButtonDriver(shared: shared, scroll: scroll)
+        buttons.attach()
+        let session = TapSession(shared: shared, driver: scroll, buttons: buttons)
+        let publisher = SnapshotPublisher(shared: shared)
+        // Synthetic test events carry sender 0, so the "mouse" here is sender 0.
+        publisher.publish(settings.runtimeConfig(devices: [], keyButtons: [(senderIDs: [0], keyCode: 0x69, button: 27)]))
+        func key(_ code: UInt16, down: Bool) -> CGEvent { CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)! }
+
+        #expect(session.handle(type: .keyDown, event: key(0x69, down: true)) == nil)
+        #expect(session.handle(type: .keyUp, event: key(0x69, down: false)) == nil)
+        var messages: [ActionMessage] = []
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.count == 1)
+        // Any other key passes straight through.
+        let a = key(0x00, down: true)
+        #expect(session.handle(type: .keyDown, event: a)?.takeUnretainedValue() === a)
+
+        // Not bound: the learned key passes through too.
+        publisher.publish(GlideSettings().runtimeConfig(devices: [], keyButtons: [(senderIDs: [0], keyCode: 0x69, button: 27)]))
+        let f13 = key(0x69, down: true)
+        #expect(session.handle(type: .keyDown, event: f13)?.takeUnretainedValue() === f13)
+        withExtendedLifetime(publisher) {}
+    }
+
     @Test func messagesRoundTrip() {
         let m = ActionMessage(generation: 0x1234_5678, action: 513, layer: 4, direction: -1)
         #expect(ActionMessage(packed: m.packed) == m)

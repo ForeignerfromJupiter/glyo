@@ -112,6 +112,8 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         var ready = false
         /// Mirror of the recognizer's held button, refreshed after every recognizer call.
         var heldButton: UInt8 = 0
+        /// Key codes last seen for mouse key-buttons 27...31, to replay a plain press as the original keystroke.
+        var keyCodes: (UInt16, UInt16, UInt16, UInt16, UInt16) = (0, 0, 0, 0, 0)
     }
 
     static let workCapacity = 64
@@ -177,6 +179,18 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     // across into the ActionEngine module for this type (unlike ScrollEngine, for reasons not yet
     // understood). The recognizer is a fixed-size value type with no allocation. It's covered by its unit
     // tests and by the callback benchmark, which includes button events.
+
+    @inline(__always)
+    func noteKeyCode(_ code: UInt16, forButton button: UInt8) {
+        switch button {
+        case 27: state.pointee.keyCodes.0 = code
+        case 28: state.pointee.keyCodes.1 = code
+        case 29: state.pointee.keyCodes.2 = code
+        case 30: state.pointee.keyCodes.3 = code
+        case 31: state.pointee.keyCodes.4 = code
+        default: break
+        }
+    }
 
     @inline(__always)
     func setGeneration(_ generation: UInt64) { state.pointee.generation = generation }
@@ -337,6 +351,18 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     private func run(_ item: Work) {
         switch item {
         case let .click(button, location):
+            // A mouse key-button replays the keystroke it really sent.
+            if button >= 27, button <= 31 {
+                let k = state.pointee.keyCodes
+                let code = [k.0, k.1, k.2, k.3, k.4][Int(button) - 27]
+                let source = CGEventSource(stateID: .hidSystemState)
+                for down in [true, false] {
+                    guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { continue }
+                    event.setIntegerValueField(.eventSourceUserData, value: ScrollGestureEvents.glideEventSourceUserData)
+                    event.post(tap: .cgSessionEventTap)
+                }
+                return
+            }
             // A virtual Logitech button has nothing to replay: apps never see those.
             if VirtualButton.isVirtual(Int(button)) { return }
             let mouseButton = CGMouseButton(rawValue: UInt32(button)) ?? .center

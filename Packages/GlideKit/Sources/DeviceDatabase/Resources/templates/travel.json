@@ -1,0 +1,29 @@
+{
+  "id": "travel",
+  "name": "Travel",
+  "brand": "Template",
+  "template": "travel",
+  "controls": [
+    {
+      "id": "left",
+      "kind": "button",
+      "cgButton": 0
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "cgButton": 1
+    },
+    {
+      "id": "middle",
+      "kind": "button",
+      "cgButton": 2
+    },
+    {
+      "id": "wheel",
+      "kind": "wheel",
+      "axis": "vertical"
+    }
+  ],
+  "source": "Glide setup template: Slim and compact: left, right and wheel"
+}

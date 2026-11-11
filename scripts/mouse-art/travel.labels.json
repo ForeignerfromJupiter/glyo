@@ -1,0 +1,35 @@
+{
+  "comment": "Part map for travel-source.png (traced by scripts/vectorize-line-art.swift; region numbers from its debug image). See productivity.labels.json for what each key means.",
+  "gap": 2,
+  "regions": {},
+  "split": {
+    "regions": [
+      1
+    ],
+    "nose": [
+      238,
+      765
+    ],
+    "tail": [
+      736,
+      210
+    ],
+    "cut": 0.4,
+    "bow": 40,
+    "span": 260,
+    "drawSeam": false
+  },
+  "autoWheel": {
+    "middle": {
+      "box": [
+        320,
+        515,
+        478,
+        660
+      ],
+      "dropBelow": 2000,
+      "widthScale": 0.62,
+      "lengthScale": 0.82
+    }
+  }
+}

@@ -23,7 +23,7 @@ public final class DeviceMonitor {
     /// Called when a Logitech mouse's hardware state changes: device ID, old state, new state.
     @ObservationIgnored public var onLogitechChange: ((String, LogitechDeviceState?, LogitechDeviceState?) -> Void)?
 
-    @ObservationIgnored private let database: DeviceDatabase
+    @ObservationIgnored public private(set) var database: DeviceDatabase
     @ObservationIgnored private let discovery = HIDDiscovery()
     @ObservationIgnored private let prober: LogitechProber
     @ObservationIgnored private var records: [UInt64: HIDDeviceRecord] = [:]
@@ -44,11 +44,22 @@ public final class DeviceMonitor {
         prober = LogitechProber(supportDirectory: supportDirectory)
     }
 
+    /// Setup saved or removed a device file: identify every mouse again with the new list (M5).
+    public func reload(database: DeviceDatabase) {
+        self.database = database
+        rebuild()
+    }
+
     // MARK: Logitech (M4)
 
     /// What each Logitech mouse should look like. Applied on the HID++ queue, and again whenever a mouse connects.
     public func setLogitechDesired(_ desired: [String: LogitechDesired]) {
         prober.setDesired(desired)
+    }
+
+    /// Logi Options+ is running: Glide writes nothing to any Logitech mouse until it stops.
+    public func setLogitechStandAside(_ on: Bool) {
+        prober.setStandAside(on)
     }
 
     public func restoreLogitechDefaults(deviceID: String) {
@@ -115,7 +126,7 @@ public final class DeviceMonitor {
         }
         linkLogitechDevices()
         rebuild()
-        if !record.isHIDPPVendorChannel {
+        if !record.isHIDPPVendorChannel, !DeviceAssembler.isPrimarilyKeyboard(record) {
             log.info("Added \(record.product ?? "device", privacy: .public) (\(record.transport ?? "?", privacy: .public))")
         }
     }
@@ -124,7 +135,7 @@ public final class DeviceMonitor {
     /// every change, because IOKit can report a receiver's HID++ interface before or after its mouse interface.
     private func linkLogitechDevices() {
         let logitech = records.values.filter { $0.vendorID == HIDPP.logitechVendorID }
-        for pointing in logitech where !pointing.isHIDPPVendorChannel {
+        for pointing in logitech where !pointing.isHIDPPVendorChannel && !DeviceAssembler.isPrimarilyKeyboard(pointing) {
             let key = DeviceAssembler.groupingKey(pointing)
             let channel = logitech.first { $0.isHIDPPVendorChannel && $0.locationID != nil && $0.locationID == pointing.locationID }
             if let family = LogitechReceiverFamily.family(forProductID: pointing.productID) {
@@ -225,6 +236,10 @@ final class HIDDiscovery: @unchecked Sendable {
         [kIOHIDDeviceUsagePageKey: kHIDPage_GenericDesktop, kIOHIDDeviceUsageKey: kHIDUsage_GD_Mouse],
         [kIOHIDDeviceUsagePageKey: kHIDPage_GenericDesktop, kIOHIDDeviceUsageKey: kHIDUsage_GD_Pointer],
         [kIOHIDVendorIDKey: Int(HIDPP.logitechVendorID), kIOHIDPrimaryUsagePageKey: 0xFF00, kIOHIDPrimaryUsageKey: 0x01],
+        // Keyboard interfaces too: a gaming mouse's key buttons arrive through one. Keyboards themselves are
+        // filtered out of the device list (DeviceAssembler.isPrimarilyKeyboard); only their sender IDs are used,
+        // and only to tell which mouse sent a keystroke. Key contents are never read here.
+        [kIOHIDDeviceUsagePageKey: kHIDPage_GenericDesktop, kIOHIDDeviceUsageKey: kHIDUsage_GD_Keyboard],
     ] }
 
     func start() {

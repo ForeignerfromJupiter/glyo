@@ -1,0 +1,61 @@
+{
+  "comment": "Part map for gaming-source.png (traced by scripts/vectorize-line-art.swift; region numbers from its debug image). See productivity.labels.json for what each key means.",
+  "gap": 4,
+  "regions": {
+    "left": [
+      16
+    ],
+    "right": [
+      3
+    ],
+    "forward": [
+      96
+    ],
+    "back": [
+      132
+    ]
+  },
+  "autoWheel": {
+    "middle": {
+      "box": [
+        300,
+        250,
+        410,
+        390
+      ],
+      "dropBelow": 900,
+      "slotVisible": false,
+      "slotScale": [
+        1.05,
+        1.0
+      ],
+      "slotCorner": 7,
+      "angleOffset": -8
+    }
+  },
+  "faceted": true,
+  "simplify": 2.0,
+  "quads": {
+    "forward": 96,
+    "back": 132,
+    "dpi": 66
+  },
+  "quadCorner": 6,
+  "quadInset": 3,
+  "rotate": 12,
+  "quadClear": 9,
+  "clearStrokesIn": [
+    [
+      400,
+      360,
+      470,
+      400
+    ],
+    [
+      455,
+      455,
+      520,
+      490
+    ]
+  ]
+}

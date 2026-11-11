@@ -3,64 +3,105 @@ import GlideModel
 import HIDPP
 import SwiftUI
 
-/// Settings → Buttons (PRD F4, F5, F6): a drawing of the selected mouse at the top. Click a part, or
-/// just press the real button, and its settings show below.
+/// Settings → Buttons (PRD F4, F5, F6): the selected mouse, big, with a card for every control. Click a
+/// card or ring, or just press the real button, and its editor pops out right next to it.
 struct ButtonsView: View {
     @Bindable var store: SettingsStore
     let devices: DeviceMonitor
     let live: LiveInput
     @State private var selectedID: String?
-    @State private var selectedButton: Int?
+    /// The button whose editor is open.
+    @State private var editingButton: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var mice: [PointingDevice] { devices.configurableDevices }
     private var selected: PointingDevice? { mice.first { $0.id == selectedID } ?? mice.first }
 
     var body: some View {
-        Form {
-            if mice.count > 1 {
-                Picker("Mouse", selection: Binding(get: { selected?.id }, set: { selectedID = $0 })) {
-                    ForEach(mice) { Text($0.name).tag(Optional($0.id)) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if let device = selected {
+                    let buttons = Self.buttons(for: device)
+                    header(device)
+                    stage(device, buttons: buttons)
+                    ChordsCard(store: store, buttons: buttons.filter { $0.number != VirtualButton.thumbTouch })
+                } else {
+                    ContentUnavailableView("No mouse connected", systemImage: "computermouse",
+                                           description: Text("Connect a mouse to set up its buttons."))
+                        .frame(maxWidth: .infinity, minHeight: 400)
                 }
             }
-            if let device = selected {
-                let buttons = Self.buttons(for: device)
-                let current = buttons.first { $0.number == selectedButton } ?? buttons.first
-                Section {
-                    LiveMouseView(
-                        layout: Self.layout(for: device),
-                        live: live,
-                        selected: current.flatMap { ButtonNames.controlID(for: $0.number) },
-                        onSelect: { spot in
-                            if let number = spot.button, buttons.contains(where: { $0.number == number }) { selectedButton = number }
-                        }
-                    )
-                    .padding(.vertical, 6)
-                    Picker("Button", selection: Binding(get: { current?.number }, set: { selectedButton = $0 })) {
-                        ForEach(buttons, id: \.number) { button in
-                            Text(button.name + (store.settings.binding(for: button.number).isEmpty ? "" : " •")).tag(Optional(button.number))
-                        }
-                    }
-                } footer: {
-                    Text("Left and right click are never changed. A dot means the button has actions set.")
-                }
-                if let current {
-                    ButtonSection(store: store, button: current)
-                }
-                if current?.number == VirtualButton.thumbTouch || buttons.contains(where: { $0.number == VirtualButton.thumbTouch }) {
-                    ThumbWheelSection(store: store)
-                }
-                ChordsSection(store: store, buttons: buttons.filter { $0.number != VirtualButton.thumbTouch })
-            } else {
-                Text("Connect a mouse to set up its buttons.").foregroundStyle(.secondary)
-            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 22)
         }
-        .formStyle(.grouped)
         .onChange(of: live.lastPressed?.at) { _, _ in
-            // Pressing a real button jumps to its settings.
+            // Pressing a real button opens its editor.
             guard let device = selected, let pressed = live.lastPressed?.button,
                   Self.buttons(for: device).contains(where: { $0.number == pressed }) else { return }
-            selectedButton = pressed
+            editingButton = pressed
         }
+        .onChange(of: selectedID) { _, _ in editingButton = nil }
+        .task {
+            // Developer shortcut: `-GlideOpenButton 25` opens that button's editor once the page has laid out.
+            let number = UserDefaults.standard.integer(forKey: "GlideOpenButton")
+            guard number > 0 else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            editingButton = number
+        }
+    }
+
+    private func header(_ device: PointingDevice) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(store.displayName(device))
+                    .font(.title2.weight(.semibold))
+                Text("Click a button on the drawing, or press it on your mouse, to change what it does.")
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if mice.count > 1 {
+                Picker("Mouse", selection: Binding(get: { selected?.id }, set: { selectedID = $0 })) {
+                    ForEach(mice) { Text(store.displayName($0)).tag(Optional($0.id)) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+    }
+
+    private func stage(_ device: PointingDevice, buttons: [ButtonInfo]) -> some View {
+        let editingID = editingButton.flatMap { DeviceDiagram.controlID(forButton: $0, device: device) }
+        let info = editingButton.flatMap { number in buttons.first { $0.number == number } }
+        // Opening a button fades the cards out, slides the mouse aside and docks the editor next to it,
+        // so the drawing stays in view while you edit. Its rings stay clickable to switch buttons.
+        return HStack(spacing: 0) {
+            LiveCalloutView(
+                device: device, store: store, live: live,
+                selected: editingID,
+                onSelectButton: { number in editingButton = (editingButton == number ? nil : number) },
+                selectableButtons: Set(buttons.map(\.number)),
+                showsCards: info == nil
+            )
+            .padding(.vertical, 22)
+            .padding(.horizontal, 6)
+            if let info, let editingID {
+                ButtonEditor(store: store, device: device, monitor: devices, live: live, button: info, spotID: editingID,
+                             onClose: { editingButton = nil })
+                    .id(info.number)
+                    .padding(10)
+                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                            removal: .move(edge: .trailing).combined(with: .opacity)))
+            }
+        }
+        .frame(height: 580)
+        .overlayPreferenceValue(ConnectorAnchors.self) { anchors in
+            if info != nil {
+                EditorConnector(anchors: anchors, key: editingButton)
+            }
+        }
+        .background(StageBackground())
+        .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85), value: editingButton)
+        .onExitCommand { editingButton = nil }
     }
 
     struct ButtonInfo {
@@ -69,17 +110,15 @@ struct ButtonsView: View {
         var isVirtual: Bool { VirtualButton.isVirtual(number) }
     }
 
-    static func layout(for device: PointingDevice) -> MouseLayout {
-        MouseLayout.make(template: device.entry?.template, controls: device.entry.map { Set(($0.controls ?? []).map(\.id)) })
-    }
-
     /// The buttons Glide can remap on this mouse. Left and right are never offered. Logitech-only buttons
     /// (gesture, SmartShift, thumb wheel touch) appear when the mouse speaks HID++ and has them.
     static func buttons(for device: PointingDevice) -> [ButtonInfo] {
         let controls = device.entry?.controls ?? []
         var result = controls.compactMap { control -> ButtonInfo? in
-            guard control.kind == .button, control.hardwareOnly != true, let cg = control.cgButton, cg >= 2, cg < 24 else { return nil }
-            return ButtonInfo(number: cg, name: name(controlID: control.id, number: cg))
+            guard control.kind == .button, control.hardwareOnly != true, let cg = control.cgButton, cg >= 2,
+                  cg < 24 || control.keyCode != nil else { return nil }
+            let base = control.label ?? name(controlID: control.id, number: cg)
+            return ButtonInfo(number: cg, name: control.keyCode.map { "\(base) (sends \(KeyNames.name(keyCode: $0)))" } ?? base)
         }
         if result.isEmpty {
             // Unknown layout until setup (M5): the usual extra buttons.
@@ -93,7 +132,7 @@ struct ButtonsView: View {
             }
         }
         if device.hidpp?.has(.thumbWheel) == true, controls.contains(where: { $0.kind == .wheel && $0.touch == true }) {
-            result.append(ButtonInfo(number: VirtualButton.thumbTouch, name: "Thumb wheel touch"))
+            result.append(ButtonInfo(number: VirtualButton.thumbTouch, name: "Thumb wheel"))
         }
         return result
     }
@@ -114,178 +153,64 @@ struct ButtonsView: View {
     }
 }
 
-private struct ButtonSection: View {
-    @Bindable var store: SettingsStore
-    let button: ButtonsView.ButtonInfo
-
-    private var number: Int { button.number }
-    private var binding: ButtonBinding { store.settings.binding(for: number) }
+/// The soft stage the mouse sits on: a rounded panel with a faint glow behind the drawing.
+private struct StageBackground: View {
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Section {
-            if number == VirtualButton.thumbTouch {
-                wheelLayerPicker("While your thumb rests on the thumb wheel, the main wheel does")
-            } else {
-                ActionPicker(title: "Click", action: field(\.click), noneTitle: button.isVirtual ? "Nothing" : "Normal")
-                ActionPicker(title: "Double-click", action: field(\.doubleClick), noneTitle: "Nothing extra")
-                ActionPicker(title: "Hold", action: field(\.hold), noneTitle: "Nothing extra")
-
-                Toggle("Click and drag for gestures", isOn: Binding(
-                    get: { binding.hasGestures },
-                    set: { on in
-                        store.updateButton(number) { b in
-                            if on {
-                                b.dragUp = .system(.missionControl)
-                                b.dragDown = .system(.appExpose)
-                                b.dragLeft = .system(.spaceLeft)
-                                b.dragRight = .system(.spaceRight)
-                                b.dragToPan = false
-                            } else {
-                                b.dragUp = nil; b.dragDown = nil; b.dragLeft = nil; b.dragRight = nil
-                            }
-                        }
-                    }))
-                if binding.hasGestures {
-                    GestureCross(binding: binding)
-                    ActionPicker(title: "Drag up", action: field(\.dragUp), noneTitle: "Nothing")
-                    ActionPicker(title: "Drag down", action: field(\.dragDown), noneTitle: "Nothing")
-                    ActionPicker(title: "Drag left", action: field(\.dragLeft), noneTitle: "Nothing")
-                    ActionPicker(title: "Drag right", action: field(\.dragRight), noneTitle: "Nothing")
-                }
-
-                Toggle("Hold and move to pan", isOn: Binding(
-                    get: { binding.dragToPan },
-                    set: { on in store.updateButton(number) { $0.dragToPan = on } }))
-                    .disabled(binding.hasGestures)
-                    .help(binding.hasGestures ? "Turn off gestures to use this button for panning." : "")
-
-                wheelLayerPicker("Hold and scroll")
-            }
-        } header: {
-            Text(button.name)
-        } footer: {
-            footer
-        }
-    }
-
-    @ViewBuilder
-    private var footer: some View {
-        switch number {
-        case VirtualButton.modeShift:
-            Text("Giving this button an action replaces its usual job, switching the wheel between ratchet and free-spin. To keep that, pick Logitech → Switch ratchet / free-spin for one of its triggers.")
-        case VirtualButton.gesture:
-            Text("Glide takes this button over from the mouse only while it has an action, and gives it back when Glide pauses or quits.")
-        case VirtualButton.thumbTouch:
-            Text("The MX Master senses your thumb on the thumb wheel. For example, pick Zoom: rest your thumb there and scroll to zoom.")
-        default:
-            Text("Button settings apply to every mouse for now. Per-mouse and per-app profiles arrive in M6.")
-        }
-    }
-
-    private func wheelLayerPicker(_ title: String) -> some View {
-        Picker(title, selection: Binding(
-            get: { binding.wheelLayer },
-            set: { layer in store.updateButton(number) { $0.wheelLayer = layer } })) {
-            Text("Nothing").tag(WheelLayer?.none)
-            ForEach(WheelLayer.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
-        }
-    }
-
-    private func field(_ keyPath: WritableKeyPath<ButtonBinding, GlideAction?>) -> Binding<GlideAction?> {
-        Binding(get: { binding[keyPath: keyPath] },
-                set: { value in store.updateButton(number) { $0[keyPath: keyPath] = value } })
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        shape
+            .fill(Color.primary.opacity(scheme == .dark ? 0.035 : 0.025))
+            .overlay(
+                RadialGradient(colors: [Color.accentColor.opacity(scheme == .dark ? 0.14 : 0.08), .clear],
+                               center: .center, startRadius: 10, endRadius: 360)
+                    .clipShape(shape)
+            )
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.07)))
     }
 }
 
-/// A small cross showing which action each drag direction triggers.
-private struct GestureCross: View {
-    let binding: ButtonBinding
-
-    var body: some View {
-        Grid(horizontalSpacing: 8, verticalSpacing: 6) {
-            GridRow {
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                cell(binding.dragUp, arrow: "arrow.up")
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-            }
-            GridRow {
-                cell(binding.dragLeft, arrow: "arrow.left")
-                Image(systemName: "hand.point.up.left.fill")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                cell(binding.dragRight, arrow: "arrow.right")
-            }
-            GridRow {
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                cell(binding.dragDown, arrow: "arrow.down")
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Gesture directions")
-    }
-
-    private func cell(_ action: GlideAction?, arrow: String) -> some View {
-        VStack(spacing: 2) {
-            Image(systemName: arrow).foregroundStyle(Color.accentColor)
-            Text(action?.title ?? "Nothing")
-                .font(.caption)
-                .foregroundStyle(action == nil ? .secondary : .primary)
-                .lineLimit(1)
-        }
-        .frame(width: 130)
-    }
-}
-
-/// What turning the thumb wheel does (PRD F3).
-private struct ThumbWheelSection: View {
-    @Bindable var store: SettingsStore
-
-    var body: some View {
-        Section {
-            Picker("Turning the thumb wheel", selection: Binding(get: { store.settings.thumbWheel }, set: { store.settings.thumbWheel = $0 })) {
-                Text("Scrolls sideways").tag(WheelLayer?.none)
-                ForEach(WheelLayer.allCases.filter { $0 != .horizontalScroll }, id: \.self) { Text($0.title).tag(Optional($0)) }
-            }
-        } header: {
-            Text("Thumb wheel")
-        }
-    }
-}
-
-private struct ChordsSection: View {
+/// Two buttons pressed together (PRD F5), as a card under the mouse.
+private struct ChordsCard: View {
     @Bindable var store: SettingsStore
     let buttons: [ButtonsView.ButtonInfo]
 
     var body: some View {
-        Section {
+        EditorGroup("Chords · two buttons together", symbol: "rectangle.and.hand.point.up.left") {
+            if store.settings.chords.isEmpty {
+                Text("Press two buttons at once to trigger an action, for example Back + Forward for Mission Control.")
+                    .foregroundStyle(.secondary)
+            }
             ForEach(store.settings.chords.indices, id: \.self) { index in
                 let chord = store.settings.chords[index]
                 HStack {
                     Text(chord.buttons.sorted().map { number in buttons.first { $0.number == number }?.name ?? ButtonNames.name(for: number) }
                         .joined(separator: " + "))
                     Spacer()
-                    ActionPicker(title: "", action: Binding(
+                    ActionMenu(action: Binding(
                         get: { chord.action },
                         set: { value in
                             if let value { store.settings.chords[index].action = value } else { store.settings.chords.remove(at: index) }
-                        }), noneTitle: "Remove")
+                        }), noneTitle: "Remove") {
+                        Text(chord.action.title)
+                    }
+                    .fixedSize()
                 }
+                if index < store.settings.chords.count - 1 { Divider() }
             }
             if buttons.count >= 2 {
-                Menu("Add chord") {
+                Menu {
                     ForEach(pairs, id: \.0) { pair in
                         Button("\(pair.1.name) + \(pair.2.name)") {
                             store.settings.chords.append(ChordBinding(pair.1.number, pair.2.number, action: .system(.missionControl)))
                         }
                     }
+                } label: {
+                    Label("Add chord", systemImage: "plus")
                 }
+                .fixedSize()
+                .disabled(pairs.isEmpty)
             }
-        } header: {
-            Text("Chords (two buttons together)")
         }
     }
 

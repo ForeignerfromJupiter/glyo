@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import GlideModel
+import GlideRTSupport
 
 /// Captures raw scroll events on the RT thread for the feel lab (upgrade 5).
 ///
@@ -19,6 +20,9 @@ public struct ScrollRecorder: @unchecked Sendable {
         var momentum: Int64
         /// 0 = input at the HID tap, 1 = Glide's own output.
         var source: Int64
+        var sourcePID: Int64
+        var userData: Int64
+        var senderID: UInt64
     }
 
     public let capacity: Int
@@ -85,7 +89,11 @@ public struct ScrollRecorder: @unchecked Sendable {
             continuous: event.getIntegerValueField(.scrollWheelEventIsContinuous),
             phase: event.getIntegerValueField(.scrollWheelEventScrollPhase),
             momentum: event.getIntegerValueField(.scrollWheelEventMomentumPhase),
-            source: source
+            source: source,
+            sourcePID: event.getIntegerValueField(.eventSourceUnixProcessID),
+            userData: event.getIntegerValueField(.eventSourceUserData),
+            // Only while recording: one private CoreGraphics lookup, the same one the tap already uses.
+            senderID: glide_event_sender_id(event)
         ) }
         count.store(index + 1)
     }
@@ -106,9 +114,13 @@ public struct ScrollRecorder: @unchecked Sendable {
                 fixedDeltaY: raw.fixedY, fixedDeltaX: raw.fixedX,
                 isContinuous: raw.continuous != 0,
                 scrollPhase: raw.phase, momentumPhase: raw.momentum,
-                source: raw.source == 1 ? "glide" : "input"
+                source: raw.source == 1 ? "glide" : "input",
+                sourcePID: raw.sourcePID, userData: raw.userData, senderID: raw.senderID
             ))
         }
-        return ScrollRecording(recordedAt: recordedAt, label: label, truncated: overflowed.load() != 0, samples: samples)
+        let firstSampleAt = n > 0
+            ? recordedAt.addingTimeInterval(-Double(MachClock.nanoseconds(fromTicks: MachClock.now() &- origin)) / 1e9) : nil
+        return ScrollRecording(recordedAt: recordedAt, label: label, truncated: overflowed.load() != 0, samples: samples,
+                               firstSampleAt: firstSampleAt)
     }
 }

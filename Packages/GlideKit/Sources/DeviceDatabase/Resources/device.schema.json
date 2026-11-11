@@ -27,7 +27,7 @@
         }
       }
     },
-    "template": { "enum": ["basic", "everyday", "gaming", "productivity", "ambidextrous", "mmo"] },
+    "template": { "enum": ["basic", "travel", "everyday", "gaming", "productivity", "vertical", "trackball", "ambidextrous", "mmo"] },
     "illustration": { "type": "string" },
     "controls": {
       "type": "array",
@@ -43,7 +43,9 @@
           "hardwareOnly": { "type": "boolean" },
           "axis": { "enum": ["vertical", "horizontal"] },
           "freeSpin": { "type": "boolean" },
-          "touch": { "type": "boolean" }
+          "touch": { "type": "boolean" },
+          "keyCode": { "description": "macOS virtual key code the button sends instead of a mouse button (learned in setup). cgButton is then a virtual number 27-31.", "type": "integer", "minimum": 0, "maximum": 127 },
+          "label": { "type": "string", "minLength": 1 }
         }
       }
     },

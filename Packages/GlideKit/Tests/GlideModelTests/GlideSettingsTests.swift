@@ -102,6 +102,15 @@ import Testing
         #expect(decoded.thumbWheel == nil)
     }
 
+    @Test func nicknameAndDeclinedSetupRoundTrip() throws {
+        var settings = GlideSettings()
+        settings.devices["usb-1"] = DeviceScrollSettings(nickname: "Desk mouse")
+        settings.setupDeclined = ["usb-2"]
+        let decoded = try JSONDecoder().decode(GlideSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.devices["usb-1"]?.nickname == "Desk mouse")
+        #expect(decoded.setupDeclined == ["usb-2"])
+    }
+
     @Test func virtualButtonNumbersAreFixedPerControl() {
         #expect(VirtualButton.number(forControlID: 0x00C3) == VirtualButton.gesture)
         #expect(VirtualButton.number(forControlID: 0x00C4) == VirtualButton.modeShift)

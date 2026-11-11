@@ -29,7 +29,7 @@ let package = Package(
         .target(
             name: "DeviceDatabase",
             dependencies: ["GlideModel"],
-            resources: [.copy("Resources/devices"), .copy("Resources/vendors"), .copy("Resources/device.schema.json")]
+            resources: [.copy("Resources/devices"), .copy("Resources/templates"), .copy("Resources/vendors"), .copy("Resources/device.schema.json")]
         ),
         .target(name: "DeviceKit", dependencies: ["GlideModel", "DeviceDatabase", "HIDPP"]),
         .target(name: "ScrollEngine", dependencies: ["GlideModel"]),

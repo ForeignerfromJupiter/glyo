@@ -208,7 +208,7 @@ final class LogitechProber: @unchecked Sendable {
                 self.log.info("\(session.id, privacy: .public): reconnected, applying settings again")
                 session.forgetDiverts()
                 session.readBattery()
-                session.apply(self.desired[session.id] ?? LogitechDesired(), journal: self.journal, backups: self.backups)
+                session.apply(self.desired[session.id] ?? self.standAsideDefault, journal: self.journal, backups: self.backups)
                 self.publish(session)
             }
         }
@@ -224,9 +224,19 @@ final class LogitechProber: @unchecked Sendable {
             guard let id = session?.id else { return }
             self?.queue.async { self?.lastActiveID = id }
         }
-        session.attach(features: features, journal: journal, backups: backups)
-        session.apply(desired[session.id] ?? LogitechDesired(), journal: journal, backups: backups)
+        session.attach(features: features, journal: journal, backups: backups,
+                       standAside: (desired[session.id] ?? standAsideDefault).standAside)
+        session.apply(desired[session.id] ?? standAsideDefault, journal: journal, backups: backups)
         publish(session)
+    }
+
+    /// What a mouse gets before the app has said anything about it.
+    private var standAsideDefault: LogitechDesired { standAsideAll ? .handsOff : LogitechDesired() }
+    private var standAsideAll = false
+
+    /// Logi Options+ started or stopped: stand aside for every mouse, including ones that connect later.
+    func setStandAside(_ on: Bool) {
+        queue.async { [self] in standAsideAll = on }
     }
 
     /// Must run on `queue`.
@@ -246,7 +256,7 @@ final class LogitechProber: @unchecked Sendable {
         queue.async { [self] in
             desired = all
             for (id, session) in sessions {
-                session.apply(all[id] ?? LogitechDesired(), journal: journal, backups: backups)
+                session.apply(all[id] ?? standAsideDefault, journal: journal, backups: backups)
                 publish(session)
             }
         }
@@ -283,7 +293,8 @@ final class LogitechProber: @unchecked Sendable {
         let done = DispatchSemaphore(value: 0)
         queue.async { [self] in
             for (id, session) in sessions {
-                session.apply((desired[id] ?? LogitechDesired()).releasingInput, journal: journal, backups: backups)
+                let d = desired[id] ?? standAsideDefault
+                session.apply(d.standAside ? d : d.releasingInput, journal: journal, backups: backups)
             }
             done.signal()
         }
@@ -305,6 +316,12 @@ final class LogitechProber: @unchecked Sendable {
         var details = HIDPPDetails(protocolVersion: "\(version.major).\(version.minor)")
         details.name = try? endpoint.deviceName()
         details.features = (try? endpoint.features().map(\.id)) ?? []
+        if details.features.isEmpty {
+            // The mouse can be busy answering another app (Logi Options+); ask once more after a moment.
+            Thread.sleep(forTimeInterval: 0.5)
+            details.features = (try? endpoint.features().map(\.id)) ?? []
+            if details.features.isEmpty { log.notice("HID++ feature list unavailable after a retry") }
+        }
         return details
     }
 }

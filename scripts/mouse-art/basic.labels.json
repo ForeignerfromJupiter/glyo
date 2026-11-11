@@ -1,0 +1,35 @@
+{
+  "comment": "Part map for basic-source.png (traced by scripts/vectorize-line-art.swift; region numbers from its debug image). See productivity.labels.json for what each key means.",
+  "gap": 2,
+  "regions": {},
+  "split": {
+    "regions": [
+      1,
+      2
+    ],
+    "nose": [
+      432,
+      268
+    ],
+    "tail": [
+      690,
+      960
+    ],
+    "cut": 0.42,
+    "bow": 70,
+    "drawSeam": false,
+    "span": 300,
+    "trimSeam": true
+  },
+  "autoWheel": {
+    "middle": {
+      "box": [
+        376,
+        345,
+        530,
+        485
+      ],
+      "dropBelow": 1000
+    }
+  }
+}

@@ -23,6 +23,11 @@ public final class ScrollDriver: NSObject, @unchecked Sendable {
     private var ownedLinks: [CADisplayLink] = []
     private var fallbackTimer: CFRunLoopTimer?
     private let shared: RTShared
+    /// Where the pointer is now (frame path only, so creating the CGEvent it reads from is allowed). Glide's output
+    /// is stamped with this, never with where the wheel was turned: macOS moves the pointer to a posted scroll
+    /// event's location, so a stale one held the pointer in place for a whole glide (bug, Nov 11, 2026).
+    /// Replaceable in tests.
+    var currentPointerLocation: () -> CGPoint = { CGEvent(source: nil)?.location ?? .zero }
 
     struct State {
         var linkCount = 0
@@ -185,7 +190,6 @@ public final class ScrollDriver: NSObject, @unchecked Sendable {
         state.pointee.residualX -= pixelX
         state.pointee.residualY -= pixelY
 
-        let location = state.pointee.location
         let flags = state.pointee.flags
         switch frame.scrollPhase {
         case 1:
@@ -198,16 +202,23 @@ public final class ScrollDriver: NSObject, @unchecked Sendable {
         default:
             break
         }
-        if let event = ScrollGestureEvents.scrollWheel(
-            deltaX: frame.deltaX, deltaY: frame.deltaY, pointX: Int32(pixelX), pointY: Int32(pixelY),
-            scrollPhase: frame.scrollPhase, momentumPhase: frame.momentumPhase, location: location, flags: flags
-        ) {
+        if let event = outputEvent(deltaX: frame.deltaX, deltaY: frame.deltaY, pointX: Int32(pixelX), pointY: Int32(pixelY),
+                                   scrollPhase: frame.scrollPhase, momentumPhase: frame.momentumPhase, flags: flags) {
             shared.recorder.captureOutput(event, timestampTicks: MachClock.now())
             event.post(tap: .cgSessionEventTap)
         }
         if frame.scrollPhase == 4 || frame.scrollPhase == 8 {
             ScrollGestureEvents.series(started: false, flags: flags)?.post(tap: .cgSessionEventTap)
         }
+    }
+
+    /// The scroll event for one frame, stamped with the pointer's current position (see `currentPointerLocation`).
+    func outputEvent(deltaX: Double, deltaY: Double, pointX: Int32, pointY: Int32,
+                     scrollPhase: Int64, momentumPhase: Int64, flags: CGEventFlags) -> CGEvent? {
+        ScrollGestureEvents.scrollWheel(
+            deltaX: deltaX, deltaY: deltaY, pointX: pointX, pointY: pointY,
+            scrollPhase: scrollPhase, momentumPhase: momentumPhase, location: currentPointerLocation(), flags: flags
+        )
     }
 
     // MARK: Control (RT thread, rare)

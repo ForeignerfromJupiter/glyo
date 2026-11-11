@@ -7,6 +7,11 @@ enum AppPaths {
         return base.appendingPathComponent("Glide", isDirectory: true)
     }
 
+    /// Device files made by setup (M5), in the same format as Glide's bundled ones.
+    static var devices: URL {
+        support.appendingPathComponent("devices", isDirectory: true)
+    }
+
     /// Feel-lab scroll recordings (upgrade 5).
     static var recordings: URL {
         support.appendingPathComponent("recordings", isDirectory: true)

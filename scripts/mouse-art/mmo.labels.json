@@ -1,0 +1,106 @@
+{
+  "comment": "Part map for mmo-source.png (traced by scripts/vectorize-line-art.swift; region numbers from its debug image). See productivity.labels.json for what each key means.",
+  "gap": 4,
+  "regions": {
+    "left": [
+      1
+    ],
+    "right": [
+      3
+    ],
+    "side1": [
+      112
+    ],
+    "side2": [
+      131
+    ],
+    "side3": [
+      149
+    ],
+    "side4": [
+      158
+    ],
+    "side5": [
+      172
+    ],
+    "side6": [
+      190
+    ],
+    "side7": [
+      211
+    ],
+    "side8": [
+      220
+    ],
+    "side9": [
+      232
+    ],
+    "side10": [
+      257
+    ],
+    "side11": [
+      268
+    ],
+    "side12": [
+      290
+    ]
+  },
+  "autoWheel": {
+    "middle": {
+      "box": [
+        395,
+        255,
+        520,
+        372
+      ],
+      "dropBelow": 1000,
+      "slotScale": [
+        0.94,
+        0.8
+      ],
+      "ridgeSpan": 0.78,
+      "angleOffset": 10
+    }
+  },
+  "quads": {
+    "side1": 112,
+    "side2": 131,
+    "side3": 149,
+    "side4": 158,
+    "side5": 172,
+    "side6": 190,
+    "side7": 211,
+    "side8": 220,
+    "side9": 232,
+    "side10": 257,
+    "side11": 268,
+    "side12": 290
+  },
+  "quadCorner": 8,
+  "quadSharedAxes": true,
+  "hideLines": [
+    [
+      468,
+      404,
+      522,
+      421,
+      16
+    ],
+    [
+      522,
+      418,
+      540,
+      386,
+      14
+    ]
+  ],
+  "clearStrokesIn": [
+    [
+      455,
+      368,
+      520,
+      408
+    ]
+  ],
+  "rotate": 10
+}

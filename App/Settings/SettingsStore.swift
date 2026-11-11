@@ -1,3 +1,4 @@
+import DeviceKit
 import Foundation
 import GlideModel
 import Observation
@@ -49,6 +50,16 @@ final class SettingsStore {
         var device = settings.deviceSettings(for: id)
         change(&device)
         settings.devices[id] = device == .default ? nil : device
+    }
+
+    /// The name to show for a mouse: the user's nickname, or the name Glide found.
+    func displayName(_ device: PointingDevice) -> String {
+        settings.deviceSettings(for: device.id).nickname ?? device.name
+    }
+
+    func rename(_ device: PointingDevice, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        updateDevice(device.id) { $0.nickname = trimmed.isEmpty || trimmed == device.name ? nil : trimmed }
     }
 
     // MARK: Buttons

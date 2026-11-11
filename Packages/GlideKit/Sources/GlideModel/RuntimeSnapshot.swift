@@ -44,6 +44,8 @@ public struct RuntimeConfig: Equatable, Sendable {
     public var horizontalMask: UInt64
     /// `WheelLayer.code` for the diverted thumb wheel, 0 = horizontal scrolling.
     public var thumbWheelLayer: UInt8
+    /// Mouse buttons that send keystrokes (M5): from this sender, this key code means this (virtual) button.
+    public var keyButtons: [(sender: UInt64, keyCode: UInt16, button: UInt8)] = []
     /// Action number N is `actions[N - 1]`. Only the main thread reads this.
     public var actions: [GlideAction]
 
@@ -51,8 +53,9 @@ public struct RuntimeConfig: Equatable, Sendable {
                 deviceRules: [(senderID: UInt64, flags: DeviceScrollFlags)] = [],
                 buttons: [ButtonTriggers] = [], chords: [(a: UInt8, b: UInt8, action: UInt16)] = [],
                 precisionMask: UInt64 = 0, turboMask: UInt64 = 0, horizontalMask: UInt64 = 0, thumbWheelLayer: UInt8 = 0,
-                actions: [GlideAction] = []) {
+                keyButtons: [(sender: UInt64, keyCode: UInt16, button: UInt8)] = [], actions: [GlideAction] = []) {
         self.thumbWheelLayer = thumbWheelLayer
+        self.keyButtons = keyButtons
         self.passThrough = passThrough
         self.scroll = scroll
         self.defaultFlags = defaultFlags
@@ -73,6 +76,7 @@ public struct RuntimeConfig: Equatable, Sendable {
             && a.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] } == b.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] }
             && a.precisionMask == b.precisionMask && a.turboMask == b.turboMask && a.horizontalMask == b.horizontalMask
             && a.thumbWheelLayer == b.thumbWheelLayer
+            && a.keyButtons.map { [$0.sender, UInt64($0.keyCode), UInt64($0.button)] } == b.keyButtons.map { [$0.sender, UInt64($0.keyCode), UInt64($0.button)] }
     }
 }
 
@@ -107,6 +111,9 @@ public final class RuntimeSnapshot: @unchecked Sendable {
     public let turboMask: UInt64
     public let horizontalMask: UInt64
     public let thumbWheelLayer: UInt8
+    public static let maxKeyButtons = 64
+    @usableFromInline let keyButtonTable: UnsafeMutablePointer<(UInt64, UInt16, UInt8)>
+    public let keyButtonCount: Int
     /// Main thread only: action number N is `actions[N - 1]`.
     public let actions: [GlideAction]
 
@@ -125,6 +132,9 @@ public final class RuntimeSnapshot: @unchecked Sendable {
         turboMask = config.turboMask
         horizontalMask = config.horizontalMask
         thumbWheelLayer = config.thumbWheelLayer
+        keyButtonCount = min(config.keyButtons.count, Self.maxKeyButtons)
+        keyButtonTable = .allocate(capacity: max(keyButtonCount, 1))
+        for (i, k) in config.keyButtons.prefix(keyButtonCount).enumerated() { keyButtonTable[i] = (k.sender, k.keyCode, k.button) }
         actions = config.actions
         hasButtonBindings = config.buttons.contains { $0.isBound } || chordCount > 0
         self.generation = generation
@@ -151,6 +161,19 @@ public final class RuntimeSnapshot: @unchecked Sendable {
         flags.deallocate()
         buttonTable.deallocate()
         chordTable.deallocate()
+        keyButtonTable.deallocate()
+    }
+
+    /// The virtual button a keystroke from this sender stands for, or 0. RT-safe.
+    @inlinable
+    public func keyButton(sender: UInt64, keyCode: UInt16) -> UInt8 {
+        var i = 0
+        while i < keyButtonCount {
+            let k = keyButtonTable[i]
+            if k.0 == sender && k.1 == keyCode { return k.2 }
+            i += 1
+        }
+        return 0
     }
 
     /// Triggers for a CGMouseButton number. RT-safe.

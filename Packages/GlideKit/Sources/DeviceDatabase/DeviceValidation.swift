@@ -6,7 +6,7 @@ import Foundation
 public enum DeviceValidation {
     public static let allowedTopLevelKeys: Set<String> = ["id", "name", "brand", "match", "template", "illustration", "controls", "hidpp", "source"]
     public static let allowedMatchKeys: Set<String> = ["transport", "vendorId", "productId", "wirelessPid", "hidppName"]
-    public static let allowedControlKeys: Set<String> = ["id", "kind", "cgButton", "hidppControlId", "hardwareOnly", "axis", "freeSpin", "touch"]
+    public static let allowedControlKeys: Set<String> = ["id", "kind", "cgButton", "hidppControlId", "hardwareOnly", "axis", "freeSpin", "touch", "keyCode", "label"]
     public static let allowedHIDPPKeys: Set<String> = ["protocol", "expectFeatures"]
 
     /// Problems in one file's raw JSON. An empty result means the file is valid.
@@ -56,6 +56,10 @@ public enum DeviceValidation {
             if !controlIDs.insert(control.id).inserted { fail("duplicate control id \"\(control.id)\"") }
             if let cid = control.hidppControlId, DeviceEntry.parseHex16(cid) == nil { fail("hidppControlId \"\(cid)\" must look like 0x00c3") }
             if control.kind == .wheel, control.axis == nil { fail("wheel \"\(control.id)\" needs an axis") }
+            if let key = control.keyCode {
+                if !(0...127).contains(key) { fail("keyCode \(key) of \"\(control.id)\" is out of range") }
+                if let cg = control.cgButton, !(27...31).contains(cg) { fail("key button \"\(control.id)\" needs a virtual cgButton 27...31") }
+            }
         }
 
         if let rawHIDPP = object["hidpp"] as? [String: Any] {

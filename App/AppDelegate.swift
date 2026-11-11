@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let permissions = PermissionMonitor()
     let devices: DeviceMonitor = {
         do {
-            return DeviceMonitor(database: try DeviceDatabase.bundled(), supportDirectory: AppPaths.support)
+            return DeviceMonitor(database: try DeviceDatabase.bundled(userDirectory: AppPaths.devices), supportDirectory: AppPaths.support)
         } catch {
             Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "app").fault("Device database failed to load: \(String(describing: error), privacy: .public)")
             return DeviceMonitor(database: DeviceDatabase(entries: []), supportDirectory: AppPaths.support)
@@ -55,9 +55,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glide", size: NSSize(width: 540, height: 400)) { [permissions] in
         PermissionGuideView(monitor: permissions)
     }
-    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 980, height: 700)) { [devices, settings, referenceRecorder, live, runtime] in
-        SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime)
+    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 1120, height: max(780, UserDefaults.standard.double(forKey: "GlideSettingsHeight")))) { [devices, settings, referenceRecorder, live, runtime] in
+        SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,
+                     openSetup: { [weak self] id in self?.openSetup(deviceID: id) })
     }
+    /// The setup wizard (M5). While it's open, Glide leaves every event alone, so pressing a button to teach
+    /// it doesn't also trigger that button's action.
+    private var setupWindow: WindowPresenter<SetupWizardView>?
+    private var setupDeviceID: String?
+    private var setupOffered: Set<String> = []
+    private var learning: Bool { setupWindow != nil }
+    private var terminationSource: DispatchSourceSignal?
 
     var status: GlideStatus {
         if let pauseReason { return .paused(pauseReason) }
@@ -112,6 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         optionsDetector.onChange = { [weak self] in
             guard let self else { return }
             self.runtime.logiOptionsRunning = self.optionsDetector.isRunning
+            self.devices.setLogitechStandAside(self.optionsDetector.isRunning)
+            self.applyLogitech()
             self.statusMenu.refresh()
             if self.optionsDetector.isRunning {
                 HUD.show("Logi Options+ is running\nIt and Glide will fight over your mouse. Quit it to use Glide.", symbol: "exclamationmark.triangle")
@@ -119,6 +129,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         optionsDetector.start()
         runtime.logiOptionsRunning = optionsDetector.isRunning
+        // Before any mouse is opened: if Options+ is running, Glide never writes to Logitech mice.
+        devices.setLogitechStandAside(optionsDetector.isRunning)
         if !devices.leftoverDiverts.isEmpty {
             log.notice("A previous run left Logitech controls taken over; they're released as each mouse connects")
         }
@@ -126,6 +138,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applySettings()
 
         if UserDefaults.standard.bool(forKey: "GlideSelfTest") { runSelfTest() }
+        // `kill` / `pkill` (SIGTERM, also used by `make run`) quits cleanly, so Logitech buttons are handed back.
+        signal(SIGTERM, SIG_IGN)
+        let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        term.setEventHandler { NSApp.terminate(nil) }
+        term.resume()
+        terminationSource = term
+        // Developer shortcut: `-GlideOpenSetup YES` opens setup for the first mouse.
+        if UserDefaults.standard.bool(forKey: "GlideOpenSetup") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                guard let self, let device = self.devices.configurableDevices.first else { return }
+                self.openSetup(deviceID: device.id)
+            }
+        }
         // Developer shortcut: `open Glide.app --args -GlideOpenSettings Devices` opens a settings page at launch.
         if let page = UserDefaults.standard.string(forKey: "GlideOpenSettings") {
             SettingsView.initialSection = SettingsView.Section(rawValue: page) ?? .devices
@@ -161,9 +186,70 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Rebuilds what the RT thread works from, after any settings or device change. It applies within a
     /// frame (lock-free snapshot swap).
     func applySettings() {
-        let connected = devices.configurableDevices.map { (id: $0.id, senderIDs: $0.senderIDs) }
-        input.apply(settings.settings.runtimeConfig(devices: connected))
+        let mice = devices.configurableDevices
+        let connected = mice.map { (id: $0.id, senderIDs: $0.senderIDs) }
+        // Buttons that send keystrokes (learned in setup): only from that mouse's own interfaces.
+        let keyButtons = mice.flatMap { device in
+            (device.entry?.controls ?? []).compactMap { c -> (senderIDs: [UInt64], keyCode: Int, button: Int)? in
+                guard let key = c.keyCode, let button = c.cgButton else { return nil }
+                return (device.senderIDs, key, button)
+            }
+        }
+        input.apply(settings.settings.runtimeConfig(devices: connected, passThrough: learning, keyButtons: keyButtons))
         applyLogitech()
+        offerSetupIfNeeded()
+    }
+
+    // MARK: Setup (M5)
+
+    /// An unknown mouse goes to setup (PRD F1 tier 3): once per launch, unless the user said not now before.
+    private func offerSetupIfNeeded() {
+        guard setupWindow == nil, permissions.allGranted else { return }
+        guard let device = devices.configurableDevices.first(where: {
+            $0.identification == .needsSetup && $0.isOnline && $0.receiverSlot == nil
+                && !setupOffered.contains($0.id) && !settings.settings.setupDeclined.contains($0.id)
+        }) else { return }
+        setupOffered.insert(device.id)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.openSetup(deviceID: device.id) }
+    }
+
+    func openSetup(deviceID: String) {
+        guard let device = devices.devices.first(where: { $0.id == deviceID }) else { return }
+        if setupWindow != nil, setupDeviceID == deviceID { return }
+        setupWindow?.close()
+        let model = SetupModel(device: device, templates: devices.database.templates, userDirectory: AppPaths.devices)
+        let presenter = WindowPresenter(title: "Set Up \(settings.displayName(device))", size: NSSize(width: 820, height: 700)) {
+            SetupWizardView(model: model)
+        }
+        model.onFinish = { [weak self, weak presenter] entry in
+            guard let self else { return }
+            if let entry {
+                self.reloadDatabase()
+                self.settings.settings.setupDeclined.remove(deviceID)
+                HUD.show("\(entry.name) is set up", symbol: "checkmark.circle")
+            } else if device.identification == .needsSetup {
+                self.settings.settings.setupDeclined.insert(deviceID)
+            }
+            presenter?.close()
+        }
+        presenter.onClose = { [weak self] in
+            guard let self else { return }
+            self.setupWindow = nil
+            self.setupDeviceID = nil
+            self.applySettings()   // back in the event path
+        }
+        setupWindow = presenter
+        setupDeviceID = deviceID
+        applySettings()   // out of the way while learning
+        presenter.show()
+    }
+
+    private func reloadDatabase() {
+        do {
+            devices.reload(database: try DeviceDatabase.bundled(userDirectory: AppPaths.devices))
+        } catch {
+            log.error("Reloading the device list failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// Tells each Logitech mouse what Glide needs from it (PRD F8). Buttons are taken over only while they
@@ -191,8 +277,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let thumb = !s.binding(for: VirtualButton.thumbTouch).isEmpty || s.thumbWheel != nil || previewing
             let wanted = LogitechDesired(settings: s.logitech(for: device.id), divert: divert, divertThumbWheel: thumb,
                                          reverseThumbWheel: s.deviceSettings(for: device.id).reverseHorizontal)
-            // Safe mode writes nothing; a pause only gives the buttons back.
-            desired[device.id] = safeMode ? LogitechDesired() : (active ? wanted : wanted.releasingInput)
+            // Logi Options+ owns the mouse: hands off entirely. Safe mode writes nothing; a pause only gives the buttons back.
+            if optionsDetector.isRunning {
+                desired[device.id] = .handsOff
+            } else {
+                desired[device.id] = safeMode ? LogitechDesired() : (active ? wanted : wanted.releasingInput)
+            }
         }
         devices.setLogitechDesired(desired)
     }

@@ -8,6 +8,7 @@ struct SettingsView: View {
     let recorder: ReferenceRecorder
     let live: LiveInput
     let runtime: RuntimeStatus
+    let openSetup: @MainActor (String) -> Void
 
     enum Section: String, CaseIterable, Identifiable {
         case devices = "Devices"
@@ -25,6 +26,17 @@ struct SettingsView: View {
             case .buttons: "button.programmable"
             case .profiles: "person.crop.rectangle.stack"
             case .about: "info.circle"
+            }
+        }
+
+        /// Tile colour in the sidebar, System Settings style.
+        var tint: Color {
+            switch self {
+            case .devices: .blue
+            case .scrolling: .green
+            case .buttons: .orange
+            case .profiles: .purple
+            case .about: .gray
             }
         }
 
@@ -46,15 +58,25 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(Section.allCases, selection: $selection) { section in
-                Label(section.rawValue, systemImage: section.symbol)
+                HStack(spacing: 10) {
+                    Image(systemName: section.symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(section.tint.gradient))
+                        .accessibilityHidden(true)
+                    Text(section.rawValue)
+                }
+                .padding(.vertical, 2)
             }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } detail: {
             if let section = selection {
                 detail(for: section)
                     .navigationTitle(section.rawValue)
             }
         }
+        .environment(\.openSetup, openSetup)
     }
 
     @ViewBuilder

@@ -10,6 +10,8 @@ public struct LogitechDesired: Equatable, Sendable {
     public var divert: [UInt16: Bool]
     public var divertThumbWheel: Bool
     public var reverseThumbWheel: Bool
+    /// Logi Options+ is managing the mouse: write nothing at all (no diverts, no releases, no settings).
+    public var standAside = false
 
     public init(settings: LogitechSettings = LogitechSettings(), divert: [UInt16: Bool] = [:],
                 divertThumbWheel: Bool = false, reverseThumbWheel: Bool = false) {
@@ -21,6 +23,12 @@ public struct LogitechDesired: Equatable, Sendable {
 
     /// Hands everything back to the mouse but keeps hardware settings as they are.
     public var releasingInput: LogitechDesired { LogitechDesired(settings: settings) }
+
+    public static var handsOff: LogitechDesired {
+        var d = LogitechDesired()
+        d.standAside = true
+        return d
+    }
 }
 
 /// Simple conversions for the SmartShift slider.
@@ -67,7 +75,9 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     // MARK: Reading
 
     /// Discovers features and reads every setting Glide shows. Never assumes a feature index.
-    func attach(features: [UInt16], journal: DivertJournal, backups: LogitechBackupStore) {
+    ///
+    /// `standAside`: another app (Logi Options+) is managing the mouse, so nothing is written, not even crash recovery.
+    func attach(features: [UInt16], journal: DivertJournal, backups: LogitechBackupStore, standAside: Bool = false) {
         for feature in [HIDPPFeature.reprogControlsV4, .smartShiftEnhanced, .smartShift, .hiResWheel, .thumbWheel, .adjustableDPI,
                         .reportRate, .unifiedBattery, .batteryStatus, .wirelessStatus] where features.contains(feature.rawValue) {
             if let i = try? endpoint.featureIndex(of: feature.rawValue) { index[feature.rawValue] = i }
@@ -114,8 +124,10 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
             }
         }
 
+        if UserDefaults.standard.bool(forKey: "GlideDiagnoseLogitech") { logDiagnosis() }
+
         // Crash recovery (upgrade 2): give back anything a previous run left taken over, before anything else.
-        if let leftover = journal.entry(for: id) {
+        if !standAside, let leftover = journal.entry(for: id) {
             log.notice("\(self.id, privacy: .public): releasing \(leftover.controls.count) control(s) left diverted by a previous run")
             if let i = index[HIDPPFeature.reprogControlsV4.rawValue] {
                 for cid in leftover.controls { try? endpoint.setControlReporting(index: i, cid: cid, divert: false, rawXY: false) }
@@ -127,6 +139,25 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
             journal.set(DivertJournal.Entry(), for: id)
         }
         publishControls()
+    }
+
+    /// Developer diagnosis (`-GlideDiagnoseLogitech YES`): who currently has each control. Reads only.
+    private func logDiagnosis() {
+        if let i = index[HIDPPFeature.reprogControlsV4.rawValue] {
+            for c in controls where c.divertable {
+                if let r = try? endpoint.controlReporting(index: i, cid: c.cid) {
+                    log.notice("DIAG \(String(format: "0x%04X", c.cid), privacy: .public): diverted \(r.diverted), rawXY \(r.rawXY), remap \(String(format: "0x%04X", r.remap), privacy: .public)")
+                } else {
+                    log.notice("DIAG \(String(format: "0x%04X", c.cid), privacy: .public): no answer")
+                }
+            }
+        }
+        if let i = index[HIDPPFeature.thumbWheel.rawValue], let st = try? endpoint.thumbWheelStatus(index: i) {
+            log.notice("DIAG thumb wheel: diverted \(st.diverted), inverted \(st.inverted)")
+        }
+        if let i = index[HIDPPFeature.hiResWheel.rawValue], let m = try? endpoint.hiResMode(index: i) {
+            log.notice("DIAG wheel mode 0x\(String(m.rawValue, radix: 16), privacy: .public)")
+        }
     }
 
     /// The mouse reconnected: it forgot temporary diverts, so the next apply redoes them.
@@ -182,16 +213,40 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
 
     /// Brings the mouse in line with `desired`. Writes only what differs, backing up originals first.
     func apply(_ desired: LogitechDesired, journal: DivertJournal, backups: LogitechBackupStore) {
+        log.debug("\(self.id, privacy: .public): apply standAside \(desired.standAside), wheel \(desired.settings.wheelMode?.rawValue ?? "-", privacy: .public) threshold \(desired.settings.smartShiftThreshold ?? -1), dpi \(desired.settings.dpi ?? -1), diverts \(desired.divert.count)")
         state.problem = nil
-        applyWheel(desired.settings, backups: backups)
-        applyDPI(desired.settings.dpi, backups: backups)
-        applyReportRate(desired.settings.reportRateMs, backups: backups)
+        if desired.standAside {
+            // Another app owns the diverts now. Handing them "back" would switch off its features, so Glide
+            // just forgets what it held, without writing anything to the mouse.
+            diverted = [:]
+            thumbDiverted = false
+            router.releaseAll()
+            journal.set(DivertJournal.Entry(), for: id)
+            applied = desired
+            state.problem = "Logi Options+ is running, so Glide leaves this mouse's Logitech features to it."
+            publishControls()
+            return
+        }
+        // Hardware settings are written when the saved setting changes, or when the mouse (re)connects (`applied`
+        // is nil then). Not every time the app re-applies: the mouse has its own buttons for these (the wheel-mode
+        // button, a DPI button), and re-applying would undo a press the moment anything else changed (Nov 11, 2026).
+        let before = applied?.settings
+        if before?.wheelMode != desired.settings.wheelMode || before?.smartShiftThreshold != desired.settings.smartShiftThreshold
+            || before?.smartShiftTorque != desired.settings.smartShiftTorque {
+            applyWheel(desired.settings, backups: backups)
+        }
+        if before?.dpi != desired.settings.dpi { applyDPI(desired.settings.dpi, backups: backups) }
+        if before?.reportRateMs != desired.settings.reportRateMs { applyReportRate(desired.settings.reportRateMs, backups: backups) }
         applyDiverts(desired, journal: journal)
         applied = desired
         state.hasBackup = backups.backup(for: backupKey) != nil
     }
 
     private func applyWheel(_ s: LogitechSettings, backups: LogitechBackupStore) {
+        // Read the wheel fresh: the button behind the wheel changes its mode, and the MX doesn't tell us when its wheel
+        // isn't diverted, so the remembered state can be stale. Deciding from a stale "ratchet" sent "keep the mode"
+        // to a wheel that was really free-spinning, so no setting changed anything (Nov 11, 2026).
+        readWheel()
         guard let wheel = state.wheel, s.wheelMode != nil || s.smartShiftThreshold != nil || s.smartShiftTorque != nil,
               let i = index[enhancedSmartShift ? HIDPPFeature.smartShiftEnhanced.rawValue : HIDPPFeature.smartShift.rawValue] else { return }
         let mode = s.wheelMode ?? wheel.mode
@@ -207,7 +262,10 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
                 ?? (wheel.autoDisengage >= 0xFF ? (wheel.autoDisengageDefault.flatMap { $0 < 0xFF ? $0 : nil } ?? LogitechWheelMath.defaultAutoDisengage) : wheel.autoDisengage)
         }
         let wantTorque = wheel.supportsTorque ? s.smartShiftTorque.map { min(max($0, 1), 100) } : nil
-        let modeChanges = wantFree != wheel.freeSpinning
+        log.info("\(self.id, privacy: .public): wheel is \(wheel.freeSpinning ? "free-spin" : "ratchet", privacy: .public) disengage \(wheel.autoDisengage); wants \(wantFree ? "free-spin" : "ratchet", privacy: .public) disengage \(wantDisengage)")
+        // The mode is always written when a mode is chosen: this only runs when the saved setting changed or the mouse
+        // connected, and then the user's choice wins over whatever the button last did.
+        let modeChanges = wantFree != wheel.freeSpinning || s.wheelMode != nil
         let disengageChanges = !wantFree && wantDisengage != wheel.autoDisengage
         let torqueChanges = wantTorque != nil && wantTorque != wheel.torque
         guard modeChanges || disengageChanges || torqueChanges else { return }

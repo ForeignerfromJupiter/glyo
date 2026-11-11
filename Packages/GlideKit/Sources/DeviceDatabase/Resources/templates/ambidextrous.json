@@ -1,0 +1,49 @@
+{
+  "id": "ambidextrous",
+  "name": "Ambidextrous",
+  "brand": "Template",
+  "template": "ambidextrous",
+  "controls": [
+    {
+      "id": "left",
+      "kind": "button",
+      "cgButton": 0
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "cgButton": 1
+    },
+    {
+      "id": "middle",
+      "kind": "button",
+      "cgButton": 2
+    },
+    {
+      "id": "wheel",
+      "kind": "wheel",
+      "axis": "vertical"
+    },
+    {
+      "id": "back",
+      "kind": "button",
+      "cgButton": 3
+    },
+    {
+      "id": "forward",
+      "kind": "button",
+      "cgButton": 4
+    },
+    {
+      "id": "back2",
+      "kind": "button",
+      "label": "Back button (right side)"
+    },
+    {
+      "id": "forward2",
+      "kind": "button",
+      "label": "Forward button (right side)"
+    }
+  ],
+  "source": "Glide setup template: Side buttons on both sides"
+}

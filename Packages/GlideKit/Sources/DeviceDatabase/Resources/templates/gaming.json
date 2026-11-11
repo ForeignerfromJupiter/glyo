@@ -1,0 +1,44 @@
+{
+  "id": "gaming",
+  "name": "Gaming",
+  "brand": "Template",
+  "template": "gaming",
+  "controls": [
+    {
+      "id": "left",
+      "kind": "button",
+      "cgButton": 0
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "cgButton": 1
+    },
+    {
+      "id": "middle",
+      "kind": "button",
+      "cgButton": 2
+    },
+    {
+      "id": "wheel",
+      "kind": "wheel",
+      "axis": "vertical"
+    },
+    {
+      "id": "back",
+      "kind": "button",
+      "cgButton": 3
+    },
+    {
+      "id": "forward",
+      "kind": "button",
+      "cgButton": 4
+    },
+    {
+      "id": "dpi",
+      "kind": "button",
+      "label": "DPI button"
+    }
+  ],
+  "source": "Glide setup template: Plus a DPI button on top"
+}
