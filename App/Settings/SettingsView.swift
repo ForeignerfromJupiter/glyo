@@ -14,8 +14,9 @@ struct SettingsView: View {
         case devices = "Devices"
         case scrolling = "Scrolling"
         case buttons = "Buttons"
+        case ring = "Action Ring"
         case profiles = "Profiles"
-        case about = "About"
+        case about = "General"
 
         var id: Self { self }
 
@@ -24,8 +25,9 @@ struct SettingsView: View {
             case .devices: "computermouse"
             case .scrolling: "scroll"
             case .buttons: "button.programmable"
+            case .ring: "circle.circle"
             case .profiles: "person.crop.rectangle.stack"
-            case .about: "info.circle"
+            case .about: "gearshape"
             }
         }
 
@@ -35,6 +37,7 @@ struct SettingsView: View {
             case .devices: .blue
             case .scrolling: .green
             case .buttons: .orange
+            case .ring: .pink
             case .profiles: .purple
             case .about: .gray
             }
@@ -45,7 +48,8 @@ struct SettingsView: View {
             case .devices: nil
             case .scrolling: nil
             case .buttons: nil
-            case .profiles: "Per-app, per-device and per-display profiles arrive in M6."
+            case .ring: nil
+            case .profiles: nil
             case .about: nil
             }
         }
@@ -87,6 +91,10 @@ struct SettingsView: View {
             ScrollingView(store: store, devices: devices, recorder: recorder)
         } else if section == .buttons {
             ButtonsView(store: store, devices: devices, live: live)
+        } else if section == .ring {
+            RingPageView(store: store, devices: devices)
+        } else if section == .profiles {
+            ProfilesView(store: store, devices: devices, runtime: runtime) { page in selection = page }
         } else if let comingIn = section.comingIn {
             ContentUnavailableView(section.rawValue, systemImage: section.symbol, description: Text(comingIn))
         } else {
@@ -103,20 +111,41 @@ private struct AboutView: View {
         return "Version \(short) (\(build))"
     }
 
+    @State private var openAtLogin = LoginItem.isEnabled
+
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "computermouse.fill").font(.system(size: 44)).accessibilityHidden(true)
-            Text("Glide").font(.title.weight(.semibold))
-            Text(version).foregroundStyle(.secondary)
-            Text("Free and open source under the MIT License.\nNot affiliated with or endorsed by Logitech.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .font(.callout)
-            Text("Emergency off: \(EmergencyHotKey.displayString)")
-                .font(.callout)
-                .padding(.top, 8)
+        SettingsPage("General", subtitle: "How Glide starts, and how to get out of its way.") {
+            EditorGroup("Startup", symbol: "power") {
+                EditorToggle("Open Glide at login", isOn: Binding(
+                    get: { openAtLogin },
+                    set: { on in LoginItem.setEnabled(on); openAtLogin = LoginItem.isEnabled }))
+                GroupNote("Glide lives in the menu bar. macOS also lists it in System Settings → General → Login Items.")
+            }
+            EditorGroup("Safety", symbol: "exclamationmark.shield") {
+                EditorRow("Emergency off") {
+                    Text(EmergencyHotKey.displayString)
+                        .font(.body.monospaced())
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
+                }
+                GroupNote("Pauses Glide instantly, even if a setting goes wrong. Hold ⌥ while opening Glide to start it paused.")
+            }
+            HStack(spacing: 14) {
+                Image(systemName: "computermouse.fill")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.gradient))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Glide").font(.headline)
+                    Text(version).foregroundStyle(.secondary)
+                    Text("Free and open source under the MIT License. Not affiliated with or endorsed by Logitech.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 6)
         }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

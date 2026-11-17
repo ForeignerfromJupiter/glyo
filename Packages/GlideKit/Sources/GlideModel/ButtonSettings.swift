@@ -12,6 +12,10 @@ public enum GlideAction: Codable, Equatable, Hashable, Sendable {
     case shellCommand(String)
     /// Logitech hardware actions (M4), performed over HID++ on the mouse that's in use.
     case logitech(LogitechAction)
+    /// Opens the action ring around the pointer (M6). On Hold: move and release to choose. On Click: click a slot.
+    case actionRing
+    /// Presses an item in an app's menu bar, found by its titles (M6), e.g. Figma → Object → Group Selection.
+    case menuCommand(MenuCommand)
 
     public var title: String {
         switch self {
@@ -25,6 +29,8 @@ public enum GlideAction: Codable, Equatable, Hashable, Sendable {
         case .appleScript: "AppleScript"
         case .shellCommand: "Shell command"
         case let .logitech(a): a.title
+        case .actionRing: "Action ring"
+        case let .menuCommand(c): c.path.last ?? "Menu command"
         }
     }
 }
@@ -59,18 +65,83 @@ public struct KeyShortcut: Codable, Equatable, Hashable, Sendable {
 }
 
 public enum SystemAction: String, Codable, CaseIterable, Hashable, Sendable {
-    case missionControl, appExpose, launchpad, showDesktop, spaceLeft, spaceRight, lookUp, screenshot
+    // New cases go at the end: saved settings store the raw names, and lists group them by `group`.
+    case missionControl, appExpose, launchpad, showDesktop, spaceLeft, spaceRight, lookUp, screenshot, siri, spotlight
+    case copy, paste, cut, undo, redo
+    case newTab, closeTab, reopenTab, minimize, fullScreen, lastApp
+    case screenshotTools, emoji, lockScreen
 
+    /// Plain names, so nobody needs to know macOS jargon (Nov 12, 2026: "Exposé" and "Space" confused).
     public var title: String {
         switch self {
         case .missionControl: "Mission Control"
-        case .appExpose: "App Exposé"
-        case .launchpad: "Launchpad"
-        case .showDesktop: "Show Desktop"
-        case .spaceLeft: "Space left"
-        case .spaceRight: "Space right"
-        case .lookUp: "Look Up"
-        case .screenshot: "Screenshot"
+        case .appExpose: "This app's windows"
+        case .launchpad: "All apps"
+        case .showDesktop: "Show desktop"
+        case .spaceLeft: "Desktop on the left"
+        case .spaceRight: "Desktop on the right"
+        case .lookUp: "Define"
+        case .screenshot: "Screenshot area"
+        case .siri: "Siri"
+        case .spotlight: "Search Mac"
+        case .copy: "Copy"
+        case .paste: "Paste"
+        case .cut: "Cut"
+        case .undo: "Undo"
+        case .redo: "Redo"
+        case .newTab: "New tab"
+        case .closeTab: "Close tab"
+        case .reopenTab: "Reopen closed tab"
+        case .minimize: "Minimize window"
+        case .fullScreen: "Full screen"
+        case .lastApp: "Last app"
+        case .screenshotTools: "Screenshot or record"
+        case .emoji: "Emoji"
+        case .lockScreen: "Lock screen"
+        }
+    }
+
+    /// One line on what it does, for lists and the ring editor.
+    public var detail: String {
+        switch self {
+        case .missionControl: "See every open window and desktop at once"
+        case .appExpose: "Spread out just the windows of the app you're in"
+        case .launchpad: "Show all your apps"
+        case .showDesktop: "Move every window aside to see the desktop"
+        case .spaceLeft: "Slide to the desktop on the left"
+        case .spaceRight: "Slide to the desktop on the right"
+        case .lookUp: "Dictionary and Wikipedia for the word under the pointer"
+        case .screenshot: "Drag to capture part of the screen (⌘⇧4)"
+        case .siri: "Ask Siri"
+        case .spotlight: "Open Spotlight, or whatever ⌘Space opens for you"
+        case .copy: "⌘C"
+        case .paste: "⌘V"
+        case .cut: "⌘X"
+        case .undo: "⌘Z. Scroll on it in the ring to step through undo and redo"
+        case .redo: "⌘⇧Z"
+        case .newTab: "⌘T in browsers, Finder and most apps"
+        case .closeTab: "⌘W: closes the tab, or the window if it has no tabs"
+        case .reopenTab: "⌘⇧T: brings back the tab you just closed"
+        case .minimize: "⌘M: send the window to the Dock"
+        case .fullScreen: "Make the window fill the screen, or leave full screen"
+        case .lastApp: "Jump back to the app you were in before"
+        case .screenshotTools: "Screenshot and screen recording tools (⌘⇧5)"
+        case .emoji: "The emoji and symbols picker where you're typing"
+        case .lockScreen: "Lock the Mac straight away"
+        }
+    }
+
+    /// Groups for menus.
+    public enum Group: String, CaseIterable, Sendable {
+        case editing = "Editing", windows = "Tabs and windows", desktop = "Desktop", tools = "Tools"
+    }
+
+    public var group: Group {
+        switch self {
+        case .copy, .paste, .cut, .undo, .redo: .editing
+        case .newTab, .closeTab, .reopenTab, .minimize, .fullScreen, .lastApp: .windows
+        case .missionControl, .appExpose, .launchpad, .showDesktop, .spaceLeft, .spaceRight: .desktop
+        case .lookUp, .screenshot, .screenshotTools, .siri, .spotlight, .emoji, .lockScreen: .tools
         }
     }
 }
@@ -92,6 +163,26 @@ public enum MediaKey: String, Codable, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// An app's menu item, by the titles leading to it ("Object", "Group Selection").
+public struct MenuCommand: Codable, Equatable, Hashable, Sendable {
+    /// Bundle ID of the app. Nil: whichever app is in front (for commands most apps share, like File → Save).
+    public var app: String?
+    /// The app's name, for showing.
+    public var appName: String?
+    public var path: [String]
+
+    public init(app: String?, appName: String?, path: [String]) {
+        self.app = app
+        self.appName = appName
+        self.path = path
+    }
+
+    /// "Figma: Object → Group Selection".
+    public var description: String {
+        (appName.map { $0 + ": " } ?? "") + path.joined(separator: " → ")
+    }
+}
+
 public enum MouseAction: String, Codable, CaseIterable, Hashable, Sendable {
     case middleClick, back, forward
 
@@ -106,7 +197,10 @@ public enum MouseAction: String, Codable, CaseIterable, Hashable, Sendable {
 
 /// What turning the wheel does while a button is held (PRD F6).
 public enum WheelLayer: String, Codable, CaseIterable, Hashable, Sendable {
-    case zoom, volume, brightness, tabs, undoRedo, horizontalScroll
+    case zoom, volume, brightness, tabs, undoRedo, horizontalScroll, seek, pageRows
+
+    /// Layers Glide picks by itself (on video sites), never offered in a picker.
+    public static var pickable: [WheelLayer] { allCases.filter { $0 != .pageRows } }
 
     public var title: String {
         switch self {
@@ -116,6 +210,8 @@ public enum WheelLayer: String, Codable, CaseIterable, Hashable, Sendable {
         case .tabs: "Switch tabs"
         case .undoRedo: "Undo / Redo"
         case .horizontalScroll: "Scroll horizontally"
+        case .seek: "Seek video (← →)"
+        case .pageRows: "Page rows (‹ ›)"
         }
     }
 
@@ -128,6 +224,8 @@ public enum WheelLayer: String, Codable, CaseIterable, Hashable, Sendable {
         case .tabs: 4
         case .undoRedo: 5
         case .horizontalScroll: 6
+        case .seek: 7
+        case .pageRows: 8
         }
     }
 
@@ -238,6 +336,11 @@ public struct ButtonTriggers: Equatable, Sendable {
     /// Part of a chord. Glide has to see the press to notice the second button, and a plain click is
     /// replayed on release.
     public var chordMember = false
+    /// Moving while pressed never turns this press into an ordinary drag: release still clicks.
+    /// Set for back, forward and extra buttons (apps have no use for dragging with them, and a hand
+    /// moving the mouse while it clicks would otherwise send a real Back) and for any button that opens
+    /// the action ring.
+    public var keepsClickWhenMoved = false
 
     public init() {}
 

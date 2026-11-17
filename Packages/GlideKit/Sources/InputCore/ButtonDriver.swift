@@ -8,6 +8,11 @@ import GlideRTSupport
 
 /// Message from the RT thread to the main thread: "perform this action" or "one wheel-layer step".
 public struct ActionMessage: Equatable, Sendable {
+    /// Reserved `layer` code: a button whose hold action fired was released (M6, the action ring).
+    public static let holdReleaseLayer: UInt8 = 0xFF
+    /// Reserved `layer` code: one wheel tick while the action ring is open (direction +1 up, -1 down).
+    public static let ringScrollLayer: UInt8 = 0xFE
+
     public var generation: UInt64
     /// 1-based action number from that generation's snapshot, 0 for wheel-layer steps.
     public var action: UInt16
@@ -291,6 +296,9 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
             }
         case let .wheelLayerEnd(layer):
             if layer == WheelLayerCode.zoom { enqueue(.zoomEnd) }
+        case .holdEnd:
+            shared.actions.push(ActionMessage(generation: state.pointee.generation, action: 0,
+                                              layer: ActionMessage.holdReleaseLayer, direction: -1).packed)
         }
     }
 
@@ -403,5 +411,6 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
 /// `WheelLayer.code` values as plain constants for the RT thread.
 enum WheelLayerCode {
     static let zoom: UInt8 = 1
+    static let volume: UInt8 = 2
     static let horizontalScroll: UInt8 = 6
 }

@@ -25,8 +25,12 @@ struct ScrollingView: View {
         switch tab {
         case .feel:
             SettingsPage("Scrolling", subtitle: "How your mouse wheel feels. Changes apply right away.") {
-                tabPicker
+                HStack(spacing: 10) {
+                    ProfileScopeBar(store: store)
+                    tabPicker
+                }
             } content: {
+                ProfileEditingBanner(store: store)
                 FeelSettings(store: store, devices: devices)
             }
         case .playground:
@@ -65,9 +69,9 @@ private struct FeelSettings: View {
                 .textCase(.uppercase)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: ScrollPreset.allCases.count), spacing: 10) {
                 ForEach(ScrollPreset.allCases) { preset in
-                    PresetCard(preset: preset, isSelected: store.settings.scrolling.preset == preset,
-                               isTuned: store.settings.scrolling.preset == preset && !store.settings.scrolling.matchesPreset) {
-                        withAnimation(.snappy(duration: 0.25)) { store.choose(preset) }
+                    PresetCard(preset: preset, isSelected: store.scrolling.preset == preset,
+                               isTuned: store.scrolling.preset == preset && !store.scrolling.matchesPreset) {
+                        withAnimation(motion(.snappy(duration: 0.25))) { store.choose(preset) }
                     }
                 }
             }
@@ -76,7 +80,7 @@ private struct FeelSettings: View {
 
     private var curveGroup: some View {
         EditorGroup("Curve", symbol: "chart.xyaxis.line") {
-            CurvePreview(parameters: ScrollParameters.from(store.settings.scrolling.tuning))
+            CurvePreview(parameters: ScrollParameters.from(store.scrolling.tuning))
                 .frame(height: 150)
                 .accessibilityLabel("Acceleration curve")
                 .accessibilityValue(curveDescription)
@@ -86,21 +90,21 @@ private struct FeelSettings: View {
             slider("Acceleration", value: \.acceleration, range: ScrollTuning.accelerationRange,
                    help: "How much faster spinning covers more ground.")
             EditorToggle("Glide after scrolling", isOn: tuningBinding(\.momentum))
-            if store.settings.scrolling.tuning.momentum {
+            if store.scrolling.tuning.momentum {
                 slider("Glide length", value: \.glide, range: ScrollTuning.glideRange,
                        help: "How long the page keeps moving after a quick scroll.")
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            if !store.settings.scrolling.matchesPreset {
+            if !store.scrolling.matchesPreset {
                 Button {
-                    withAnimation(.snappy) { store.choose(store.settings.scrolling.preset) }
+                    withAnimation(motion(.snappy)) { store.choose(store.scrolling.preset) }
                 } label: {
-                    Label("Reset to \(store.settings.scrolling.preset.displayName)", systemImage: "arrow.counterclockwise")
+                    Label("Reset to \(store.scrolling.preset.displayName)", systemImage: "arrow.counterclockwise")
                 }
                 .buttonStyle(.borderless)
             }
         }
-        .animation(.snappy(duration: 0.25), value: store.settings.scrolling.tuning.momentum)
+        .animation(motion(.snappy(duration: 0.25)), value: store.scrolling.tuning.momentum)
     }
 
     private var perMouseGroup: some View {
@@ -114,20 +118,28 @@ private struct FeelSettings: View {
                 DeviceScrollRow(device: device, store: store)
             }
             GroupNote("Trackpads and the Magic Mouse already scroll natively, so Glide leaves them alone. Reverse works independently of the system's natural scrolling setting.")
+            Divider()
+            EditorToggle("Thumb wheel seeks in videos", isOn: Binding(
+                get: { store.settings.mediaSeek }, set: { store.settings.mediaSeek = $0 }))
+            GroupNote("While a video is open in YouTube, Netflix, Hotstar, Prime Video or IINA, the horizontal wheel jumps back and forward (← →). On their browse and search pages, and everywhere else, it scrolls sideways as usual.")
+            EditorToggle("Wheel turns the volume over a video", isOn: Binding(
+                get: { store.settings.mediaVolume }, set: { store.settings.mediaVolume = $0 }))
+            GroupNote("With the pointer over a playing video in the browser, scrolling up and down changes the volume. Move off the video and the page scrolls as usual.")
+            AddressPermissionRow()
         }
     }
 
     private func modifierPicker(_ title: String, _ keyPath: WritableKeyPath<ScrollModifiers, ScrollModifierKey?>) -> some View {
         EditorRow(title) { Picker(title, selection: Binding(
-            get: { store.settings.scrolling.modifiers[keyPath: keyPath] },
+            get: { store.scrolling.modifiers[keyPath: keyPath] },
             set: { key in
-                var modifiers = store.settings.scrolling.modifiers
+                var modifiers = store.scrolling.modifiers
                 // One key, one layer: taking a key away from another layer.
                 for other in [\ScrollModifiers.precision, \.turbo, \.horizontal] where other != keyPath && modifiers[keyPath: other] == key && key != nil {
                     modifiers[keyPath: other] = nil
                 }
                 modifiers[keyPath: keyPath] = key
-                store.settings.scrolling.modifiers = modifiers
+                store.scrolling.modifiers = modifiers
             })) {
             Text("None").tag(ScrollModifierKey?.none)
             ForEach(ScrollModifierKey.allCases, id: \.self) { Text($0.symbol).tag(Optional($0)) }
@@ -135,17 +147,17 @@ private struct FeelSettings: View {
     }
 
     private var curveDescription: String {
-        let p = ScrollParameters.from(store.settings.scrolling.tuning)
+        let p = ScrollParameters.from(store.scrolling.tuning)
         return String(format: "A slow click moves %.0f points, fast spinning up to %.0f points per click.", p.baseDistance, p.distancePerTick(atRate: 40))
     }
 
     private func tuningBinding<T>(_ keyPath: WritableKeyPath<ScrollTuning, T>) -> Binding<T> {
-        Binding(get: { store.settings.scrolling.tuning[keyPath: keyPath] },
+        Binding(get: { store.scrolling.tuning[keyPath: keyPath] },
                 set: { value in store.update { $0[keyPath: keyPath] = value } })
     }
 
     private func slider(_ title: String, value: WritableKeyPath<ScrollTuning, Double>, range: ClosedRange<Double>, help: String) -> some View {
-        let current = store.settings.scrolling.tuning[keyPath: value]
+        let current = store.scrolling.tuning[keyPath: value]
         let fraction = (current - range.lowerBound) / max(range.upperBound - range.lowerBound, 0.0001)
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -288,8 +300,48 @@ private struct PresetCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-        .animation(.snappy(duration: 0.18), value: hovered)
+        .animation(motion(.snappy(duration: 0.18)), value: hovered)
         .accessibilityLabel("\(preset.displayName): \(preset.summary)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Telling a player page from a browse page needs the tab's address, which macOS only lets Glide read once you
+/// allow it for that browser. Shows an Allow button for each open browser that hasn't been asked yet.
+private struct AddressPermissionRow: View {
+    @State private var waiting: [String] = []
+    @State private var refresh = 0
+
+    private var browsers: [NSRunningApplication] {
+        _ = refresh
+        return NSWorkspace.shared.runningApplications.filter { app in
+            guard let id = app.bundleIdentifier, BrowserTabs.supports(id) else { return false }
+            return BrowserTabs.permission(id) != .granted
+        }
+    }
+
+    var body: some View {
+        ForEach(browsers, id: \.processIdentifier) { app in
+            let id = app.bundleIdentifier ?? ""
+            let name = app.localizedName ?? "the browser"
+            HStack(spacing: 10) {
+                Text(BrowserTabs.permission(id) == .denied
+                     ? "\(name) isn't allowed, so Glide goes by the page title there and seeks on browse pages too. Allow it in System Settings → Privacy & Security → Automation → Glide."
+                     : "Allow Glide to read \(name)'s page address, so it seeks only on player pages.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                if BrowserTabs.permission(id) == .notAsked {
+                    Button(waiting.contains(id) ? "Asking…" : "Allow \(name)") {
+                        waiting.append(id)
+                        BrowserTabs.requestPermission(id) { _ in
+                            waiting.removeAll { $0 == id }
+                            refresh += 1
+                            (NSApp.delegate as? AppDelegate)?.mediaContext.refresh()
+                        }
+                    }
+                    .disabled(waiting.contains(id))
+                }
+            }
+        }
     }
 }

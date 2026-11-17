@@ -251,3 +251,66 @@ Setup: `make run`. Settings → Devices → MX Master → Wheel: **SmartShift (a
 - [ ] Press the button behind the wheel: it switches to free-spin and stays that way, even after you open and close Settings or change another setting.
 - [ ] Quit and start Glide (or switch the mouse off and on): the wheel goes back to your saved choice.
 
+
+## M6 Profiles and polish
+
+Setup: `make run`. Have Safari and Figma (or any two apps) open. Glide asks once for permission to control Music or Spotify the first time you use Now Playing; that's expected.
+
+**Profiles**
+- [ ] Settings → Profiles shows **Global** with a "Now" badge. **Add Profile → App → Figma**. Open the Figma card, click **Buttons**, and set the Back button to Mission Control. A banner says "Changes here apply only to Figma". Click **Back to Global**.
+- [ ] Switch to Figma and press Back: Mission Control opens. Switch to Safari and press Back: it goes back a page. The switch happens as soon as the app comes forward.
+- [ ] In Figma's profile, click **Scrolling** and make it Precise. Scrolling in Figma is short and exact, while Safari keeps your global feel.
+- [ ] In the Figma card, **Use Global** next to a change removes just that change.
+- [ ] Add a profile for a game or any app, and switch on **Turn Glide off**. In that app, the wheel scrolls raw (in steps) and buttons do their normal job. Leave the app and Glide is back.
+- [ ] Menu bar: with Figma in front, the menu shows "Profile: Figma" and **Turn Glide Off in Figma**. Click it: the Profiles page now shows Figma as off. Click again to turn it back on.
+- [ ] **Add Profile → Mouse → G304**. Change its Back button. Pressing Back on the G304 uses the new action, while the MX Master's Back is unchanged.
+- [ ] Only if you have a second display: **Add Profile → Display**, change its scrolling, and scroll with the pointer on each screen. Each screen uses its own feel.
+- [ ] **Import or Export → Export All Profiles…** saves a `.glideprofile` file. Delete one profile, then **Import Profiles…** that file: it shows what it will add and brings the profile back (under a new name if one with that name already exists).
+- [ ] If an exported profile has a script, shell command, app or web link action, import warns about it and offers **Import Without Them**.
+
+**Action ring: apps and fans (revised Nov 13, 2026)**
+Your ring is now, clockwise from the top: **Brave, Slack, New tab, Reopen closed tab, Close tab, Show desktop, More, Figma**. Glide picked Brave because it's your default browser, and Slack and Figma because they come next in your Dock. Copy, Paste and Undo are gone from the ring (still in every action menu).
+- [ ] Click Back: the ring opens. Point at each bubble: its name shows, in plain words.
+- [ ] Move to **Brave** and click: Brave comes forward (or opens).
+- [ ] Rest on **Brave** (or keep moving up past it): a half circle fans out above it with Brave's open windows, **New Tab**, **New Window** and **New Private Window**. Keep moving outward: the bubble you're on lights up and shows its name outside the fan. Click it: it runs. A window bubble brings that window forward.
+- [ ] Do the same on **Slack** and **Figma**. Some apps only list their windows, because Glide only offers "New…" items it finds in the app's File menu. Tell me what each one shows.
+- [ ] With a fan open, move back toward the middle, or onto another bubble: the fan folds away.
+- [ ] Rest on **More**: Emoji, Last app, Play/Pause, Mission Control and Lock screen fan out to the left. **Last app** jumps back to the app you were in before. Emoji opens your emoji picker. **Lock screen** locks the Mac (I didn't run that one).
+- [ ] **New tab**, **Reopen closed tab** and **Close tab** work in Brave.
+- [ ] Open the ring near the top of the screen and rest on Brave: the fan turns sideways so it stays on screen.
+- [ ] Is the fan easy to hit with your mouse, or are its bubbles too small or too close?
+- [ ] Select a word, keep the pointer **on that text**, and open the ring: it opens on Copy, Search, Translate and Define. With the pointer elsewhere, you get your normal ring.
+- [ ] Let go in the middle or press Esc: it closes and nothing runs.
+
+**Action ring and thumb wheel: fixes from your Nov 13 test**
+- [ ] **Back no longer leaks through.** Click Back while your hand is still moving the mouse, ten times in a row: the ring opens every time and the page never goes back. (Cause: a click that moved more than 14 pt counted as a drag and went to the app as a real Back. Side buttons, and any button that opens the ring, now always click.)
+- [ ] **Video tabs in a browser's fan.** Open a YouTube or Netflix video in Brave (or Comet). Rest on Brave in the ring. The first time, the fan ends with **Show Brave tabs**: click it, and macOS asks "Glide wants to control Brave". Click Allow. Open the ring again: the fan starts with **YouTube · <video name>**. Click it: that tab comes forward, wherever it was.
+- [ ] **Reopen what you closed.** Brave's fan also has **Reopen Closed Tab** (or Window), next to New Tab, New Window and New Private Window.
+- [ ] **Figma's fan.** Rest on Figma: up to 3 of your most recent Figma files, then Figma's "New…" items (New design file and so on). Click a file: it opens in the Figma app. Tell me if any of them opens in the browser instead.
+- [ ] **Add more apps.** Settings → Action Ring → **Apps** shows the apps on your ring. **Add App** lists your open apps, plus Choose from Applications…. Your ring is full, so a new app goes into **More** (the note says so); click × on a chip to take an app off.
+- [ ] **Thumb wheel seeks in videos.** Scrolling → Per mouse: click **Allow Brave Browser** (and **Allow Comet**) and allow Glide when macOS asks. Then play a video on YouTube, Netflix or Hotstar and turn the thumb wheel: it jumps back and forward. On their home, browse, channel and search pages it pages the row under the pointer instead: turn the thumb wheel over a Netflix row, a Hotstar tray or a YouTube shelf and it moves one page per turn, as if you clicked the row's › or ‹ arrow (these sites' rows don't scroll sideways on their own, not even with a trackpad). Off a row, it scrolls sideways as usual. Go from Netflix's browse page into a film and back: within about 2 seconds it switches between paging and seeking. Any other site with a video player (Crunchyroll, a player embedded in another site) seeks too, within about 3 seconds of the page loading; if the arrows don't reach the player, click the video once so it has focus. IINA always seeks. Off switch: **Thumb wheel seeks in videos**.
+- [ ] **Wheel turns the volume over a video.** Play a video in the browser (YouTube, Netflix, Crunchyroll, the anime site). With the pointer over the video, scroll up and down: the Mac's volume goes up and down, one step per notch, with the volume HUD, and the page doesn't move. Move the pointer below the video (YouTube's comments, the side list): the page scrolls as usual. Go full screen: the whole screen turns the volume. Spin the wheel freely: the volume climbs steadily, never jumps straight to full. Off switch: Scrolling → Per mouse → **Wheel turns the volume over a video**.
+
+**Action ring: holding instead of clicking**
+- [ ] Settings → Action Ring → Open with: pick the gesture button and **Hold**. The Buttons page shows the same thing for that button.
+- [ ] Hold, move to a bubble, let go: it runs. A quick tap still does the button's normal click. A fast flick toward a bubble runs it without the ring ever appearing.
+
+**Action ring: scrolling inside it**
+- [ ] With the ring open, scroll: the highlight moves bubble by bubble. With a fan open, scrolling moves through the fan instead. The page behind never scrolls while the ring is open.
+
+**Action ring: editing**
+- [ ] Settings → Action Ring: click a bubble in the preview to change it (Action, More, Smart or Empty). Pick **Open app…** for an app bubble with its own fan. Drag one bubble onto another to swap them. Change the number of actions (4–8) and the size.
+- [ ] **Try It** opens the real ring in the middle of the screen.
+- [ ] Choose **Editing: Figma** at the top right and change one bubble. In Figma the ring shows that change; elsewhere it doesn't. **Use the Global Ring** undoes it.
+
+**App menu commands**
+- [ ] Buttons → any button → action menu → **App menu command…**. Pick Figma, search "Group", choose Object → Group Selection → **Use This Command**. With two layers selected in Figma, the button groups them.
+- [ ] Do the same with **Use it in whichever app is in front** and File → Save: it saves in whatever app you're in.
+- [ ] A menu command also works as a ring bubble.
+
+**Polish**
+- [ ] Settings → General → **Open Glide at login**. Log out and back in: Glide starts. The menu bar also has **Open at Login**, and it matches.
+- [ ] Light mode (System Settings → Appearance → Light): every Settings page and the ring look right, with no dark patches or unreadable text. Switch back to Dark and check again.
+- [ ] Reduce Motion on (System Settings → Accessibility → Display): pages, the editor and the ring appear without springing or sliding.
+- [ ] Full keyboard access (System Settings → Keyboard → Keyboard navigation): Tab moves through the button cards on the Buttons page, Space opens one, Esc closes the editor.
+- [ ] Hold ⌥ and click the menu bar icon. The debug section shows a line like "CPU 0.10% since last look · memory 20 MB · launch 230 ms". Leave the mouse alone for a minute, then ⌥-open the menu again: CPU is under 0.5%. Scroll steadily for 10 seconds, then ⌥-open the menu straight away: CPU is under 3%. (Only you can check this one: my test scrolls never reached Glide.) Memory stays under 60 MB.

@@ -28,7 +28,7 @@ struct PlaygroundView: View {
                 .labelsHidden()
                 .frame(maxWidth: 380)
                 Spacer()
-                Picker("Preset", selection: Binding(get: { store.settings.scrolling.preset }, set: { store.choose($0) })) {
+                Picker("Preset", selection: Binding(get: { store.scrolling.preset }, set: { store.choose($0) })) {
                     ForEach(ScrollPreset.allCases) { Text($0.displayName).tag($0) }
                 }
                 .frame(maxWidth: 200)

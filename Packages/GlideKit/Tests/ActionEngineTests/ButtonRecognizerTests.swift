@@ -67,7 +67,10 @@ private func effects(_ o: ButtonRecognizer.Output) -> [ButtonRecognizer.Effect] 
         _ = r.down(button: 3, triggers: triggers(click: 1, hold: 4), chordAction: 0, at: 1.0)
         #expect(r.nextDeadline == 1.45)
         #expect(effects(r.deadline(at: 1.46)) == [.fire(4)])
-        #expect(effects(r.up(button: 3, at: 2.0)).isEmpty)
+        let release = r.up(button: 3, at: 2.0)
+        #expect(release.decision == .swallow)
+        // M6: the release is reported (no action fires), so the action ring can choose on release.
+        #expect(effects(release) == [.holdEnd])
         #expect(r.isIdle)
     }
 
@@ -97,6 +100,30 @@ private func effects(_ o: ButtonRecognizer.Output) -> [ButtonRecognizer.Effect] 
         #expect(r.drag(deltaX: 20, deltaY: 0, at: 0.05).decision == .replaceWithDown(button: 2))
         #expect(r.drag(deltaX: 5, deltaY: 0, at: 0.06).decision == .pass)
         #expect(r.up(button: 2, at: 0.1).decision == .pass, "the app gets a normal press, drags and release")
+    }
+
+    @Test func sideButtonStillClicksWhenTheHandMoves() {
+        // Ashik, Nov 13: the ring's Back button sometimes went Back. The hand moved 14 pt during the click.
+        var r = ButtonRecognizer()
+        var t = triggers(click: 7)
+        t.keepsClickWhenMoved = true
+        _ = r.down(button: 3, triggers: t, chordAction: 0, at: 0)
+        #expect(r.drag(deltaX: 30, deltaY: 12, at: 0.05).decision == .swallow)
+        #expect(r.drag(deltaX: 40, deltaY: 0, at: 0.08).decision == .swallow)
+        let up = r.up(button: 3, at: 0.15)
+        #expect(up.decision == .swallow)
+        #expect(effects(up) == [.fire(7)], "release clicks, nothing reaches the app as Back")
+    }
+
+    @Test func compiledSideButtonsAndRingButtonsKeepTheirClick() {
+        var s = GlideSettings()
+        s.buttons = [ButtonBinding(button: 2, click: .actionRing), ButtonBinding(button: 3, click: .system(.missionControl)),
+                     ButtonBinding(button: 4, click: .system(.missionControl))]
+        let table = s.runtimeConfig(devices: []).buttons
+        #expect(table[2].keepsClickWhenMoved, "the ring's button")
+        #expect(table[3].keepsClickWhenMoved && table[4].keepsClickWhenMoved, "back and forward")
+        s.buttons = [ButtonBinding(button: 2, click: .system(.missionControl))]
+        #expect(!s.runtimeConfig(devices: []).buttons[2].keepsClickWhenMoved, "middle drags still reach apps")
     }
 
     @Test func chordFiresAndSwallowsBothReleases() {

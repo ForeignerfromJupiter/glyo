@@ -17,7 +17,7 @@ struct ButtonEditor: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var number: Int { button.number }
-    private var binding: ButtonBinding { store.settings.binding(for: number) }
+    private var binding: ButtonBinding { store.binding(for: number) }
     private var isPressed: Bool { live.pressedButtons.contains(number) }
     private var wheel: LogitechDeviceState.Wheel? { monitor.logitech[device.id]?.wheel }
 
@@ -40,7 +40,7 @@ struct ButtonEditor: View {
         .shadow(color: .black.opacity(0.25), radius: 18, y: 6)
         .anchorPreference(key: ConnectorAnchors.self, value: .bounds) { ConnectorAnchors(panel: $0) }
         .frame(maxHeight: .infinity, alignment: .center)
-        .animation(.snappy(duration: 0.22), value: binding)
+        .animation(motion(.snappy(duration: 0.22)), value: binding)
         .onAppear {
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3).delay(0.12)) { appeared = true }
         }
@@ -170,9 +170,9 @@ struct ButtonEditor: View {
     private var thumbWheelGroups: some View {
         EditorGroup("Turn", symbol: "arrow.left.and.right") {
             EditorRow("Turning it") {
-                Picker("Turning the thumb wheel", selection: Binding(get: { store.settings.thumbWheel }, set: { store.settings.thumbWheel = $0 })) {
+                Picker("Turning the thumb wheel", selection: Binding(get: { store.thumbWheel }, set: { store.thumbWheel = $0 })) {
                     Text("Scrolls sideways").tag(WheelLayer?.none)
-                    ForEach(WheelLayer.allCases.filter { $0 != .horizontalScroll }, id: \.self) { Text($0.title).tag(Optional($0)) }
+                    ForEach(WheelLayer.pickable.filter { $0 != .horizontalScroll }, id: \.self) { Text($0.title).tag(Optional($0)) }
                 }
             }
         }
@@ -232,7 +232,7 @@ struct ButtonEditor: View {
         EditorRow(title) {
             Picker(title, selection: selection) {
                 Text(none).tag(WheelLayer?.none)
-                ForEach(WheelLayer.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+                ForEach(WheelLayer.pickable, id: \.self) { Text($0.title).tag(Optional($0)) }
             }
         }
     }
@@ -455,7 +455,7 @@ struct PillPicker<Value: Hashable>: View {
 struct SoftSwitch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) { configuration.isOn.toggle() }
+            withAnimation(motion(.spring(response: 0.28, dampingFraction: 0.75))) { configuration.isOn.toggle() }
         } label: {
             HStack {
                 configuration.label
@@ -465,7 +465,7 @@ struct SoftSwitch: ToggleStyle {
                     .frame(width: 36, height: 21)
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
                         Circle()
-                            .fill(configuration.isOn ? Color.white : Color.primary.opacity(0.55))
+                            .fill(Color.white)
                             .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
                             .padding(2.5)
                     }
@@ -474,5 +474,6 @@ struct SoftSwitch: ToggleStyle {
         }
         .buttonStyle(.plain)
         .accessibilityValue(configuration.isOn ? "on" : "off")
+        .accessibilityAddTraits(.isToggle)
     }
 }

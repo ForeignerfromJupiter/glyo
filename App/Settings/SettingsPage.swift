@@ -65,3 +65,8 @@ struct GroupNote: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 }
+
+/// An animation, or none when Reduce Motion is on (System Settings → Accessibility → Display).
+func motion(_ animation: Animation) -> Animation? {
+    NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation
+}

@@ -51,6 +51,21 @@ public final class InputController {
     public var onAction: ((GlideAction) -> Void)?
     /// Called on the main thread for each discrete wheel-layer step.
     public var onWheelLayer: ((WheelLayer, Int) -> Void)?
+    /// A button whose hold action fired was released (M6: the action ring chooses on release).
+    public var onHoldRelease: (() -> Void)?
+    /// One wheel tick while the action ring is open (+1 up, -1 down).
+    public var onRingScroll: ((Int) -> Void)?
+
+    /// While the action ring is open, wheel ticks go to it instead of the app (M6).
+    public func setRingCapturesWheel(_ on: Bool) {
+        shared.ringCapturesWheel.store(on ? 1 : 0)
+    }
+    /// The video player's frame on screen (top-left origin), or nil. Vertical wheel ticks over it change the
+    /// volume (Nov 17). Callable from any thread: it's one atomic store.
+    public nonisolated func setVideoRegion(_ rect: CGRect?) {
+        guard let rect else { shared.videoRegion.store(0); return }
+        shared.videoRegion.store(packVideoRegion(minX: rect.minX, minY: rect.minY, maxX: rect.maxX, maxY: rect.maxY))
+    }
     private var linksInstalled = false
     private var timedRecordingChecked = false
     private var screenObserver: NSObjectProtocol?
@@ -94,7 +109,11 @@ public final class InputController {
     private func drainActions() {
         shared.actions.drain { packed in
             let message = ActionMessage(packed: packed)
-            if message.layer != 0, let layer = WheelLayer(code: message.layer) {
+            if message.layer == ActionMessage.holdReleaseLayer {
+                onHoldRelease?()
+            } else if message.layer == ActionMessage.ringScrollLayer {
+                onRingScroll?(Int(message.direction))
+            } else if message.layer != 0, let layer = WheelLayer(code: message.layer) {
                 onWheelLayer?(layer, Int(message.direction))
             } else if let table = actionTables[message.generation], message.action >= 1, Int(message.action) <= table.count {
                 onAction?(table[Int(message.action) - 1])

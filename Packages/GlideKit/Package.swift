@@ -48,7 +48,7 @@ let package = Package(
         .testTarget(name: "ScrollEngineTests", dependencies: ["ScrollEngine"]),
         .testTarget(name: "ActionEngineTests", dependencies: ["ActionEngine"]),
         .testTarget(name: "GestureEmulationTests", dependencies: ["GestureEmulation"]),
-        .testTarget(name: "ProfilesTests", dependencies: ["Profiles"]),
+        .testTarget(name: "ProfilesTests", dependencies: ["Profiles", "GlideModel"]),
         .testTarget(name: "InputCoreTests", dependencies: ["InputCore", "GlideModel"]),
     ]
 )

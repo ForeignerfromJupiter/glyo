@@ -22,6 +22,70 @@ import Testing
         withExtendedLifetime(publisher) {}
     }
 
+    /// M6: while the action ring is open, wheel ticks go to the ring (a message per tick) and never reach the app.
+    @MainActor @Test func ringOpenSendsWheelTicksToTheRing() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        shared.ringCapturesWheel.store(1)
+        #expect(session.handle(type: .scrollWheel, event: wheelTick(1)) == nil)
+        #expect(session.handle(type: .scrollWheel, event: wheelTick(-1)) == nil)
+        var messages: [ActionMessage] = []
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.map(\.layer) == [ActionMessage.ringScrollLayer, ActionMessage.ringScrollLayer])
+        #expect(messages.map(\.direction) == [1, -1])
+        // Closed again: ticks go back to normal scrolling, and the ring hears nothing.
+        shared.ringCapturesWheel.store(0)
+        _ = session.handle(type: .scrollWheel, event: wheelTick(1))
+        messages.removeAll()
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.isEmpty)
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// Nov 17: over a video player, the vertical wheel turns the volume (a volume message per tick, the page
+    /// doesn't scroll). Off the player, it scrolls as usual.
+    @MainActor @Test func wheelOverAVideoTurnsTheVolume() {
+        let shared = RTShared()
+        let scroll = ScrollDriver(shared: shared)
+        scroll.installLinks([])
+        let buttons = ButtonDriver(shared: shared, scroll: scroll)
+        buttons.attach()
+        let session = TapSession(shared: shared, driver: scroll, buttons: buttons)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        shared.videoRegion.store(packVideoRegion(minX: 100, minY: 200, maxX: 900, maxY: 650))
+        func tick(_ lines: Int32, at point: CGPoint) -> CGEvent {
+            let event = wheelTick(lines)
+            event.location = point
+            return event
+        }
+        #expect(session.handle(type: .scrollWheel, event: tick(1, at: CGPoint(x: 400, y: 300))) == nil)
+        #expect(session.handle(type: .scrollWheel, event: tick(-1, at: CGPoint(x: 400, y: 300))) == nil)
+        var messages: [ActionMessage] = []
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.map(\.layer) == [WheelLayer.volume.code, WheelLayer.volume.code])
+        #expect(messages.map(\.direction) == [1, -1])
+        // Below the player: ordinary scrolling, no volume.
+        _ = session.handle(type: .scrollWheel, event: tick(1, at: CGPoint(x: 400, y: 700)))
+        messages.removeAll()
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.isEmpty)
+        withExtendedLifetime((publisher, buttons)) {}
+    }
+
+    @Test func videoRegionPacksNegativeAndLargeScreenPoints() {
+        let packed = packVideoRegion(minX: -1440, minY: -300, maxX: 2560, maxY: 1600)
+        #expect(videoRegionContains(packed, x: -1000, y: 0))
+        #expect(videoRegionContains(packed, x: 2559, y: 1599))
+        #expect(!videoRegionContains(packed, x: 2560, y: 10))
+        #expect(packVideoRegion(minX: 10, minY: 10, maxX: 10, maxY: 50) == 0, "an empty rect means no video")
+        #expect(!videoRegionContains(0, x: 0, y: 0))
+    }
+
     @MainActor @Test func trackpadScrollingPassesThroughUntouched() {
         let shared = RTShared()
         let driver = ScrollDriver(shared: shared)

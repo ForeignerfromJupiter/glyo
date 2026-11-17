@@ -2,6 +2,7 @@ import DeviceKit
 import Foundation
 import GlideModel
 import Observation
+import Profiles
 import os
 
 /// Loads and saves Glide's settings (Application Support/Glide/settings.json). Every change is saved
@@ -28,18 +29,100 @@ final class SettingsStore {
         } else {
             settings = GlideSettings()
         }
+        // An untouched starting ring gets your apps in its app bubbles (saved, so it only happens once).
+        let seeded = settings.ring.seedingApps(RingApps.suggested())
+        if seeded != settings.ring {
+            settings.ring = seeded
+            save()
+        }
+    }
+
+    // MARK: Which profile the pages edit (M6)
+
+    /// The profile the Scrolling and Buttons pages are editing, or nil for the global settings.
+    var editingProfileID: UUID?
+
+    var editingProfile: Profile? {
+        guard let id = editingProfileID else { return nil }
+        return settings.profiles.first { $0.id == id }
+    }
+
+    /// What the pages show: the global settings, or the global settings with the edited profile laid over them.
+    var scoped: GlideSettings {
+        guard let profile = editingProfile else { return settings }
+        var s = settings
+        ProfileResolver.apply(profile.overrides, to: &s)
+        return s
+    }
+
+    /// Changes one profile in place.
+    func updateProfile(_ id: UUID, _ change: (inout Profile) -> Void) {
+        guard let index = settings.profiles.firstIndex(where: { $0.id == id }) else { return }
+        var profile = settings.profiles[index]
+        change(&profile)
+        settings.profiles[index] = profile
+    }
+
+    /// Writes to the edited profile (only what differs from global), or to global.
+    private func write(profile change: (inout ProfileOverrides) -> Void, global: () -> Void) {
+        if let id = editingProfileID, editingProfile != nil {
+            updateProfile(id) { change(&$0.overrides) }
+        } else {
+            global()
+        }
+    }
+
+    var scrolling: GlideSettings.Scrolling {
+        get { scoped.scrolling }
+        set {
+            let base = settings.scrolling
+            write(profile: { $0.scrolling = newValue == base ? nil : newValue }, global: { settings.scrolling = newValue })
+        }
+    }
+
+    var chords: [ChordBinding] {
+        get { scoped.chords }
+        set {
+            let base = settings.chords
+            write(profile: { $0.chords = newValue == base ? nil : newValue }, global: { settings.chords = newValue })
+        }
+    }
+
+    var thumbWheel: WheelLayer? {
+        get { scoped.thumbWheel }
+        set {
+            let base = settings.thumbWheel
+            write(profile: { $0.thumbWheel = newValue == base ? nil : .init(layer: newValue) }, global: { settings.thumbWheel = newValue })
+        }
+    }
+
+    /// The action ring the pages edit: the edited profile's own ring (if it has one) or the global ring.
+    var ring: ActionRingConfig {
+        get { editingProfile?.ring ?? settings.ring }
+        set {
+            if let id = editingProfileID, editingProfile != nil {
+                let base = settings.ring
+                updateProfile(id) { $0.ring = newValue == base ? nil : newValue }
+            } else {
+                settings.ring = newValue
+            }
+        }
+    }
+
+    func binding(for button: Int) -> ButtonBinding {
+        scoped.binding(for: button)
     }
 
     // MARK: Scrolling
 
     func choose(_ preset: ScrollPreset) {
-        settings.scrolling = GlideSettings.Scrolling(preset: preset)
+        scrolling = GlideSettings.Scrolling(preset: preset)
     }
 
     func update(_ change: (inout ScrollTuning) -> Void) {
-        var tuning = settings.scrolling.tuning
+        var tuning = scrolling.tuning
         change(&tuning)
-        settings.scrolling.tuning = tuning.clamped()
+        scrolling.tuning = tuning.clamped()
     }
 
     func deviceSettings(_ id: String) -> DeviceScrollSettings {
@@ -65,11 +148,14 @@ final class SettingsStore {
     // MARK: Buttons
 
     func updateButton(_ number: Int, _ change: (inout ButtonBinding) -> Void) {
-        var binding = settings.binding(for: number)
+        var binding = scoped.binding(for: number)
         change(&binding)
-        settings.buttons.removeAll { $0.button == number }
-        if !binding.isEmpty { settings.buttons.append(binding) }
-        settings.buttons.sort { $0.button < $1.button }
+        let global = settings.binding(for: number)
+        write(profile: { $0.setBinding(binding == global ? nil : binding, for: number) }, global: {
+            settings.buttons.removeAll { $0.button == number }
+            if !binding.isEmpty { settings.buttons.append(binding) }
+            settings.buttons.sort { $0.button < $1.button }
+        })
     }
 
     // MARK: Saving

@@ -1,6 +1,9 @@
 import AppKit
 import DeviceKit
+import GlideModel
 import InputCore
+import Profiles
+import ServiceManagement
 
 /// The menu bar icon and its menu. The menu is rebuilt each time it opens, so it's always current.
 /// Hold ⌥ while clicking the icon to see the debug section.
@@ -44,6 +47,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             item.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
             menu.addItem(item)
         }
+        addProfileLines(to: menu)
         menu.addItem(.separator())
 
         switch app.status {
@@ -57,6 +61,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(disabled("Emergency off: \(EmergencyHotKey.displayString)"))
 
         menu.addItem(.separator())
+        let login = action("Open at Login", #selector(toggleLogin), key: "")
+        login.state = LoginItem.isEnabled ? .on : .off
+        menu.addItem(login)
         menu.addItem(action("Settings…", #selector(showSettings), key: ","))
 
         if showDebug { addDebugSection(to: menu) }
@@ -99,6 +106,36 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         }
     }
 
+    // MARK: Profiles (M6, PRD F10: current profile)
+
+    private func addProfileLines(to menu: NSMenu) {
+        let names = app.runtime.activeProfileIDs.compactMap { id in app.settings.settings.profiles.first { $0.id == id }?.name }
+        let item = disabled("Profile: " + (names.isEmpty ? "Global" : names.joined(separator: " + ")))
+        item.image = NSImage(systemSymbolName: "person.crop.rectangle.stack", accessibilityDescription: nil)
+        menu.addItem(item)
+        if let bundle = app.runtime.frontmostApp, bundle != Bundle.main.bundleIdentifier, let name = app.runtime.frontmostAppName {
+            let off = app.settings.settings.profiles.first { $0.match.kind == .app && $0.match.matches(bundle) }?.glideOff ?? false
+            let toggle = action(off ? "Turn Glide On in \(name)" : "Turn Glide Off in \(name)", #selector(toggleAppOff), key: "")
+            toggle.representedObject = bundle
+            toggle.toolTip = "Handy for games and virtual machines. Change it any time in Settings → Profiles."
+            menu.addItem(toggle)
+        }
+    }
+
+    @objc private func toggleAppOff(_ sender: NSMenuItem) {
+        guard let bundle = sender.representedObject as? String else { return }
+        let store = app.settings
+        if let profile = store.settings.profiles.first(where: { $0.match.kind == .app && $0.match.matches(bundle) }) {
+            store.updateProfile(profile.id) { $0.glideOff.toggle() }
+        } else {
+            store.settings.profiles.append(Profile(name: app.runtime.frontmostAppName ?? bundle, match: .app(bundle), glideOff: true))
+        }
+    }
+
+    @objc private func toggleLogin() {
+        LoginItem.setEnabled(!LoginItem.isEnabled)
+    }
+
     // MARK: Debug section (⌥)
 
     private func addDebugSection(to menu: NSMenu) {
@@ -111,6 +148,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let l = stats.latency
         menu.addItem(disabled(String(format: "Callback p50 %.1f µs · p99 %.1f µs · max %.1f µs", l.p50Micros, l.p99Micros, l.maxEverMicros)))
         menu.addItem(disabled("(last \(l.sampleCount) events; budget 1000 µs)"))
+        // PRD targets: idle CPU < 0.5%, scrolling < 3%, memory < 60 MB, cold launch < 1 s.
+        let cpu = PerformanceSampler.cpuPercentSinceLastSample()
+        let launch = PerformanceSampler.launchSeconds.map { String(format: "%.2f s", $0) } ?? "?"
+        menu.addItem(disabled(String(format: "CPU %.2f%% since last look · memory %.0f MB · launch %@", cpu, PerformanceSampler.memoryMB(), launch)))
         if stats.lastScrollSender != 0 {
             let name = app.devices.devices.first { $0.senderIDs.contains(stats.lastScrollSender) }?.name ?? "unknown device"
             menu.addItem(disabled("Last scroll from: \(name)"))

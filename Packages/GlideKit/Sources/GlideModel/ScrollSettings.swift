@@ -180,7 +180,8 @@ public struct GlideSettings: Codable, Equatable, Sendable {
         public var matchesPreset: Bool { tuning == preset.defaults }
     }
 
-    public static let currentVersion = 1
+    /// 2 (M6): adds profiles and the action ring. Version 1 files load unchanged as the global settings.
+    public static let currentVersion = 2
 
     public var version: Int
     public var scrolling: Scrolling
@@ -193,6 +194,14 @@ public struct GlideSettings: Codable, Equatable, Sendable {
     public var thumbWheel: WheelLayer?
     /// Unknown mice whose setup the user cancelled: setup doesn't open by itself for them again (M5).
     public var setupDeclined: Set<String> = []
+    /// App, mouse and display profiles (M6). The settings above are the global profile.
+    public var profiles: [Profile] = []
+    /// The global action ring (M6). App profiles can have their own.
+    public var ring: ActionRingConfig = .default
+    /// With a video in front (YouTube, Netflix, IINA…), the horizontal wheel seeks with ← and → (Nov 13, Ashik's ask).
+    public var mediaSeek: Bool = true
+    /// With the pointer over a video player, the vertical wheel turns the volume (Nov 17, Ashik's ask).
+    public var mediaVolume: Bool = true
 
     public init(scrolling: Scrolling = Scrolling(), devices: [String: DeviceScrollSettings] = [:],
                 buttons: [ButtonBinding] = [], chords: [ChordBinding] = [], thumbWheel: WheelLayer? = nil) {
@@ -206,13 +215,19 @@ public struct GlideSettings: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? Self.currentVersion
+        // Older versions decode with defaults for what they didn't have, then count as the current version.
+        _ = try c.decodeIfPresent(Int.self, forKey: .version)
+        version = Self.currentVersion
         scrolling = try c.decodeIfPresent(Scrolling.self, forKey: .scrolling) ?? Scrolling()
         devices = try c.decodeIfPresent([String: DeviceScrollSettings].self, forKey: .devices) ?? [:]
         buttons = try c.decodeIfPresent([ButtonBinding].self, forKey: .buttons) ?? []
         chords = try c.decodeIfPresent([ChordBinding].self, forKey: .chords) ?? []
         thumbWheel = try c.decodeIfPresent(WheelLayer.self, forKey: .thumbWheel)
         setupDeclined = try c.decodeIfPresent(Set<String>.self, forKey: .setupDeclined) ?? []
+        profiles = try c.decodeIfPresent([Profile].self, forKey: .profiles) ?? []
+        ring = try c.decodeIfPresent(ActionRingConfig.self, forKey: .ring)?.upgradingEarlierDefault ?? .default
+        mediaSeek = try c.decodeIfPresent(Bool.self, forKey: .mediaSeek) ?? true
+        mediaVolume = try c.decodeIfPresent(Bool.self, forKey: .mediaVolume) ?? true
     }
 
     /// Logitech settings for one mouse (empty if never changed).
@@ -234,6 +249,15 @@ public struct GlideSettings: Codable, Equatable, Sendable {
     /// something bound are handed to the RT thread; every other keystroke passes through untouched.
     public func runtimeConfig(devices connected: [(id: String, senderIDs: [UInt64])], passThrough: Bool = false,
                               keyButtons: [(senderIDs: [UInt64], keyCode: Int, button: Int)] = []) -> RuntimeConfig {
+        var pool: [GlideAction] = []
+        return runtimeConfig(devices: connected, passThrough: passThrough, keyButtons: keyButtons, actionPool: &pool)
+    }
+
+    /// Like `runtimeConfig(devices:passThrough:keyButtons:)`, numbering actions in a shared pool so several
+    /// configs (profile variants) agree on what action N is. The returned config's `actions` is the pool so far.
+    public func runtimeConfig(devices connected: [(id: String, senderIDs: [UInt64])], passThrough: Bool,
+                              keyButtons: [(senderIDs: [UInt64], keyCode: Int, button: Int)],
+                              actionPool actions: inout [GlideAction]) -> RuntimeConfig {
         let defaultFlags = DeviceScrollFlags(DeviceScrollSettings.default)
         var rules: [(senderID: UInt64, flags: DeviceScrollFlags)] = []
         var seen = Set<UInt64>()
@@ -244,7 +268,6 @@ public struct GlideSettings: Codable, Equatable, Sendable {
             }
         }
         // Actions get numbers 1...N in first-use order; the RT thread only ever sees the numbers.
-        var actions: [GlideAction] = []
         func number(_ action: GlideAction?) -> UInt16 {
             guard let action else { return 0 }
             if let index = actions.firstIndex(of: action) { return UInt16(index + 1) }
@@ -263,6 +286,7 @@ public struct GlideSettings: Codable, Equatable, Sendable {
             t.dragRight = number(binding.dragRight)
             t.dragToPan = binding.dragToPan
             t.wheelLayer = binding.wheelLayer?.code ?? 0
+            t.keepsClickWhenMoved = binding.button >= 3 || binding.click == .actionRing
             table[binding.button] = t
         }
         let chordTable: [(a: UInt8, b: UInt8, action: UInt16)] = chords.compactMap { chord in

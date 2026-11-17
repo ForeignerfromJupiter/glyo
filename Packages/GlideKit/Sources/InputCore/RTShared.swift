@@ -36,6 +36,11 @@ public struct RTShared: @unchecked Sendable {
     public let lastScrollSender = AtomicU64()
     /// Actions for the main thread to perform (button triggers).
     public let actions = ActionMailbox()
+    /// 1 while the action ring is open (M6): wheel ticks go to the ring instead of the app.
+    public let ringCapturesWheel = AtomicU64()
+    /// The video player on screen (Nov 17, Ashik's ask), packed by `packVideoRegion`, 0 when none. Vertical
+    /// wheel ticks over it change the volume.
+    public let videoRegion = AtomicU64()
 
     // Live input, for the settings window's mouse diagram (read by the main thread only while it's shown)
     /// Bit N set while mouse button N is held (0 left, 1 right, 2 middle, ..., 24+ virtual Logitech buttons).
@@ -57,10 +62,30 @@ public struct RTShared: @unchecked Sendable {
         latency.deallocate()
         recorder.deallocate()
         actions.deallocate()
-        for atomic in [eventsSeen, tapReenables, userInputDisables, watchdogTrips, busySince,
+        for atomic in [eventsSeen, tapReenables, userInputDisables, watchdogTrips, busySince, ringCapturesWheel, videoRegion,
                        desiredEnabled, watchdogHolding, recoveryGaveUp, snapshotSlot, adoptedGeneration, lastScrollSender,
                        pressedButtons, wheelUp, wheelDown, wheelLeft, wheelRight] {
             atomic.deallocate()
         }
     }
+}
+
+/// Packs a screen rect (top-left origin, points) into one word, so the RT thread reads it in one atomic load:
+/// min x, min y, max x, max y as 16-bit signed numbers. An empty rect packs to 0 ("no video").
+@inlinable
+public func packVideoRegion(minX: Double, minY: Double, maxX: Double, maxY: Double) -> UInt64 {
+    guard maxX - minX >= 1, maxY - minY >= 1 else { return 0 }
+    func bits(_ v: Double) -> UInt64 { UInt64(UInt16(bitPattern: Int16(max(-32768, min(32767, v.rounded()))))) }
+    return bits(minX) | bits(minY) << 16 | bits(maxX) << 32 | bits(maxY) << 48
+}
+
+/// True if (x, y) lies inside a packed region. Four compares, no allocation.
+@inlinable
+public func videoRegionContains(_ packed: UInt64, x: Double, y: Double) -> Bool {
+    if packed == 0 { return false }
+    let minX = Double(Int16(bitPattern: UInt16(truncatingIfNeeded: packed)))
+    let minY = Double(Int16(bitPattern: UInt16(truncatingIfNeeded: packed >> 16)))
+    let maxX = Double(Int16(bitPattern: UInt16(truncatingIfNeeded: packed >> 32)))
+    let maxY = Double(Int16(bitPattern: UInt16(truncatingIfNeeded: packed >> 48)))
+    return x >= minX && x < maxX && y >= minY && y < maxY
 }

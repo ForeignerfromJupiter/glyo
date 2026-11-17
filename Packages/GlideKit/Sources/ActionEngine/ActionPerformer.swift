@@ -12,8 +12,32 @@ public final class ActionPerformer {
 
     /// Logitech hardware actions go to DeviceKit, which talks to the mouse (set by the app).
     public var onLogitechAction: ((LogitechAction) -> Void)?
+    /// Presses a row's ‹ › arrow under the pointer (video sites' browse pages); the app finds it. +1 = previous.
+    public var onPageRow: ((Int) -> Void)?
+    /// Opens the action ring (M6), which the app draws.
+    public var onActionRing: (() -> Void)?
 
-    public init() {}
+    /// The app that was in front before the current one, for "Last app".
+    private var previousApp: pid_t?
+    private var currentApp: pid_t?
+    private var appObserver: NSObjectProtocol?
+    /// When the last seek key went out: a fast spin seeks at most every 45 ms, so a flick doesn't skip a whole film.
+    private var lastSeek = Date.distantPast
+    private var lastVolume = Date.distantPast
+
+    public init() {
+        currentApp = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        appObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            MainActor.assumeIsolated {
+                guard let self, let pid, pid != self.currentApp else { return }
+                self.previousApp = self.currentApp
+                self.currentApp = pid
+            }
+        }
+    }
 
     public func perform(_ action: GlideAction) {
         switch action {
@@ -40,6 +64,10 @@ public final class ActionPerformer {
             run("/bin/zsh", ["-c", command])
         case let .logitech(action):
             onLogitechAction?(action)
+        case .actionRing:
+            onActionRing?()
+        case let .menuCommand(command):
+            press(command)
         }
     }
 
@@ -47,10 +75,20 @@ public final class ActionPerformer {
     public func performWheelLayer(_ layer: WheelLayer, direction: Int) {
         let up = direction > 0
         switch layer {
-        case .volume: Self.press(media: up ? .volumeUp : .volumeDown)
+        case .volume:
+            // One step per notch; a free-spinning wheel can't race from silent to full in a blink.
+            guard Date().timeIntervalSince(lastVolume) >= 0.04 else { return }
+            lastVolume = Date()
+            Self.press(media: up ? .volumeUp : .volumeDown)
         case .brightness: Self.press(media: up ? .brightnessUp : .brightnessDown)
         case .tabs: Self.press(keyCode: Key.tab, flags: up ? [.maskControl, .maskShift] : .maskControl)
         case .undoRedo: Self.press(keyCode: Key.z, flags: up ? .maskCommand : [.maskCommand, .maskShift])
+        case .seek:
+            // ← and → seek in YouTube, Netflix, Prime Video, IINA… Turning toward "scroll right" goes forward.
+            guard Date().timeIntervalSince(lastSeek) >= 0.045 else { return }
+            lastSeek = Date()
+            Self.press(keyCode: up ? Key.leftArrow : Key.rightArrow, flags: [.maskSecondaryFn, .maskNumericPad])
+        case .pageRows: onPageRow?(direction)
         case .zoom, .horizontalScroll: break   // continuous: handled on the RT thread
         }
     }
@@ -75,7 +113,30 @@ public final class ActionPerformer {
         case .lookUp:
             Self.press(keyCode: Key.d, flags: [.maskControl, .maskCommand])
         case .screenshot:
-            Self.press(keyCode: Key.five, flags: [.maskCommand, .maskShift])
+            // ⌘⇧4: drag to choose the area (space bar switches to a window), Ashik, Nov 12, 2026.
+            Self.press(keyCode: Key.four, flags: [.maskCommand, .maskShift])
+        case .siri:
+            // Opening Siri's app starts listening, like its menu bar icon.
+            openSystemApp("Siri")
+        case .spotlight:
+            Self.press(keyCode: Key.space, flags: .maskCommand)
+        case .copy: Self.press(keyCode: Key.c, flags: .maskCommand)
+        case .paste: Self.press(keyCode: Key.v, flags: .maskCommand)
+        case .cut: Self.press(keyCode: Key.x, flags: .maskCommand)
+        case .undo: Self.press(keyCode: Key.z, flags: .maskCommand)
+        case .redo: Self.press(keyCode: Key.z, flags: [.maskCommand, .maskShift])
+        case .newTab: Self.press(keyCode: Key.t, flags: .maskCommand)
+        case .closeTab: Self.press(keyCode: Key.w, flags: .maskCommand)
+        case .reopenTab: Self.press(keyCode: Key.t, flags: [.maskCommand, .maskShift])
+        case .minimize: Self.press(keyCode: Key.m, flags: .maskCommand)
+        case .fullScreen: Self.press(keyCode: Key.f, flags: [.maskCommand, .maskControl])
+        case .lastApp:
+            if let pid = previousApp, let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated {
+                app.activate()
+            }
+        case .screenshotTools: Self.press(keyCode: Key.five, flags: [.maskCommand, .maskShift])
+        case .emoji: Self.press(keyCode: Key.space, flags: [.maskCommand, .maskControl])
+        case .lockScreen: Self.press(keyCode: Key.q, flags: [.maskCommand, .maskControl])
         }
     }
 
@@ -88,6 +149,50 @@ public final class ActionPerformer {
         case .forward:
             Self.press(keyCode: Key.rightBracket, flags: .maskCommand)
         }
+    }
+
+    /// Finds a menu item by its titles through the app's own menu bar (Accessibility) and presses it.
+    private func press(_ command: MenuCommand) {
+        var pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        if let id = command.app {
+            guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first else {
+                log.notice("Menu command skipped: \(command.appName ?? id, privacy: .public) isn't running")
+                return
+            }
+            if !app.isActive { app.activate() }
+            pid = app.processIdentifier
+        }
+        guard let pid, !command.path.isEmpty else { return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.4)
+        var menuBar: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &menuBar) == .success, let bar = menuBar else { return }
+        var level = bar as! AXUIElement
+        for (i, title) in command.path.enumerated() {
+            guard let item = Self.children(of: level).first(where: { Self.title(of: $0) == title }) else {
+                log.notice("Menu command not found: \(command.description, privacy: .public)")
+                return
+            }
+            if i == command.path.count - 1 {
+                AXUIElementPerformAction(item, kAXPressAction as CFString)
+                return
+            }
+            // Menu bar items and submenu items hold their menu as their only child.
+            guard let menu = Self.children(of: item).first else { return }
+            level = menu
+        }
+    }
+
+    private static func children(of element: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success else { return [] }
+        return (value as? [AXUIElement]) ?? []
+    }
+
+    private static func title(of element: AXUIElement) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &value) == .success else { return nil }
+        return value as? String
     }
 
     private func openSystemApp(_ name: String) {
@@ -117,8 +222,11 @@ public final class ActionPerformer {
     // MARK: Posting events
 
     enum Key {
+        static let space: UInt16 = 0x31, four: UInt16 = 0x15
         static let z: UInt16 = 0x06, d: UInt16 = 0x02, five: UInt16 = 0x17, tab: UInt16 = 0x30
         static let leftBracket: UInt16 = 0x21, rightBracket: UInt16 = 0x1E, f11: UInt16 = 0x67
+        static let c: UInt16 = 0x08, v: UInt16 = 0x09, x: UInt16 = 0x07, t: UInt16 = 0x11, w: UInt16 = 0x0D
+        static let m: UInt16 = 0x2E, f: UInt16 = 0x03, q: UInt16 = 0x0C
         static let leftArrow: UInt16 = 0x7B, rightArrow: UInt16 = 0x7C, downArrow: UInt16 = 0x7D
     }
 

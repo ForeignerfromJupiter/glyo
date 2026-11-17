@@ -29,8 +29,8 @@ struct LiveCalloutView: View {
             showsCards: showsCards,
             customized: Set(layout.hotspots.filter { spot in
                 guard let n = spot.button else { return false }
-                if spot.id == "thumbwheel" { return store.settings.thumbWheel != nil || !store.settings.binding(for: n).isEmpty }
-                return !store.settings.binding(for: n).isEmpty
+                if spot.id == "thumbwheel" { return store.thumbWheel != nil || !store.binding(for: n).isEmpty }
+                return !store.binding(for: n).isEmpty
             }.map(\.id))
         )
         .frame(minHeight: 360, idealHeight: 400)
@@ -54,11 +54,11 @@ struct LiveCalloutView: View {
             case "left": result[spot.id] = "Always clicks"
             case "right": result[spot.id] = "Always right-clicks"
             case "thumbwheel":
-                let touch = store.settings.binding(for: VirtualButton.thumbTouch).wheelLayer.map { "Touch + wheel: \($0.title)" }
-                result[spot.id] = [store.settings.thumbWheel?.title ?? "Scrolls sideways", touch].compactMap { $0 }.joined(separator: " · ")
+                let touch = store.binding(for: VirtualButton.thumbTouch).wheelLayer.map { "Touch + wheel: \($0.title)" }
+                result[spot.id] = [store.thumbWheel?.title ?? "Scrolls sideways", touch].compactMap { $0 }.joined(separator: " · ")
             case "dpi": result[spot.id] = "Handled inside the mouse"
             default:
-                if let number = spot.button, let summary = ButtonSummary.text(store.settings.binding(for: number)) {
+                if let number = spot.button, let summary = ButtonSummary.text(store.binding(for: number)) {
                     result[spot.id] = summary
                 }
             }

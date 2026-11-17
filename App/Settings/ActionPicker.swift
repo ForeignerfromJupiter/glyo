@@ -31,6 +31,7 @@ struct ActionMenu<MenuLabel: View>: View {
     @ViewBuilder var label: () -> MenuLabel
 
     @State private var editor: ActionPicker.Editor?
+    @State private var pickingMenu = false
 
     var body: some View {
         Group {
@@ -38,9 +39,16 @@ struct ActionMenu<MenuLabel: View>: View {
                 Button(noneTitle) { action = nil }
                 Divider()
                 Button("Keyboard shortcut…") { editor = .shortcut }
-                Menu("System") {
-                    ForEach(SystemAction.allCases, id: \.self) { item in
-                        Button(item.title) { action = .system(item) }
+                Button("App menu command…") { pickingMenu = true }
+                Button("Action ring") { action = .actionRing }
+                ForEach(SystemAction.Group.allCases, id: \.self) { group in
+                    Menu(group.rawValue) {
+                        ForEach(SystemAction.allCases.filter { $0.group == group }, id: \.self) { item in
+                            Button { action = .system(item) } label: {
+                                Text(item.title)
+                                Text(item.detail)
+                            }
+                        }
                     }
                 }
                 Menu("Media") {
@@ -71,6 +79,9 @@ struct ActionMenu<MenuLabel: View>: View {
         .sheet(item: $editor) { editor in
             ActionEditor(kind: editor, action: $action)
         }
+        .background(EmptyView().sheet(isPresented: $pickingMenu) {
+            MenuCommandPicker(action: $action)
+        })
     }
 
     private func chooseApp() {

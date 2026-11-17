@@ -39,6 +39,8 @@ public struct ButtonRecognizer: Sendable {
         case wheel(layer: UInt8, lines: Double)
         /// The button with an active wheel layer was released (ends zoom gestures, for example).
         case wheelLayerEnd(layer: UInt8)
+        /// A button whose hold action fired was released (M6: the action ring chooses on release).
+        case holdEnd
     }
 
     public struct Output: Equatable, Sendable {
@@ -67,6 +69,8 @@ public struct ButtonRecognizer: Sendable {
 
     public var timing: Timing
     @usableFromInline var mode: Mode = .idle
+    /// The current press fired its hold action, so its release is reported (`holdEnd`).
+    @usableFromInline var holdFired = false
 
     /// Mode comparison written as a switch: the synthesized `==` isn't inlinable, and the RT thread's
     /// no-lock check needs to see every call.
@@ -146,6 +150,7 @@ public struct ButtonRecognizer: Sendable {
         active = button
         triggers = buttonTriggers
         downTime = time
+        holdFired = false
         dx = 0
         dy = 0
         return Output(.swallow, flushed)
@@ -176,6 +181,8 @@ public struct ButtonRecognizer: Sendable {
                 mode = .panning
                 return Output(.swallow, .panBegin, .pan(dx: dx, dy: dy))
             }
+            // A side button (or the ring's button) still clicks on release, however far the hand moved.
+            if triggers.keepsClickWhenMoved { return Output(.swallow) }
             mode = .passthrough
             return Output(.replaceWithDown(button: active))
         }
@@ -202,6 +209,10 @@ public struct ButtonRecognizer: Sendable {
         case .idle:
             return Output(.pass)
         case .consumed:
+            if holdFired {
+                holdFired = false
+                return Output(.swallow, .holdEnd)
+            }
             return Output(.swallow)
         case .panning:
             return Output(.swallow, .panEnd)
@@ -230,6 +241,7 @@ public struct ButtonRecognizer: Sendable {
     public mutating func deadline(at time: Double) -> Output {
         if modeIs(.pressed), triggers.hold != 0, time - downTime >= timing.holdTime {
             mode = .consumed
+            holdFired = true
             return Output(.swallow, .fire(triggers.hold))
         }
         if hasPending, time >= pendingDeadline {
@@ -259,3 +271,4 @@ public struct ButtonRecognizer: Sendable {
         }
     }
 }
+

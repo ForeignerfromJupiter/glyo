@@ -23,6 +23,7 @@ struct ButtonsView: View {
                 if let device = selected {
                     let buttons = Self.buttons(for: device)
                     header(device)
+                    ProfileEditingBanner(store: store)
                     stage(device, buttons: buttons)
                     ChordsCard(store: store, buttons: buttons.filter { $0.number != VirtualButton.thumbTouch })
                 } else {
@@ -59,6 +60,7 @@ struct ButtonsView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            ProfileScopeBar(store: store)
             if mice.count > 1 {
                 Picker("Mouse", selection: Binding(get: { selected?.id }, set: { selectedID = $0 })) {
                     ForEach(mice) { Text(store.displayName($0)).tag(Optional($0.id)) }
@@ -177,12 +179,12 @@ private struct ChordsCard: View {
 
     var body: some View {
         EditorGroup("Chords · two buttons together", symbol: "rectangle.and.hand.point.up.left") {
-            if store.settings.chords.isEmpty {
+            if store.chords.isEmpty {
                 Text("Press two buttons at once to trigger an action, for example Back + Forward for Mission Control.")
                     .foregroundStyle(.secondary)
             }
-            ForEach(store.settings.chords.indices, id: \.self) { index in
-                let chord = store.settings.chords[index]
+            ForEach(store.chords.indices, id: \.self) { index in
+                let chord = store.chords[index]
                 HStack {
                     Text(chord.buttons.sorted().map { number in buttons.first { $0.number == number }?.name ?? ButtonNames.name(for: number) }
                         .joined(separator: " + "))
@@ -190,19 +192,19 @@ private struct ChordsCard: View {
                     ActionMenu(action: Binding(
                         get: { chord.action },
                         set: { value in
-                            if let value { store.settings.chords[index].action = value } else { store.settings.chords.remove(at: index) }
+                            if let value { store.chords[index].action = value } else { store.chords.remove(at: index) }
                         }), noneTitle: "Remove") {
                         Text(chord.action.title)
                     }
                     .fixedSize()
                 }
-                if index < store.settings.chords.count - 1 { Divider() }
+                if index < store.chords.count - 1 { Divider() }
             }
             if buttons.count >= 2 {
                 Menu {
                     ForEach(pairs, id: \.0) { pair in
                         Button("\(pair.1.name) + \(pair.2.name)") {
-                            store.settings.chords.append(ChordBinding(pair.1.number, pair.2.number, action: .system(.missionControl)))
+                            store.chords.append(ChordBinding(pair.1.number, pair.2.number, action: .system(.missionControl)))
                         }
                     }
                 } label: {
@@ -217,7 +219,7 @@ private struct ChordsCard: View {
     private var pairs: [(String, ButtonsView.ButtonInfo, ButtonsView.ButtonInfo)] {
         var result: [(String, ButtonsView.ButtonInfo, ButtonsView.ButtonInfo)] = []
         for (i, a) in buttons.enumerated() {
-            for b in buttons[(i + 1)...] where !store.settings.chords.contains(where: { $0.buttons == [a.number, b.number] }) {
+            for b in buttons[(i + 1)...] where !store.chords.contains(where: { $0.buttons == [a.number, b.number] }) {
                 result.append(("\(a.number)-\(b.number)", a, b))
             }
         }

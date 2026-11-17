@@ -25,6 +25,47 @@ public struct DeviceScrollFlags: OptionSet, Sendable, Hashable {
     }
 }
 
+/// Settings that differ by mouse or display within one app (M6 profiles). The RT thread picks one per event:
+/// the mouse by its sender ID, the display by the event's location. Slot 0 on each axis means "any other".
+public struct RuntimeVariants: Equatable, Sendable {
+    public struct Sender: Equatable, Sendable {
+        public var senderID: UInt64
+        public var slot: UInt8
+        public init(senderID: UInt64, slot: UInt8) { self.senderID = senderID; self.slot = slot }
+    }
+
+    /// A display's bounds in global (top-left origin) coordinates, as CGDisplayBounds reports them.
+    public struct Display: Equatable, Sendable {
+        public var x, y, width, height: Double
+        public var slot: UInt8
+        public init(x: Double, y: Double, width: Double, height: Double, slot: UInt8) {
+            self.x = x; self.y = y; self.width = width; self.height = height; self.slot = slot
+        }
+    }
+
+    public static let maxVariants = 8
+    public static let maxSenders = 32
+    public static let maxDisplays = 4
+
+    /// 1 + the number of mice with a profile of their own.
+    public var deviceSlots: Int
+    /// 1 + the number of displays with a profile of their own.
+    public var displaySlots: Int
+    /// One config per (device slot, display slot), index `device * displaySlots + display`. Index 0 is the
+    /// "any mouse, any display" case and must equal the owning config's own settings.
+    public var configs: [RuntimeConfig]
+    public var senders: [Sender]
+    public var displays: [Display]
+
+    public init(deviceSlots: Int, displaySlots: Int, configs: [RuntimeConfig], senders: [Sender], displays: [Display]) {
+        self.deviceSlots = deviceSlots
+        self.displaySlots = displaySlots
+        self.configs = configs
+        self.senders = senders
+        self.displays = displays
+    }
+}
+
 /// Everything the main thread hands the RT thread in one go. Built off the RT thread.
 public struct RuntimeConfig: Equatable, Sendable {
     /// When true, the tap leaves every event untouched.
@@ -44,10 +85,15 @@ public struct RuntimeConfig: Equatable, Sendable {
     public var horizontalMask: UInt64
     /// `WheelLayer.code` for the diverted thumb wheel, 0 = horizontal scrolling.
     public var thumbWheelLayer: UInt8
+    /// `WheelLayer.code` for a mouse's own horizontal wheel (tilt wheel, or a thumb wheel Glide hasn't diverted),
+    /// 0 = scroll horizontally. Set to seek while a video is in front.
+    public var horizontalWheelLayer: UInt8 = 0
     /// Mouse buttons that send keystrokes (M5): from this sender, this key code means this (virtual) button.
     public var keyButtons: [(sender: UInt64, keyCode: UInt16, button: UInt8)] = []
     /// Action number N is `actions[N - 1]`. Only the main thread reads this.
     public var actions: [GlideAction]
+    /// Per-mouse and per-display variants (M6). Nil when no mouse or display has a profile.
+    public var variants: RuntimeVariants?
 
     public init(passThrough: Bool, scroll: ScrollParameters = .natural, defaultFlags: DeviceScrollFlags = [.smooth],
                 deviceRules: [(senderID: UInt64, flags: DeviceScrollFlags)] = [],
@@ -75,8 +121,9 @@ public struct RuntimeConfig: Equatable, Sendable {
             && a.buttons == b.buttons && a.actions == b.actions
             && a.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] } == b.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] }
             && a.precisionMask == b.precisionMask && a.turboMask == b.turboMask && a.horizontalMask == b.horizontalMask
-            && a.thumbWheelLayer == b.thumbWheelLayer
+            && a.thumbWheelLayer == b.thumbWheelLayer && a.horizontalWheelLayer == b.horizontalWheelLayer
             && a.keyButtons.map { [$0.sender, UInt64($0.keyCode), UInt64($0.button)] } == b.keyButtons.map { [$0.sender, UInt64($0.keyCode), UInt64($0.button)] }
+            && a.variants == b.variants
     }
 }
 
@@ -111,11 +158,25 @@ public final class RuntimeSnapshot: @unchecked Sendable {
     public let turboMask: UInt64
     public let horizontalMask: UInt64
     public let thumbWheelLayer: UInt8
+    public let horizontalWheelLayer: UInt8
     public static let maxKeyButtons = 64
     @usableFromInline let keyButtonTable: UnsafeMutablePointer<(UInt64, UInt16, UInt8)>
     public let keyButtonCount: Int
     /// Main thread only: action number N is `actions[N - 1]`.
     public let actions: [GlideAction]
+
+    // Variants (M6): child snapshots for mice and displays with profiles of their own. Owned through `children`;
+    // the RT thread reads them through the raw `variantTable` only.
+    public let variantDeviceSlots: Int
+    public let variantDisplaySlots: Int
+    @usableFromInline let variantTable: UnsafeMutablePointer<UnsafeMutableRawPointer?>
+    @usableFromInline let variantSenders: UnsafeMutablePointer<(UInt64, UInt8)>
+    public let variantSenderCount: Int
+    @usableFromInline let variantDisplays: UnsafeMutablePointer<(Double, Double, Double, Double, UInt8)>
+    public let variantDisplayCount: Int
+    private let children: [RuntimeSnapshot]
+    /// True when the RT thread has to pick a variant per event.
+    public let hasVariants: Bool
 
     public init(generation: UInt64, config: RuntimeConfig) {
         buttonTable = .allocate(capacity: Self.buttonCount)
@@ -132,6 +193,7 @@ public final class RuntimeSnapshot: @unchecked Sendable {
         turboMask = config.turboMask
         horizontalMask = config.horizontalMask
         thumbWheelLayer = config.thumbWheelLayer
+        horizontalWheelLayer = config.horizontalWheelLayer
         keyButtonCount = min(config.keyButtons.count, Self.maxKeyButtons)
         keyButtonTable = .allocate(capacity: max(keyButtonCount, 1))
         for (i, k) in config.keyButtons.prefix(keyButtonCount).enumerated() { keyButtonTable[i] = (k.sender, k.keyCode, k.button) }
@@ -148,7 +210,61 @@ public final class RuntimeSnapshot: @unchecked Sendable {
             senderIDs[i] = rule.senderID
             flags[i] = rule.flags.rawValue
         }
-        needsSenderLookup = config.deviceRules.contains { $0.flags != config.defaultFlags }
+        // Variants: index 0 is this snapshot itself; the others are children built from the same generation.
+        let v = config.variants
+        let deviceSlots = max(1, v?.deviceSlots ?? 1)
+        let displaySlots = max(1, v?.displaySlots ?? 1)
+        let count = min(deviceSlots * displaySlots, RuntimeVariants.maxVariants)
+        var kids: [RuntimeSnapshot] = []
+        variantTable = .allocate(capacity: count)
+        variantTable.initialize(repeating: nil, count: count)
+        if let v {
+            for index in 1..<count where index < v.configs.count {
+                var child = v.configs[index]
+                child.variants = nil
+                kids.append(RuntimeSnapshot(generation: generation, config: child))
+                variantTable[index] = Unmanaged.passUnretained(kids[kids.count - 1]).toOpaque()
+            }
+        }
+        children = kids
+        variantDeviceSlots = count > 1 ? deviceSlots : 1
+        variantDisplaySlots = count > 1 ? displaySlots : 1
+        let senders = (v?.senders ?? []).prefix(RuntimeVariants.maxSenders)
+        variantSenderCount = senders.count
+        variantSenders = .allocate(capacity: max(senders.count, 1))
+        for (i, s) in senders.enumerated() { variantSenders[i] = (s.senderID, s.slot) }
+        let displays = (v?.displays ?? []).prefix(RuntimeVariants.maxDisplays)
+        variantDisplayCount = displays.count
+        variantDisplays = .allocate(capacity: max(displays.count, 1))
+        for (i, d) in displays.enumerated() { variantDisplays[i] = (d.x, d.y, d.width, d.height, d.slot) }
+        hasVariants = count > 1
+        needsSenderLookup = config.deviceRules.contains { $0.flags != config.defaultFlags } || variantSenderCount > 0
+        variantTable[0] = Unmanaged.passUnretained(self).toOpaque()
+    }
+
+    /// The snapshot to use for an event from this sender at this location: a child for a mouse or display
+    /// with a profile, otherwise this one. RT-safe: fixed tables, no allocation, no retain.
+    @inlinable
+    public func variant(sender: UInt64, x: Double, y: Double) -> UnsafeMutableRawPointer? {
+        var deviceSlot = 0
+        if sender != 0 {
+            var i = 0
+            while i < variantSenderCount {
+                let s = variantSenders[i]
+                if s.0 == sender { deviceSlot = Int(s.1); break }
+                i += 1
+            }
+        }
+        var displaySlot = 0
+        var j = 0
+        while j < variantDisplayCount {
+            let d = variantDisplays[j]
+            if x >= d.0, y >= d.1, x < d.0 + d.2, y < d.1 + d.3 { displaySlot = Int(d.4); break }
+            j += 1
+        }
+        let index = deviceSlot * variantDisplaySlots + displaySlot
+        guard index > 0, index < variantDeviceSlots * variantDisplaySlots else { return variantTable[0] }
+        return variantTable[index] ?? variantTable[0]
     }
 
     /// Convenience for the M0-style pass-through snapshot.
@@ -162,6 +278,9 @@ public final class RuntimeSnapshot: @unchecked Sendable {
         buttonTable.deallocate()
         chordTable.deallocate()
         keyButtonTable.deallocate()
+        variantTable.deallocate()
+        variantSenders.deallocate()
+        variantDisplays.deallocate()
     }
 
     /// The virtual button a keystroke from this sender stands for, or 0. RT-safe.

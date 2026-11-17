@@ -22,6 +22,8 @@ public final class TapSession: @unchecked Sendable {
     // RT-thread-only state
     private var recovery: TapRecoveryPolicy
     private var adoptedSnapshotBits: UInt64 = 0
+    /// The variant (M6 profiles) whose scroll parameters the scroll driver has now.
+    private var scrollVariantBits: UInt64 = 0
     private var passThrough = true
     /// The scroll driver, kept alive by `driverOwner` and used through a plain pointer on the hot path.
     private let driverOwner: ScrollDriver?
@@ -169,7 +171,7 @@ public final class TapSession: @unchecked Sendable {
     private func handleScroll(_ event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
         let passed = Unmanaged.passUnretained(event)
         guard !passThrough, let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
-        let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
+        var snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
         let eventBits = passed.toOpaque()
 
         // CGEvent field reads are plain CoreGraphics accessors: no allocation, no lock.
@@ -204,6 +206,41 @@ public final class TapSession: @unchecked Sendable {
         }
         noteWheel(y: Double(f.lineY) + f.fixedY, x: Double(f.lineX) + f.fixedX)
 
+        // The action ring is open (M6): the wheel turns its dial or moves its highlight, not the app underneath.
+        if shared.ringCapturesWheel.load() != 0 {
+            let lines = wheelTickLines(line: f.lineY, fixed: f.fixedY)
+            if lines != 0 {
+                shared.actions.push(ActionMessage(generation: 0, action: 0, layer: ActionMessage.ringScrollLayer,
+                                                  direction: lines > 0 ? 1 : -1).packed)
+            }
+            return nil
+        }
+
+        // Profiles for one mouse or one display (M6): pick that variant for this event.
+        var variantSender: UInt64 = 0
+        if snapshot._withUnsafeGuaranteedRef({ $0.hasVariants }) {
+            if f.userData != DivertedInput.thumbWheelUserData {
+                if !reposted {
+                    variantSender = _unsafePerformance {
+                        glide_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
+                    }
+                }
+            }
+            let x = Double(f.location.x), y = Double(f.location.y), sender = variantSender
+            if let child = snapshot._withUnsafeGuaranteedRef({ $0.variant(sender: sender, x: x, y: y) }) {
+                snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(child)
+            }
+            if snapshot._withUnsafeGuaranteedRef({ $0.passThrough }) { return passed }
+            let bits = UInt64(UInt(bitPattern: snapshot.toOpaque()))
+            if bits != scrollVariantBits {
+                scrollVariantBits = bits
+                if let driverRef {
+                    let parameters = snapshot._withUnsafeGuaranteedRef { $0.scroll }
+                    driverRef._withUnsafeGuaranteedRef { $0.setParameters(parameters) }
+                }
+            }
+        }
+
         // The diverted Logitech thumb wheel (M4): Glide made this event from HID++ input and already applied
         // that mouse's reverse setting. It either scrolls horizontally or drives the thumb wheel's layer.
         let fromThumbWheel = f.userData == DivertedInput.thumbWheelUserData
@@ -216,14 +253,30 @@ public final class TapSession: @unchecked Sendable {
             }
         }
 
+        // A video in front (Nov 13, Ashik's ask): the mouse's own horizontal wheel (a tilt wheel, or the MX thumb
+        // wheel when Glide hasn't diverted it) seeks the video instead of scrolling sideways.
+        if !fromThumbWheel {
+            let seekLayer = snapshot._withUnsafeGuaranteedRef { $0.horizontalWheelLayer }
+            if seekLayer != 0, f.lineY == 0, f.fixedY == 0 {
+                let lines = wheelTickLines(line: f.lineX, fixed: f.fixedX)
+                if lines != 0, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }) {
+                    buttonsRef._withUnsafeGuaranteedRef { $0.thumbWheelStep(layer: seekLayer, lines: lines, ticks: ticks) }
+                    return nil
+                }
+            }
+        }
+
         // Which mouse sent it? Only looked up when some mouse has its own settings.
         // A re-posted wheel has no device behind it (sender 0), so it always uses the default settings.
         let needsLookup = !fromThumbWheel && !reposted && snapshot._withUnsafeGuaranteedRef { $0.needsSenderLookup }
         var flags = snapshot._withUnsafeGuaranteedRef { $0.defaultFlags }
         if fromThumbWheel { flags = DeviceScrollFlags(rawValue: flags.rawValue & ~UInt8(1 << 2)) }   // reverseHorizontal
         if needsLookup {
-            let sender: UInt64 = _unsafePerformance {
-                glide_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
+            var sender = variantSender
+            if sender == 0 {
+                sender = _unsafePerformance {
+                    glide_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
+                }
             }
             shared.lastScrollSender.store(sender)
             flags = snapshot._withUnsafeGuaranteedRef { $0.flags(forSender: sender) }
@@ -235,6 +288,19 @@ public final class TapSession: @unchecked Sendable {
         if let buttonsRef, snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) {
             let lines = wheelTickLines(line: f.lineY, fixed: f.fixedY)
             if lines != 0, buttonsRef._withUnsafeGuaranteedRef({ $0.wheel(lines: lines, ticks: ticks) }) { return nil }
+        }
+
+        // Over a video player (Nov 17, Ashik's ask): the vertical wheel turns the volume instead of scrolling the
+        // page. Only over the player itself, so the rest of the page (comments, the side list) still scrolls.
+        if !fromThumbWheel, f.lineX == 0, f.fixedX == 0 {
+            let region = shared.videoRegion.load()
+            if region != 0, videoRegionContains(region, x: Double(f.location.x), y: Double(f.location.y)) {
+                let lines = wheelTickLines(line: f.lineY, fixed: f.fixedY)
+                if lines != 0, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }) {
+                    buttonsRef._withUnsafeGuaranteedRef { $0.thumbWheelStep(layer: WheelLayerCode.volume, lines: lines, ticks: ticks) }
+                    return nil
+                }
+            }
         }
 
         guard flags.isSmooth, let driverRef, driverRef._withUnsafeGuaranteedRef({ $0.isReady }) else {
@@ -339,13 +405,28 @@ public final class TapSession: @unchecked Sendable {
                              untouched: Unmanaged<CGEvent>?, eventBits: UnsafeMutableRawPointer, canReplace: Bool) -> Unmanaged<CGEvent>? {
         guard !passThrough, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }),
               let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return untouched }
-        let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
-        guard snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) else { return untouched }
+        var snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
+        let hasVariants = snapshot._withUnsafeGuaranteedRef { $0.hasVariants }
+        if !hasVariants {
+            guard snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) else { return untouched }
+        }
         let fields = (button: Int64(button), dx: dx, dy: dy, location: location)
 
         let decision: ButtonRecognizer.Decision
         switch type {
         case .otherMouseDown:
+            // Profiles for one mouse or one display (M6): the press decides the variant. The recognizer keeps
+            // these triggers until release, so moving to another display mid-drag can't mix two profiles.
+            if hasVariants {
+                let sender: UInt64 = _unsafePerformance {
+                    glide_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
+                }
+                let x = Double(location.x), y = Double(location.y)
+                if let child = snapshot._withUnsafeGuaranteedRef({ $0.variant(sender: sender, x: x, y: y) }) {
+                    snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(child)
+                }
+                if snapshot._withUnsafeGuaranteedRef({ $0.passThrough }) { return untouched }
+            }
             let triggers = snapshot._withUnsafeGuaranteedRef { $0.triggers(forButton: fields.button) }
             let held = buttonsRef._withUnsafeGuaranteedRef { $0.activeButton }
             let chord = held != 0 ? snapshot._withUnsafeGuaranteedRef { $0.chordAction(held, button) } : 0
@@ -404,6 +485,7 @@ public final class TapSession: @unchecked Sendable {
             let parameters = snapshot._withUnsafeGuaranteedRef { $0.scroll }
             driverRef._withUnsafeGuaranteedRef { $0.setParameters(parameters) }
         }
+        scrollVariantBits = bits
         if let buttonsRef {
             let generation = snapshot._withUnsafeGuaranteedRef { $0.generation }
             buttonsRef._withUnsafeGuaranteedRef { $0.setGeneration(generation) }

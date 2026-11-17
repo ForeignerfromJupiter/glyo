@@ -5,6 +5,7 @@ import DeviceKit
 import GlideModel
 import InputCore
 import os
+import Profiles
 
 /// Why Glide is currently out of the event path, if it is.
 enum PauseReason: Equatable {
@@ -42,6 +43,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let actions = ActionPerformer()
     let optionsDetector = LogiOptionsDetector()
     let runtime = RuntimeStatus()
+    let ring = RingController()
+    let smartRing = SmartRing()
+    /// A video in front (YouTube, Netflix, IINA…): the horizontal wheel seeks (Nov 13).
+    let mediaContext = MediaContext()
+    /// On a video site's browse page, the horizontal wheel presses the row's ‹ › arrows (Nov 14).
+    let rowPager = RowPager()
     private(set) lazy var live = LiveInput(shared: input.shared)
     private(set) lazy var referenceRecorder = ReferenceRecorder(input: input)
     private(set) var pauseReason: PauseReason?
@@ -110,6 +117,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.actions.performWheelLayer(layer, direction: direction)
             self?.live.noteWheelLayer(layer, direction: direction)
         }
+        // The action ring (M6): the frontmost app's ring, or the global one.
+        ring.perform = { [weak self] action in
+            self?.log.notice("Ring runs \(action.title, privacy: .public)")
+            self?.actions.perform(action)
+        }
+        ring.smart = smartRing
+        smartRing.perform = { [weak self] action in self?.actions.perform(action) }
+        actions.onActionRing = { [weak self] in self?.openRing() }
+        actions.onPageRow = { [weak self] direction in self?.rowPager.step(direction) }
+        input.onHoldRelease = { [weak self] in self?.ring.holdReleased() }
+        // While the ring is open, the wheel turns its dials or moves its highlight.
+        ring.onOpenChange = { [weak self] open in self?.input.setRingCapturesWheel(open) }
+        input.onRingScroll = { [weak self] direction in self?.ring.scrolled(direction) }
         actions.onLogitechAction = { [weak self] action in
             self?.devices.performLogitech(action == .toggleWheelMode ? .toggleWheelMode : .nextDPI)
         }
@@ -135,9 +155,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.notice("A previous run left Logitech controls taken over; they're released as each mouse connects")
         }
         devices.start()
+        watchFrontmostApp()
         applySettings()
 
+        // Developer shortcut: `-GlideAppearance light` (or `dark`) forces Glide's look, for screenshots.
+        switch UserDefaults.standard.string(forKey: "GlideAppearance") {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: break
+        }
         if UserDefaults.standard.bool(forKey: "GlideSelfTest") { runSelfTest() }
+        #if DEBUG
+        // Developer shortcut: `-GlideDrive "<commands>"` replays input after launch (see DevDriver).
+        if let script = UserDefaults.standard.string(forKey: "GlideDrive") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { DevDriver.run(script) }
+        }
+        #endif
         // `kill` / `pkill` (SIGTERM, also used by `make run`) quits cleanly, so Logitech buttons are handed back.
         signal(SIGTERM, SIG_IGN)
         let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
@@ -149,6 +182,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
                 guard let self, let device = self.devices.configurableDevices.first else { return }
                 self.openSetup(deviceID: device.id)
+            }
+        }
+        // Developer shortcut: `-GlideDumpMenus com.apple.finder` logs how many menu items Glide can read in that app.
+        if let id = UserDefaults.standard.string(forKey: "GlideDumpMenus"),
+           let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
+            let nodes = MenuNode.read(pid: app.processIdentifier)
+            func count(_ n: [MenuNode]) -> Int { n.reduce(0) { $0 + 1 + count($1.children) } }
+            let sample = nodes.first.map { $0.title + ": " + $0.children.prefix(4).map(\.title).joined(separator: ", ") } ?? "none"
+            log.notice("Menus of \(id, privacy: .public): \(nodes.count) top-level, \(count(nodes)) items; \(sample, privacy: .public)")
+        }
+        // Developer shortcut: `-GlideOpenRing YES` shows the action ring in the middle of the screen at launch.
+        if UserDefaults.standard.bool(forKey: "GlideOpenRing") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                guard let frame = NSScreen.main?.frame else { return }
+                self?.openRing(at: NSPoint(x: frame.midX, y: frame.midY), revealNow: true)
             }
         }
         // Developer shortcut: `open Glide.app --args -GlideOpenSettings Devices` opens a settings page at launch.
@@ -168,6 +216,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if case .safeMode(let reason) = pauseReason {
             showSafeModeAlert(reason: reason)
+        }
+        PerformanceSampler.noteLaunchFinished()
+        if let seconds = PerformanceSampler.launchSeconds {
+            log.notice("Launched in \(Int(seconds * 1000)) ms, memory \(Int(PerformanceSampler.memoryMB())) MB")
         }
     }
 
@@ -195,9 +247,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return (device.senderIDs, key, button)
             }
         }
-        input.apply(settings.settings.runtimeConfig(devices: connected, passThrough: learning, keyButtons: keyButtons))
+        // Profiles (M6): the frontmost app's settings, with variants for mice and displays that have their own.
+        let app = runtime.frontmostApp
+        mediaContext.volumeEnabled = settings.settings.mediaVolume
+        input.apply(ProfileCompiler.compile(settings.settings, app: app, devices: connected,
+                                            displays: DisplayList.current().map(\.info), passThrough: learning,
+                                            mediaContext: mediaContext.isMedia, browseRows: mediaContext.isBrowse,
+                                            keyButtons: keyButtons))
+        if let pid = mediaContext.browserPID { rowPager.prepare(pid) }
+        runtime.activeProfileIDs = ProfileResolver.matching(settings.settings, ProfileContext(app: app)).map(\.id)
+        // Clipboard history runs only while some ring has a Clipboard group (privacy, idle CPU).
+        let rings = [settings.settings.ring] + settings.settings.profiles.compactMap(\.ring)
+        if rings.contains(where: { $0.slots.contains(.smart(.clipboard)) }) { smartRing.clipboard.start() } else { smartRing.clipboard.stop() }
+        statusMenu?.refresh()
         applyLogitech()
         offerSetupIfNeeded()
+    }
+
+    // MARK: Profiles (M6)
+
+    /// Switching apps switches profiles. Compiling is a few microseconds and the hand-off to the RT thread is a
+    /// pointer swap, so the new app's settings are in place before its first event.
+    private func watchFrontmostApp() {
+        mediaContext.onChange = { [weak self] in self?.applySettings() }
+        // Volume over a video player (Nov 17): where the player is goes straight to the RT thread (one atomic).
+        mediaContext.onPlayerFrame = { [input] frame in input.setVideoRegion(frame) }
+        noteFrontmost(NSWorkspace.shared.frontmostApplication)
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { self?.noteFrontmost(app) }
+        }
+        // Displays added, removed or rearranged: display profiles move with them.
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.applySettings() }
+        }
+    }
+
+    func openRing(at point: NSPoint = NSEvent.mouseLocation, revealNow: Bool = false) {
+        let config = ProfileResolver.resolve(settings.settings, ProfileContext(app: runtime.frontmostApp)).ring
+        log.notice("Ring opens over \(self.runtime.frontmostApp ?? "?", privacy: .public)")
+        ring.open(config, at: point, revealNow: revealNow)
+    }
+
+    private func noteFrontmost(_ app: NSRunningApplication?) {
+        let id = app?.bundleIdentifier
+        guard id != runtime.frontmostApp else { return }
+        mediaContext.follow(app)
+        runtime.frontmostApp = id
+        runtime.frontmostAppName = app?.localizedName
+        applySettings()
     }
 
     // MARK: Setup (M5)
