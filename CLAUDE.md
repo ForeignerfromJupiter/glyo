@@ -25,12 +25,12 @@ M7 decisions:
   - Settings → General → Updates has the automatic-check toggle and Check Now; the menu has "Check for Updates…".
 - **Release:** `make release` runs `scripts/release.sh`:
   1. Archive Release.
-  2. Re-sign Sparkle's helpers inside out, then the app, with Developer ID, `--options runtime` and `--timestamp`.
+  2. Sign: Xcode's export signs everything with Developer ID (full release); the dry run re-signs Sparkle's helpers inside out, then the app, with Apple Development, `--options runtime` and `--timestamp`.
   3. Check the architectures, team, runtime, entitlement, version and update key.
   4. Make the DMG with `hdiutil`.
   5. Notarize through Xcode (see Signing setup above), staple and run `spctl`; the DMG also goes through `notarytool` when a `glyo-notary` profile exists.
   6. `generate_appcast` into `build/release`.
-  - The script never uploads. `make release-dry` does the same with Apple Development and no notarizing; it passed Nov 20.
+  - Apart from sending the app to Apple's notary service, the script never uploads; publishing is `gh release create` + the appcast on `gh-pages` (`docs/releasing.md`). `make release-dry` does the same with Apple Development and no notarizing; it passed Nov 20.
 - **Docs:** `README.md`, `LICENSE` (MIT, © 2026 Ashik), `docs/releasing.md`, `docs/release-notes/1.0.0.md`. Sparkle's full LICENSE is in `THIRD_PARTY_NOTICES.md`. LICENSE and the notices ship inside the app, linked from Settings → General.
 - **Verified Dec 3:** the real 1.0.0 build is notarized and stapled, and Gatekeeper accepts it from the DMG. **Not verified yet:** a real Sparkle update (needs a 1.0.1). README screenshots (Dec 3) come from `-GlyoSnapshot`.
 

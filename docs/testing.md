@@ -335,11 +335,11 @@ Glide is now called **Glyo**. macOS treats it as a new app, so a few things are 
 - [ ] Settings → General shows the icon, "Version 1.0.0 (1)", and **License** / **Third-party notices** links that open the files.
 - [ ] Settings → General → **Updates** says "This copy of Glyo doesn't update itself" (dev builds never update).
 
-### The release build (after your one-time setup in docs/releasing.md)
+### The published release (built and put on GitHub on Dec 3)
 
-- [ ] `make release` finishes with "Done", and `build/release/Glyo-1.0.0.dmg` exists.
-- [ ] Quit the dev Glyo. Open the DMG, drag Glyo to Applications, open it from there: **no** "unidentified developer" or "can't be checked" warning.
+- [ ] Quit the dev Glyo (menu bar → Quit). Download `Glyo-1.0.0.dmg` from https://github.com/ForeignerfromJupiter/glyo/releases/tag/v1.0.0, open it, drag Glyo to Applications, and open it from there: **no** "unidentified developer" or "can't be checked" warning.
 - [ ] The installed Glyo asks for its permissions (it's signed differently from the dev build, so once more), then works like the dev build.
-- [ ] Settings → General → **Updates** shows "Check for updates automatically" (on) and **Check Now**. Check Now says Glyo is up to date (once the feed is published), or reports that the feed can't be reached (before it is). Either way, nothing crashes.
+- [ ] Settings → General → **Updates** shows "Check for updates automatically" (on) and **Check Now**. **Check Now** says Glyo 1.0.0 is the newest version.
 - [ ] The menu bar menu has **Check for Updates…**.
-- [ ] README, LICENSE and THIRD_PARTY_NOTICES.md read right to you (name, wording, credits).
+- [ ] The GitHub page (README with screenshots), LICENSE and THIRD_PARTY_NOTICES.md read right to you (name, wording, credits).
+- [ ] Later, from now on: keep using the installed copy rather than `make run`, so you're on what other people get.
