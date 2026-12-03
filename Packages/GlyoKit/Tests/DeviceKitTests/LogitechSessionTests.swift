@@ -251,4 +251,11 @@ struct LogitechSessionTests {
         #expect(containsRequest(device.sent, [0xFF, 0x0D, 0x3A, 0x00, 0x06, 0x40]))
         #expect(backups.backup(for: "MX Master 3S")?.dpi == 2350)
     }
+
+    @Test func sessionIDsMapBackToTheirDevice() {
+        #expect(LogitechProber.groupingKey(forSessionID: "0x14100000") == "0x14100000")
+        #expect(LogitechProber.groupingKey(forSessionID: "receiver-0x14100000-slot2") == "receiver-0x14100000")
+        #expect(LogitechProber.groupingKey(forSessionID: LogitechProber.slotID("abc", 1)) == "abc")
+        #expect(LogitechProber.groupingKey(forSessionID: "name-slotted") == "name-slotted", "only a numeric slot suffix")
+    }
 }

@@ -9,24 +9,24 @@ import HIDPP
 ///
 /// Runs on the HID++ input queue. Never on the RT thread.
 enum DivertedEventPoster {
-    static func button(_ number: Int, down: Bool) {
+    static func button(_ number: Int, down: Bool, sender: UInt64 = 0) {
         let location = CGEvent(source: nil)?.location ?? .zero
         guard let event = CGEvent(mouseEventSource: nil, mouseType: down ? .otherMouseDown : .otherMouseUp,
                                   mouseCursorPosition: location, mouseButton: CGMouseButton(rawValue: UInt32(number)) ?? .center) else { return }
         event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(number))
-        event.setIntegerValueField(.eventSourceUserData, value: DivertedInput.buttonUserData)
+        event.setIntegerValueField(.eventSourceUserData, value: DivertedInput.buttonUserData(sender: sender))
         event.post(tap: .cghidEventTap)
     }
 
     /// Raw movement while a diverted button is held (the pointer itself stays still).
-    static func drag(_ number: Int, dx: Int, dy: Int) {
+    static func drag(_ number: Int, dx: Int, dy: Int, sender: UInt64 = 0) {
         let location = CGEvent(source: nil)?.location ?? .zero
         guard let event = CGEvent(mouseEventSource: nil, mouseType: .otherMouseDragged,
                                   mouseCursorPosition: location, mouseButton: CGMouseButton(rawValue: UInt32(number)) ?? .center) else { return }
         event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(number))
         event.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx))
         event.setIntegerValueField(.mouseEventDeltaY, value: Int64(dy))
-        event.setIntegerValueField(.eventSourceUserData, value: DivertedInput.buttonUserData)
+        event.setIntegerValueField(.eventSourceUserData, value: DivertedInput.buttonUserData(sender: sender))
         event.post(tap: .cghidEventTap)
     }
 
@@ -55,6 +55,8 @@ final class SessionInputRouter: @unchecked Sendable {
         var thumbUnitsPerStep = 1
         /// +1 or -1: which way positive rotation scrolls (includes the user's "reverse" setting).
         var thumbSign: Int32 = -1
+        /// The mouse's sender ID (from DeviceMonitor), so per-mouse profiles reach its virtual buttons. 0: unknown.
+        var senderID: UInt64 = 0
     }
 
     private let lock = NSLock()
@@ -74,12 +76,12 @@ final class SessionInputRouter: @unchecked Sendable {
 
     /// Forget held buttons (after pause or reconnect), releasing any that were down.
     func releaseAll() {
-        let (buttons, wasTouching): ([UInt16], Bool) = lock.withLock {
+        let (buttons, wasTouching, sender): ([UInt16], Bool, UInt64) = lock.withLock {
             defer { held = []; touching = false; accumulator = 0 }
-            return (held, touching)
+            return (held, touching, config.senderID)
         }
-        for cid in buttons { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: false) } }
-        if wasTouching { DivertedEventPoster.button(VirtualButton.thumbTouch, down: false) }
+        for cid in buttons { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: false, sender: sender) } }
+        if wasTouching { DivertedEventPoster.button(VirtualButton.thumbTouch, down: false, sender: sender) }
     }
 
     /// Returns true when the report was a notification this device handles.
@@ -98,14 +100,14 @@ final class SessionInputRouter: @unchecked Sendable {
                     defer { held = now }
                     return (now.filter { !held.contains($0) }, held.filter { !now.contains($0) })
                 }
-                for cid in released { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: false) } }
-                for cid in pressed { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: true) } }
+                for cid in released { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: false, sender: c.senderID) } }
+                for cid in pressed { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: true, sender: c.senderID) } }
                 onActivity?()
                 return true
             }
             if event == 1, let move = ReprogControls.parseRawXY(p) {
                 let first = lock.withLock { held.first }
-                if let first, let n = VirtualButton.number(forControlID: first) { DivertedEventPoster.drag(n, dx: move.dx, dy: move.dy) }
+                if let first, let n = VirtualButton.number(forControlID: first) { DivertedEventPoster.drag(n, dx: move.dx, dy: move.dy, sender: c.senderID) }
                 return true
             }
             return true
@@ -121,7 +123,7 @@ final class SessionInputRouter: @unchecked Sendable {
                 if e.phase == .stop || e.phase == .inactive { accumulator = 0 }
                 return (changed, whole)
             }
-            if let down = touchChanged { DivertedEventPoster.button(VirtualButton.thumbTouch, down: down) }
+            if let down = touchChanged { DivertedEventPoster.button(VirtualButton.thumbTouch, down: down, sender: c.senderID) }
             if steps != 0 {
                 let direction: Int32 = steps > 0 ? c.thumbSign : -c.thumbSign
                 for _ in 0..<min(abs(steps), 8) { DivertedEventPoster.thumbWheelStep(direction) }

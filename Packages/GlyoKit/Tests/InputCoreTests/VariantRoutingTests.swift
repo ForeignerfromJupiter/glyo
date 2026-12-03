@@ -62,6 +62,57 @@ import Testing
         withExtendedLifetime(publisher) {}
     }
 
+    /// A Logitech button is posted by Glyo itself, so the event has no sender; its tag carries the mouse instead.
+    /// Global: the gesture button does nothing. For mouse 0x1_0000_0A3C: it's Mission Control.
+    @MainActor @Test func virtualButtonFromAProfiledMouseUsesThatMousesButtons() {
+        let mouseID: UInt64 = 0x1_0000_0A3C
+        var pool: [GlyoAction] = []
+        let global = GlyoSettings()
+        let forMouse = GlyoSettings(buttons: [ButtonBinding(button: VirtualButton.gesture, click: .system(.missionControl))])
+        var root = global.runtimeConfig(devices: [], passThrough: false, keyButtons: [], actionPool: &pool)
+        var other = forMouse.runtimeConfig(devices: [], passThrough: false, keyButtons: [], actionPool: &pool)
+        root.actions = pool
+        other.actions = pool
+        root.variants = RuntimeVariants(deviceSlots: 2, displaySlots: 1, configs: [root, other],
+                                        senders: [.init(senderID: mouseID, slot: 1)], displays: [])
+        let shared = RTShared()
+        let scroll = ScrollDriver(shared: shared)
+        scroll.installLinks([])
+        let buttons = ButtonDriver(shared: shared, scroll: scroll)
+        buttons.attach()
+        let session = TapSession(shared: shared, driver: scroll, buttons: buttons)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(root)
+        func press(from sender: UInt64) -> Int {
+            func virtual(_ type: CGEventType) -> CGEvent {
+                let e = mouse(type, button: Int64(VirtualButton.gesture), at: CGPoint(x: 100, y: 100))
+                e.setIntegerValueField(.eventSourceUserData, value: DivertedInput.buttonUserData(sender: sender))
+                return e
+            }
+            #expect(session.handle(type: .otherMouseDown, event: virtual(.otherMouseDown)) == nil, "never reaches apps")
+            #expect(session.handle(type: .otherMouseUp, event: virtual(.otherMouseUp)) == nil)
+            var count = 0
+            shared.actions.drain { _ in count += 1 }
+            return count
+        }
+        #expect(press(from: mouseID) == 1, "the profiled mouse's binding runs")
+        #expect(press(from: 0x1_0000_0FFF) == 0, "another mouse uses the global (unbound) button")
+        #expect(press(from: 0) == 0, "an unknown mouse too")
+        withExtendedLifetime(publisher) {}
+    }
+
+    @Test func virtualButtonTagRoundTrips() {
+        #expect(DivertedInput.virtualButtonSender(userData: DivertedInput.buttonUserData) == 0)
+        #expect(DivertedInput.buttonUserData(sender: 0) == DivertedInput.buttonUserData)
+        let id: UInt64 = 0x1_0000_0A3C
+        #expect(DivertedInput.virtualButtonSender(userData: DivertedInput.buttonUserData(sender: id)) == id)
+        #expect(DivertedInput.virtualButtonSender(userData: 0) == nil)
+        #expect(DivertedInput.virtualButtonSender(userData: DivertedInput.thumbWheelUserData) == nil)
+        #expect(DivertedInput.virtualButtonSender(userData: 0x474C_4944_4500) == nil, "Glyo's own scroll output")
+        // A sender too big for 48 bits falls back to "unknown mouse" rather than a wrong one.
+        #expect(DivertedInput.buttonUserData(sender: 1 << 50) == DivertedInput.buttonUserData)
+    }
+
     /// The worst case M6 allows (2 mouse profiles × 4 display profiles = 8 variants, 32 known mice) still keeps
     /// the tap callback under the 1 ms budget at p99.
     @MainActor @Test func callbackP99WithEightVariantsIsUnderOneMillisecond() {

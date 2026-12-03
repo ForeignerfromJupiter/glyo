@@ -84,4 +84,25 @@ public enum DivertedInput {
     public static let buttonUserData: Int64 = 0x474C_4944_4501
     /// Line-scroll events made from the diverted thumb wheel. "GLIDE" + 0x02.
     public static let thumbWheelUserData: Int64 = 0x474C_4944_4502
+
+    /// Virtual buttons from a known mouse carry its sender ID, so profiles for that mouse apply to them too:
+    /// "VB" in the top 16 bits, the sender ID in the low 48 (IOKit registry IDs fit easily).
+    public static let senderButtonTag: Int64 = 0x5642
+    public static let senderMask: UInt64 = 0xFFFF_FFFF_FFFF
+
+    /// The tag for a virtual button event from this mouse (0: unknown mouse, the plain tag).
+    @inlinable
+    public static func buttonUserData(sender: UInt64) -> Int64 {
+        guard sender != 0, sender & ~senderMask == 0 else { return buttonUserData }
+        return (senderButtonTag << 48) | Int64(bitPattern: sender)
+    }
+
+    /// For a virtual button event's tag: the sending mouse (0 when unknown). Nil when it isn't a virtual button.
+    /// RT-safe: integer math only.
+    @inlinable
+    public static func virtualButtonSender(userData: Int64) -> UInt64? {
+        if userData == buttonUserData { return 0 }
+        guard userData >> 48 == senderButtonTag else { return nil }
+        return UInt64(bitPattern: userData) & senderMask
+    }
 }

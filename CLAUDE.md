@@ -43,7 +43,7 @@ M6 decisions:
   - `ProfileCompiler` turns the current app's settings into `RuntimeVariants`: at most 8 configs (device slot × display slot), with a shared action pool. Up to 32 senders and 4 display rects.
   - The tap picks a variant per scroll event and at otherMouseDown. That costs a few compares and no allocation; the benchmark covers 8 variants.
   - The frontmost app comes from `NSWorkspace.didActivateApplication`, and each app switch recompiles and publishes a snapshot.
-  - Device profiles don't reach Logitech virtual buttons (sender 0); that's accepted.
+  - Device profiles reach Logitech virtual buttons (Dec 4): `DivertedInput.buttonUserData(sender:)` puts the mouse's sender ID in the low 48 bits under a "VB" tag (`DeviceMonitor` → `LogitechProber.setSenders` → `SessionInputRouter.Config.senderID`), and `TapSession` uses it instead of the posted event's sender (0). Mice on one receiver share its sender, like their scroll events. The thumb wheel's sideways steps still use global settings.
   - Settings edits a profile through `SettingsStore.editingProfileID` (the "Editing:" switcher).
   - `.glyoprofile` import/export lives in `Profiles/ProfileTransfer.swift`. Risky actions (script, shell, app, URL, Shortcut) are listed on import and can be stripped.
 - **Action ring.** `GlyoAction.actionRing` opens it. `ActionRingConfig` has 4–8 `RingSlot`s; each is an action, a "More" group, or a smart group (`SmartGroup`: under pointer, windows, clipboard, apps, now playing).

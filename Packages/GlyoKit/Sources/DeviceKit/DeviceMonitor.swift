@@ -35,6 +35,7 @@ public final class DeviceMonitor {
     @ObservationIgnored private var attachedReceivers: Set<String> = []
     /// Direct devices already asked once (answered or not), so they aren't asked again on every change.
     @ObservationIgnored private var directProbed: Set<String> = []
+    @ObservationIgnored private var sentSenders: [String: UInt64] = [:]
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
     @ObservationIgnored private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "devices")
 
@@ -221,6 +222,18 @@ public final class DeviceMonitor {
         if next != devices {
             devices = next
             onChange?()
+        }
+        // Tell Logitech sessions which sender ID their mouse's events carry (virtual buttons need it for
+        // per-mouse profiles). Receivers group all their mice under one key, like their scroll events.
+        var byKey: [String: UInt64] = [:]
+        for record in records.values.sorted(by: { $0.registryID < $1.registryID })
+        where !record.isHIDPPVendorChannel && !DeviceAssembler.isPrimarilyKeyboard(record) {
+            let key = DeviceAssembler.groupingKey(record)
+            if byKey[key] == nil, let first = record.senderIDs.first { byKey[key] = first }
+        }
+        if byKey != sentSenders {
+            sentSenders = byKey
+            prober.setSenders(byKey)
         }
     }
 }

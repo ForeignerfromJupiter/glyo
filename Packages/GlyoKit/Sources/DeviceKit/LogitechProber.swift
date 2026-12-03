@@ -22,6 +22,8 @@ final class LogitechProber: @unchecked Sendable {
     /// Receiver slot sessions are found by device index when a notification comes in.
     private let slotRoutes = SlotRoutes()
     private var desired: [String: LogitechDesired] = [:]
+    /// One sender ID per device grouping key, so virtual buttons can say which mouse they came from.
+    private var senders: [String: UInt64] = [:]
     private var lastActiveID: String?
     private let journal: DivertJournal
     private let backups: LogitechBackupStore
@@ -193,8 +195,31 @@ final class LogitechProber: @unchecked Sendable {
     }
 
     /// Must run on `queue`.
+    /// The sender ID each device's events carry (DeviceMonitor knows them). Per-mouse profiles then reach that
+    /// mouse's Logitech buttons too.
+    func setSenders(_ byKey: [String: UInt64]) {
+        queue.async { [self] in
+            senders = byKey
+            for session in sessions.values { applySender(to: session) }
+        }
+    }
+
+    /// Must run on `queue`.
+    private func applySender(to session: LogitechSession) {
+        let sender = senders[Self.groupingKey(forSessionID: session.id)] ?? 0
+        session.router.configure { $0.senderID = sender }
+    }
+
+    /// Direct sessions use the device's grouping key as their ID; receiver slots add "-slotN" to the receiver's.
+    static func groupingKey(forSessionID id: String) -> String {
+        guard let range = id.range(of: "-slot", options: .backwards),
+              !id[range.upperBound...].isEmpty, id[range.upperBound...].allSatisfy(\.isNumber) else { return id }
+        return String(id[..<range.lowerBound])
+    }
+
     private func startSession(_ session: LogitechSession, features: [UInt16]) {
         sessions[session.id] = session
+        applySender(to: session)
         session.router.onBattery = { [weak self, weak session] reading in
             self?.queue.async {
                 guard let self, let session, self.sessions[session.id] === session else { return }

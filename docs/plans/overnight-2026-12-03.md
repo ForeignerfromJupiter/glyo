@@ -4,7 +4,8 @@ Ashik asked (Dec 3, 23:00 IST) for this list to be worked through while he sleep
 
 ## Morning report (keep this current)
 
-- **Usage limit hit at about 23:40** during item 2; the 20-minute check-in resumes work once the limit resets.
+- The usage limit paused work from about 23:40 to 01:35; the check-in picked it up again.
+- **Logitech buttons now follow per-mouse profiles.** Before, a profile for one mouse never reached its Logitech buttons (gesture button, thumb-wheel touch, other diverted buttons): they always used the global settings. Now each one carries the mouse it came from. Covered by new tests; **not yet tried on the real mouse** (my test copy has no permissions while yours is installed). To try: make a profile for your MX Master 3S, give its gesture button a different action there, and press it.
 - **Homebrew works.** `brew install --cask foreignerfromjupiter/glyo/glyo` installs 1.0.1 (tested into a scratch folder, then removed; your installed Glyo was untouched apart from being quit and reopened). The tap is a new public repo, `ForeignerfromJupiter/homebrew-glyo`; `brew audit` and `brew livecheck` pass. The README's new Homebrew line is committed locally and goes live when you push.
 
 ## Rules for tonight
@@ -21,7 +22,7 @@ Ashik asked (Dec 3, 23:00 IST) for this list to be worked through while he sleep
 | # | Item | Status |
 |---|---|---|
 | 1 | Homebrew: `brew install --cask` through a tap | done (b81d347) |
-| 2 | Per-mouse settings reach Logitech extra buttons (today they ignore device profiles: sender 0) | in progress (design below, no code yet) |
+| 2 | Per-mouse settings reach Logitech extra buttons (today they ignore device profiles: sender 0) | done, needs your test (see report) |
 | 3 | Hi-res wheel mode, normalised per device so it doesn't scroll ~15× too fast (off by default) | todo |
 | 4 | "Natural" feels like the trackpad: calibration tool, ready for Ashik's trackpad recording | todo |
 | 5 | Spaces swipe that follows the hand (dock-swipe emulation, off by default, ⌃←/⌃→ fallback stays) | todo |

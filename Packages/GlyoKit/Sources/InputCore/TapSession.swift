@@ -360,14 +360,17 @@ public final class TapSession: @unchecked Sendable {
                     e.getIntegerValueField(.mouseEventDeltaX), e.getIntegerValueField(.mouseEventDeltaY), e.location)
         }
         if fields.userData == ScrollGestureEvents.glyoEventSourceUserData { return passed }
-        let virtual = fields.userData == DivertedInput.buttonUserData
+        // Virtual buttons carry the mouse they came from (0 if unknown); real buttons are asked at the press.
+        let virtualSender = DivertedInput.virtualButtonSender(userData: fields.userData)
+        let virtual = virtualSender != nil
         // What "leave it alone" means for this event: virtual buttons are dropped instead.
         let untouched: Unmanaged<CGEvent>? = virtual ? nil : passed
         if type != .otherMouseDragged { notePress(button: fields.button, down: type == .otherMouseDown) }
 
         guard fields.button >= 2, fields.button < 32 else { return untouched }
         return routeButton(type: type, button: UInt8(truncatingIfNeeded: fields.button), dx: fields.dx, dy: fields.dy,
-                           location: fields.location, ticks: ticks, untouched: untouched, eventBits: eventBits, canReplace: !virtual)
+                           location: fields.location, ticks: ticks, untouched: untouched, eventBits: eventBits, canReplace: !virtual,
+                           knownSender: virtualSender)
     }
 
     /// A keystroke that a mouse button sends (M5). Everything that isn't a learned, bound mouse key-button
@@ -402,7 +405,8 @@ public final class TapSession: @unchecked Sendable {
     /// The shared part of button handling: real buttons, virtual Logitech buttons and mouse key-buttons.
     @inline(__always)
     private func routeButton(type: CGEventType, button: UInt8, dx: Int64, dy: Int64, location: CGPoint, ticks: UInt64,
-                             untouched: Unmanaged<CGEvent>?, eventBits: UnsafeMutableRawPointer, canReplace: Bool) -> Unmanaged<CGEvent>? {
+                             untouched: Unmanaged<CGEvent>?, eventBits: UnsafeMutableRawPointer, canReplace: Bool,
+                             knownSender: UInt64? = nil) -> Unmanaged<CGEvent>? {
         guard !passThrough, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }),
               let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return untouched }
         var snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
@@ -418,8 +422,14 @@ public final class TapSession: @unchecked Sendable {
             // Profiles for one mouse or one display (M6): the press decides the variant. The recognizer keeps
             // these triggers until release, so moving to another display mid-drag can't mix two profiles.
             if hasVariants {
-                let sender: UInt64 = _unsafePerformance {
-                    glyo_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
+                // Glyo posts virtual Logitech buttons itself, so their event has no sender; the tag carries it.
+                var sender: UInt64 = 0
+                if let knownSender {
+                    sender = knownSender
+                } else {
+                    sender = _unsafePerformance {
+                        glyo_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
+                    }
                 }
                 let x = Double(location.x), y = Double(location.y)
                 if let child = snapshot._withUnsafeGuaranteedRef({ $0.variant(sender: sender, x: x, y: y) }) {
