@@ -4,7 +4,8 @@ Ashik asked (Dec 3, 23:00 IST) for this list to be worked through while he sleep
 
 ## Morning report (keep this current)
 
-_Nothing finished yet._
+- **Usage limit hit at about 23:40** during item 2; the 20-minute check-in resumes work once the limit resets.
+- **Homebrew works.** `brew install --cask foreignerfromjupiter/glyo/glyo` installs 1.0.1 (tested into a scratch folder, then removed; your installed Glyo was untouched apart from being quit and reopened). The tap is a new public repo, `ForeignerfromJupiter/homebrew-glyo`; `brew audit` and `brew livecheck` pass. The README's new Homebrew line is committed locally and goes live when you push.
 
 ## Rules for tonight
 
@@ -19,8 +20,8 @@ _Nothing finished yet._
 
 | # | Item | Status |
 |---|---|---|
-| 1 | Homebrew: `brew install --cask` through a tap | todo |
-| 2 | Per-mouse settings reach Logitech extra buttons (today they ignore device profiles: sender 0) | todo |
+| 1 | Homebrew: `brew install --cask` through a tap | done (b81d347) |
+| 2 | Per-mouse settings reach Logitech extra buttons (today they ignore device profiles: sender 0) | in progress (design below, no code yet) |
 | 3 | Hi-res wheel mode, normalised per device so it doesn't scroll ~15× too fast (off by default) | todo |
 | 4 | "Natural" feels like the trackpad: calibration tool, ready for Ashik's trackpad recording | todo |
 | 5 | Spaces swipe that follows the hand (dock-swipe emulation, off by default, ⌃←/⌃→ fallback stays) | todo |
@@ -36,6 +37,12 @@ _Nothing finished yet._
 ### 2. Logitech extra buttons per mouse
 
 Today a diverted Logitech button is posted as a tagged event with sender 0, so the tap can't tell which mouse it came from and device profiles never apply to it. Give the posted event the mouse's identity (the RT side reads it without allocation) and pick the device variant from it. Unit-test the variant pick.
+
+**Findings (Dec 3, 23:40), resume from here:**
+- Posting: `DivertedEventPoster.button/drag/thumbWheelStep` in `Packages/GlyoKit/Sources/DeviceKit/DivertedInput.swift` tag events with `DivertedInput.buttonUserData` (0x474C_4944_4501, `GlyoModel/LogitechSettings.swift:84`). Called from `SessionInputRouter` (same file); one router per `LogitechSession` (`LogitechSession.swift:50`).
+- Tap: `TapSession.handleButton` (`InputCore/TapSession.swift` ~line 354) sees `userData == buttonUserData` → virtual; `routeButton` picks the variant at otherMouseDown with `glyo_event_sender_id(event)`, which is 0 for posted events, so `RuntimeSnapshot.variant(sender:x:y:)` (`GlyoModel/RuntimeSnapshot.swift:248`) falls back to the global slot.
+- Device identity: direct sessions use id = `DeviceAssembler.groupingKey(record)`; receiver slots use `LogitechProber.slotID(receiverKey, slot)` = "<key>-slotN". Device sender IDs come from `DeviceAssembler` (`sendersByKey[groupingKey(record)]`), the same keys.
+- Plan: (a) `SessionInputRouter.Config.senderID: UInt64` (set under its lock); (b) `DeviceMonitor.rebuild()` pushes `[groupingKey: firstSenderID]` to the prober, which configures each session whose id == key or starts with key + "-slot"; (c) poster encodes it: userData = (0x5642 << 48) | (sender & 0xFFFF_FFFF_FFFF) ("VB" tag), keep accepting the old exact `buttonUserData` as sender 0; (d) TapSession: virtual = top 16 bits == 0x5642 or legacy value; for virtual events use the decoded sender instead of `glyo_event_sender_id`; (e) thumb wheel steps can carry it the same way later (scroll path currently skips sender lookup for `fromThumbWheel`); (f) tests: encode/decode round trip and that a virtual press from a profiled mouse picks that mouse's variant.
 
 ### 3. Hi-res wheel
 
