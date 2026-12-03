@@ -8,6 +8,8 @@
 
 Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad does, gives your extra buttons real jobs, and unlocks the hardware features of Logitech mice without Logi Options+.
 
+<p align="center"><img src="docs/images/buttons.png" alt="Glyo's Buttons settings: a drawing of an MX Master 3S with each button labelled by what it does, such as Back opening the action ring" width="800"></p>
+
 ## What it does
 
 - **Scrolling that feels native.** Every wheel tick becomes a smooth, trackpad-style scroll, with momentum and a gentle stop. Fast flicks go further; slow ticks stay precise. Pick a preset (Precise, Natural, Fast, Mos-like) or tune speed, acceleration and glide length yourself. Each mouse can have its own direction.
@@ -17,6 +19,20 @@ Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad d
 - **Video tricks.** In a browser playing a video, the thumb wheel (or a sideways scroll) seeks, the wheel over the player changes the volume, and on Netflix, YouTube and similar sites, sideways scrolling pages through rows.
 - **Profiles.** Change settings for one app, one mouse or one display, or turn Glyo off for a game. Everything else follows your global settings. Profiles can be exported and shared.
 - **Any mouse.** Glyo recognises over a hundred mice by name, and a one-minute setup teaches it the buttons of any other.
+
+## A closer look
+
+**Scrolling.** Pick a feel, then fine-tune speed, acceleration and glide while you watch the curve change.
+
+<p align="center"><img src="docs/images/scrolling.png" alt="Scrolling settings with four presets (Precise, Natural, Fast, Mos-like), a speed curve, and sliders for speed, acceleration and glide length" width="800"></p>
+
+**The action ring.** Choose the button that opens it, then arrange apps and actions around the ring. Drag bubbles to swap them.
+
+<p align="center"><img src="docs/images/action-ring.png" alt="Action Ring settings showing a ring of eight bubbles, including Brave, Slack and Figma, around a centre that says Drag to swap" width="800"></p>
+
+**Devices.** See every mouse Glyo found, how it was recognised, and try its buttons live on the drawing.
+
+<p align="center"><img src="docs/images/devices.png" alt="Devices page listing an MX Master 3S over Bluetooth, with its drawing and details such as product ID and controls" width="800"></p>
 
 ## Install
 

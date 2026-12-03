@@ -58,9 +58,19 @@ struct SettingsView: View {
     /// Which page opens first (developer launch argument, see AppDelegate).
     nonisolated(unsafe) static var initialSection: Section = .devices
     @State private var selection: Section? = SettingsView.initialSection
+    /// README screenshots (`-GlyoSnapshot`, debug builds only) hide the sidebar: its frosted look can't be
+    /// drawn into a saved picture. Normal use always shows it.
+    @State private var columns: NavigationSplitViewVisibility = SettingsView.isSnapshot ? .detailOnly : .automatic
+    private static var isSnapshot: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "GlyoSnapshot") != nil
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(Section.allCases, selection: $selection) { section in
                 HStack(spacing: 10) {
                     Image(systemName: section.symbol)

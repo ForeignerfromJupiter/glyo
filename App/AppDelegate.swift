@@ -213,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SettingsView.initialSection = SettingsView.Section(rawValue: page) ?? .devices
             showSettings()
         }
+        DevSnapshot.scheduleIfAsked()
         #endif
 
         if let reason = decision.safeModeReason {

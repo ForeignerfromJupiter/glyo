@@ -18,7 +18,7 @@ M7 decisions:
 - **Icon:** Ashik picked "Arc" from four rounds: a flat white mouse under one arc, on an indigo squircle. It's drawn in code by `scripts/make-icon.swift` (`appiconset` writes `App/Resources/Assets.xcassets/AppIcon.appiconset`). The menu bar mark (`App/MenuBar/MenuBarMark.swift`) is the same shape as a template image, dimmed while paused.
 - **Version:** 1.0.0 (build 1). Release builds are universal (`ONLY_ACTIVE_ARCH[config=Release] = NO`).
 - **Entitlements:** `Config/Glyo.entitlements` has only `com.apple.security.automation.apple-events`.
-- **Dev launch args:** every `-Glyo…` one is now `#if DEBUG`.
+- **Dev launch args:** every `-Glyo…` one is now `#if DEBUG`. README screenshots: `-GlyoOpenSettings <Page> -GlyoAppearance light -GlyoSnapshot <file.png>` saves Glyo's own window and quits (`App/Support/DevSnapshot.swift`; no screen-recording permission needed). Frosted areas don't draw into it, so the Settings sidebar is hidden in that mode. Run the binary directly (`build/Glyo.app/Contents/MacOS/Glyo …`) after quitting the running Glyo.
 - **Updates:** Sparkle 2.10.1 (SPM, `exactVersion`), wrapped by `App/Support/Updater.swift`.
   - Sparkle starts only when `GLYO_SPARKLE_PUBLIC_KEY` (in `Config/Glyo.xcconfig`) is set. In DEBUG it also needs `-GlyoFeedURL <url>`, so dev builds never update themselves.
   - Feed: `https://foreignerfromjupiter.github.io/glyo/appcast.xml` (a `gh-pages` branch).
@@ -32,7 +32,7 @@ M7 decisions:
   6. `generate_appcast` into `build/release`.
   - The script never uploads. `make release-dry` does the same with Apple Development and no notarizing; it passed Nov 20.
 - **Docs:** `README.md`, `LICENSE` (MIT, © 2026 Ashik), `docs/releasing.md`, `docs/release-notes/1.0.0.md`. Sparkle's full LICENSE is in `THIRD_PARTY_NOTICES.md`. LICENSE and the notices ship inside the app, linked from Settings → General.
-- **Verified Dec 3:** the real 1.0.0 build is notarized and stapled, and Gatekeeper accepts it from the DMG. **Not verified yet:** a real Sparkle update (needs a 1.0.1). Screenshots for the README couldn't be taken, because Claude's shell has no screen-recording permission.
+- **Verified Dec 3:** the real 1.0.0 build is notarized and stapled, and Gatekeeper accepts it from the DMG. **Not verified yet:** a real Sparkle update (needs a 1.0.1). README screenshots (Dec 3) come from `-GlyoSnapshot`.
 
 **M6 Profiles and polish passed on Nov 18, 2026** (commit `7ad5ff3`; built Nov 12; ring fans, Back fix, video tabs, Add App and thumb-wheel seek Nov 13; row paging Nov 14; seek on any site and volume over the player Nov 15–17). Scope: PRD M6 plus the action ring (decision below).
 M6 decisions:
