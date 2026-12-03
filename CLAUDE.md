@@ -4,7 +4,8 @@ Glyo is a native macOS menu bar app (Swift 6, macOS 14+) that makes any mouse sc
 
 ## Current milestone
 
-**M7 Release: published Dec 3, 2026** at https://github.com/foreignerfromjupiter/glyo (release v1.0.0, feed on `gh-pages`). Ashik asked on Dec 3 to publish it to GitHub before his M7 test ("add it to github no matter what"); the M7 checklist (`docs/testing.md`, "M7 Release") is still his to run. Push only when Ashik asks.
+**All milestones done. M7 Release passed on Dec 3, 2026**, tested by Ashik on the installed 1.0.0 downloaded from GitHub. Published Dec 3 at https://github.com/foreignerfromjupiter/glyo (release v1.0.0, feed on `gh-pages`). Push only when Ashik asks. Next: whatever Ashik asks for; any change ships as 1.0.1 (`docs/releasing.md`, "Each release"), which is also the first real test of Sparkle updates.
+- **Switching from a dev build to the installed copy:** macOS keeps the dev build's permissions (same bundle ID, other signature). `tccutil reset Accessibility|ListenEvent|PostEvent io.github.foreignerfromjupiter.Glyo` clears them (done Dec 3; six stale entries each).
 - **Signing setup (done):** Developer ID Application certificate made on the website from a CSR (Xcode misread the Account Holder role), valid to Dec 20, 2027. Apple refused every app-specific password (401), so the app is notarized by Xcode with its signed-in account (`Config/ExportOptions-DeveloperID.plist`, `-exportArchive` with `destination upload`, then `-exportNotarizedApp`). The DMG is Developer ID signed; it's notarized too only if a `glyo-notary` profile exists. If Xcode says "No Accounts", Ashik re-signs in (Settings → Accounts).
 - **Sparkle key:** Keychain account `glyo` (`generate_keys --account glyo`); public key in `Config/Glyo.xcconfig`. Ashik exported a backup on Dec 3.
 - **Commit emails:** history was rewritten on Dec 3 to GitHub's noreply address before the first push (the old history is kept at `refs/original-history/main`).
