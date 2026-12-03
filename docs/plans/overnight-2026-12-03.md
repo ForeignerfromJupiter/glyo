@@ -4,6 +4,16 @@ Ashik asked (Dec 3, 23:00 IST) for this list to be worked through while he sleep
 
 ## Morning report (keep this current)
 
+**Finished at 01:56 IST, Dec 4.** All seven items are done or written up. Seven local commits, nothing pushed, no release. Push when you're happy (`git push`); the README's Homebrew line goes live then.
+
+Waiting on you (each is short):
+1. Try the two Logitech changes on your MX (per-mouse buttons, Finer wheel steps). If they pass, they ship as 1.0.2.
+2. Record two trackpad flicks in the Playground (Natural calibration).
+3. Run the gesture recorder and swipe between Spaces (Spaces follows the hand).
+4. Flip "Pointer acceleration" in System Settings once and back while I watch (pointer plan).
+5. Pick 3–4 of the proposed features at the bottom of this file.
+6. Read the launch drafts and decide on the AI paragraph.
+
 - The usage limit paused work from about 23:40 to 01:35; the check-in picked it up again.
 - **Logitech buttons now follow per-mouse profiles.** Before, a profile for one mouse never reached its Logitech buttons (gesture button, thumb-wheel touch, other diverted buttons): they always used the global settings. Now each one carries the mouse it came from. Covered by new tests; **not yet tried on the real mouse** (my test copy has no permissions while yours is installed). To try: make a profile for your MX Master 3S, give its gesture button a different action there, and press it.
 - **Finer wheel steps (hi-res wheel), off by default.** Settings → Devices → your MX → Logitech hardware → "Finer wheel steps (experimental)". The wheel then reports each notch in 15 small steps, and Glyo's scroll engine counts speed in whole notches, so it's smoother at the same speed (not 15× faster). Volume/zoom layers and apps where Glyo is off still get one step per notch. Covered by tests; **not yet felt on the real wheel.** To try: switch it on, scroll slowly and quickly in a long page, try a flick, try the wheel over a video (volume), then switch it off. If the direction is backwards, tell me (Glyo applies your natural-scrolling setting itself here).
