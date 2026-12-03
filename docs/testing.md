@@ -338,7 +338,7 @@ Glide is now called **Glyo**. macOS treats it as a new app, so a few things are 
 ### The published release (built and put on GitHub on Dec 3)
 
 - [ ] Quit the dev Glyo (menu bar → Quit). Download `Glyo-1.0.0.dmg` from https://github.com/ForeignerfromJupiter/glyo/releases/tag/v1.0.0, open it, drag Glyo to Applications, and open it from there: **no** "unidentified developer" or "can't be checked" warning.
-- [ ] The installed Glyo asks for its permissions (it's signed differently from the dev build, so once more), then works like the dev build.
+- [ ] The installed Glyo asks for its permissions (it's signed differently from the dev build, so once more), then works like the dev build. If a switch is already on but Glyo still asks, macOS is remembering the dev build: run `tccutil reset Accessibility io.github.foreignerfromjupiter.Glyo` and `tccutil reset ListenEvent io.github.foreignerfromjupiter.Glyo`, reopen Glyo and allow again (done on Dec 3).
 - [ ] Settings → General → **Updates** shows "Check for updates automatically" (on) and **Check Now**. **Check Now** says Glyo 1.0.0 is the newest version.
 - [ ] The menu bar menu has **Check for Updates…**.
 - [ ] The GitHub page (README with screenshots), LICENSE and THIRD_PARTY_NOTICES.md read right to you (name, wording, credits).
