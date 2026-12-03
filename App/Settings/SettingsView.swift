@@ -176,6 +176,10 @@ private struct AboutView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 12) {
+                        Button("Request a feature") { (NSApp.delegate as? AppDelegate)?.showFeedback(.feature) }
+                            .buttonStyle(.link)
+                        Button("Report a problem") { (NSApp.delegate as? AppDelegate)?.showFeedback(.problem) }
+                            .buttonStyle(.link)
                         bundledFileLink("License", "LICENSE")
                         bundledFileLink("Third-party notices", "THIRD_PARTY_NOTICES.md")
                     }

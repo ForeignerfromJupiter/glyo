@@ -1,0 +1,20 @@
+name: Report a problem
+description: Something in Glyo doesn't work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time. Glyo has no analytics, so reports like this are how problems get found.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: about
+    attributes:
+      label: Your Mac and mouse
+      description: Filled in by Glyo's "Report a Problem…" menu item. Otherwise, add your Glyo and macOS versions and which mouse you use.
+      render: text

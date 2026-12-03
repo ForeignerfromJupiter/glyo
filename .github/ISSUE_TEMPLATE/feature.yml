@@ -1,0 +1,21 @@
+name: Request a feature
+description: Something you'd like Glyo to do.
+labels: ["feature request"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Glyo to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When would you use it?
+      description: What you're trying to get done, and what you do today instead.
+  - type: textarea
+    id: about
+    attributes:
+      label: Your Mac and mouse
+      description: Filled in by Glyo's "Request a Feature…" menu item.
+      render: text

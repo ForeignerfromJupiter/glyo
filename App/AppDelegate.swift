@@ -74,6 +74,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,
                      openSetup: { [weak self] id in self?.openSetup(deviceID: id) })
     }
+    /// "Report a Problem…" and "Request a Feature…": a filled-in GitHub issue or email the person sends themselves.
+    private lazy var problemWindow = feedbackWindow(.problem)
+    private lazy var featureWindow = feedbackWindow(.feature)
+    private func feedbackWindow(_ kind: Feedback.Kind) -> WindowPresenter<FeedbackView> {
+        WindowPresenter(title: kind.title, size: NSSize(width: 520, height: 470)) { [weak self, devices, optionsDetector] in
+            FeedbackView(kind: kind,
+                         aboutThisMac: Feedback.aboutThisMac(devices: devices, optionsPlusRunning: optionsDetector.isRunning),
+                         close: { kind == .problem ? self?.problemWindow.close() : self?.featureWindow.close() })
+        }
+    }
     /// The setup wizard (M5). While it's open, Glyo leaves every event alone, so pressing a button to teach
     /// it doesn't also trigger that button's action.
     private var setupWindow: WindowPresenter<SetupWizardView>?
@@ -212,6 +222,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let page = UserDefaults.standard.string(forKey: "GlyoOpenSettings") {
             SettingsView.initialSection = SettingsView.Section(rawValue: page) ?? .devices
             showSettings()
+        }
+        // `-GlyoOpenFeedback problem|feature` opens that feedback window at launch.
+        if let kind = UserDefaults.standard.string(forKey: "GlyoOpenFeedback") {
+            showFeedback(kind == "problem" ? .problem : .feature)
         }
         DevSnapshot.scheduleIfAsked()
         #endif
@@ -493,6 +507,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showSettings() { settingsWindow.show() }
     func showPermissionGuide() { permissionGuide.show() }
+    func showFeedback(_ kind: Feedback.Kind) { kind == .problem ? problemWindow.show() : featureWindow.show() }
 
     private func showSafeModeAlert(reason: LaunchGuard.Reason) {
         let alert = NSAlert()

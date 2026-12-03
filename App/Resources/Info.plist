@@ -30,6 +30,10 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License. Not affiliated with or endorsed by Logitech.</string>
+	<key>GlyoRepositoryURL</key>
+	<string>$(GLYO_REPO_URL)</string>
+	<key>GlyoFeedbackEmail</key>
+	<string>$(GLYO_FEEDBACK_EMAIL)</string>
 	<key>SUFeedURL</key>
 	<string>$(GLYO_FEED_URL)</string>
 	<key>SUPublicEDKey</key>

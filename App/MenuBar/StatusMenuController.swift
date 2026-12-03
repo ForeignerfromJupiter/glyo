@@ -71,6 +71,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(login)
         menu.addItem(action("Settings…", #selector(showSettings), key: ","))
         if Updater.isRunning { menu.addItem(action("Check for Updates…", #selector(checkForUpdates), key: "")) }
+        menu.addItem(action("Request a Feature…", #selector(requestFeature), key: ""))
+        menu.addItem(action("Report a Problem…", #selector(reportProblem), key: ""))
 
         if showDebug { addDebugSection(to: menu) }
 
@@ -181,6 +183,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func showPermissions() { app.showPermissionGuide() }
     @objc private func showSettings() { app.showSettings() }
     @objc private func checkForUpdates() { Updater.checkForUpdates() }
+    @objc private func requestFeature() { app.showFeedback(.feature) }
+    @objc private func reportProblem() { app.showFeedback(.problem) }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func startRecording() {

@@ -343,3 +343,25 @@ Glide is now called **Glyo**. macOS treats it as a new app, so a few things are 
 - [ ] The menu bar menu has **Check for Updates…**.
 - [ ] The GitHub page (README with screenshots), LICENSE and THIRD_PARTY_NOTICES.md read right to you (name, wording, credits).
 - [ ] Later, from now on: keep using the installed copy rather than `make run`, so you're on what other people get.
+
+## 1.0.1
+
+The first update. It's the real test that updates work for everyone on 1.0.0.
+
+### The update itself
+
+- [ ] With the installed Glyo 1.0.0 running, menu bar → **Check for Updates…**. Glyo offers 1.0.1 with its release notes.
+- [ ] **Install Update** downloads it, quits Glyo and reopens it. Settings → General now says "Version 1.0.1 (2)".
+- [ ] Permissions are still on, and scrolling, buttons and the ring work without asking again.
+
+### Request a Feature and Report a Problem
+
+- [ ] The menu bar menu has **Request a Feature…** and **Report a Problem…** under **Check for Updates…**. Settings → General has the same two links.
+- [ ] Each opens a small window. **Send on GitHub** stays grey until you type a few words.
+- [ ] "Include details about this Mac" shows your Glyo and macOS versions, the Mac model and your mice. Untick it and the details go away.
+- [ ] **Send on GitHub** opens the GitHub "new issue" page in your browser with the title, your text and the details filled in, and closes the window. Nothing is sent until you press **Create** there (you can close the page instead).
+- [ ] Once there's a feedback email: **Send by Email** appears and opens a filled-in message in Mail.
+
+### Lighter in the background
+
+- [ ] Nothing to see. Turning a permission off in System Settings still shows the warning in the menu bar within about 15 seconds.

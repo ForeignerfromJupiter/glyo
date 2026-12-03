@@ -20,6 +20,7 @@ final class PermissionMonitor {
     /// Called whenever either permission changes.
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var ticksSinceCheck = 0
 
     init() {
         refresh()
@@ -27,8 +28,16 @@ final class PermissionMonitor {
 
     func startMonitoring() {
         guard timer == nil else { return }
+        // Every second while something is missing, so the guide notices a new grant at once. Once both are
+        // granted, every 15 s is plenty to notice one being taken away (each check is a call to macOS's
+        // privacy service, which used to run 60 times a minute for nothing).
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.ticksSinceCheck += 1
+                guard !self.allGranted || self.ticksSinceCheck >= 15 else { return }
+                self.refresh()
+            }
         }
         timer.tolerance = 0.2
         RunLoop.main.add(timer, forMode: .common)
@@ -36,6 +45,7 @@ final class PermissionMonitor {
     }
 
     func refresh() {
+        ticksSinceCheck = 0
         let ax = AXIsProcessTrusted()
         let im = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
         guard ax != accessibility || im != inputMonitoring else { return }
