@@ -1,0 +1,26 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Glyo</title>
+        <item>
+            <title>1.0.0</title>
+            <pubDate>Thu, 03 Dec 2026 08:57:19 +0530</pubDate>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.0
+
+The first public release.
+
+- Smooth, trackpad-style scrolling for any mouse, with presets and fine tuning.
+- Click, double-click and hold actions for every button, drag gestures, and button + wheel layers.
+- The action ring: hold a button for a ring of actions and app fans around the pointer.
+- Logitech features without Options+: gesture button, SmartShift, thumb wheel, DPI, report rate and battery.
+- Video seek, volume over the player, and row paging in the browser.
+- Profiles per app, mouse and display, with import and export.
+- A one-minute setup for mice Glyo doesn't know yet.
+]]></description>
+            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.0/Glyo-1.0.0.dmg" length="6413687" type="application/octet-stream" sparkle:edSignature="mZ/hMzl36ln91egprH4zx5IxmutElEPF6yC2GymFlhra2L++w2x4jKE/m3Eg+99WNRoBEla1/pgQ9G42iTvpAw=="/>
+        </item>
+    </channel>
+</rss>
