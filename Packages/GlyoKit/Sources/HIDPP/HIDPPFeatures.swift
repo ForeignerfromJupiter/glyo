@@ -195,6 +195,25 @@ public enum HiResWheel {
         public static let highResolution = Mode(rawValue: 1 << 1)
         public static let inverted = Mode(rawValue: 1 << 2)
     }
+
+    /// Event 0, wheelMovement (only while diverted): byte 0 bit 4 = high resolution, bits 0–3 = sampling periods;
+    /// bytes 1–2 = deltaV, big-endian signed (positive = wheel turned away from the user) [L-x2121].
+    public struct Movement: Equatable, Sendable {
+        public var highResolution: Bool
+        public var periods: Int
+        public var deltaV: Int
+
+        public static func parse(_ p: [UInt8]) -> Movement? {
+            guard p.count >= 3 else { return nil }
+            let raw = Int16(bitPattern: UInt16(p[1]) << 8 | UInt16(p[2]))
+            return Movement(highResolution: p[0] & 0x10 != 0, periods: Int(p[0] & 0x0F), deltaV: Int(raw))
+        }
+
+        /// The movement in wheel notches.
+        public func notches(multiplier: Int) -> Double {
+            Double(deltaV) / Double(highResolution ? max(multiplier, 1) : 1)
+        }
+    }
 }
 
 // MARK: - Thumb wheel (0x2150)

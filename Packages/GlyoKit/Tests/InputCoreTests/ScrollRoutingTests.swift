@@ -222,4 +222,66 @@ import Testing
         #expect(wheelTickLines(line: 0, fixed: 0.25) == 0.25, "hi-res fractions are kept")
         #expect(wheelTickLines(line: 0, fixed: .nan) == 0)
     }
+
+    /// A step from a diverted Logitech hi-res wheel (as Glyo posts it): a fraction of a notch, tagged with the mouse.
+    private func hiResStep(_ notches: Double, sender: UInt64 = 0x1_0000_0A3C) -> CGEvent {
+        let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 0, wheel2: 0, wheel3: 0)!
+        e.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: notches)
+        e.setIntegerValueField(.eventSourceUserData, value: DivertedInput.mainWheelUserData(sender: sender))
+        return e
+    }
+
+    @MainActor @Test func hiResWheelStepsAreSmoothed() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        #expect(session.handle(type: .scrollWheel, event: hiResStep(1.0 / 15)) == nil, "Glyo smooths it")
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// Smoothing off for this mouse or app (a game, say): apps get one ordinary tick per whole notch.
+    @MainActor @Test func hiResWheelWithoutSmoothingBecomesWholeTicks() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false, defaultFlags: []))
+        for _ in 0..<14 {
+            #expect(session.handle(type: .scrollWheel, event: hiResStep(1.0 / 15)) == nil, "nothing until a whole notch")
+        }
+        let last = hiResStep(1.0 / 15)
+        let out = session.handle(type: .scrollWheel, event: last)?.takeUnretainedValue()
+        #expect(out === last)
+        #expect(last.getIntegerValueField(.scrollWheelEventDeltaAxis1) == 1)
+        #expect(last.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 10)
+        // The other way: the gathered remainder is dropped, and it takes a full notch again.
+        for _ in 0..<14 { #expect(session.handle(type: .scrollWheel, event: hiResStep(-1.0 / 15)) == nil) }
+        let back = hiResStep(-1.0 / 15)
+        #expect(session.handle(type: .scrollWheel, event: back) != nil)
+        #expect(back.getIntegerValueField(.scrollWheelEventDeltaAxis1) == -1)
+        withExtendedLifetime(publisher) {}
+    }
+
+    @Test func wholeNotchStepGathersFractions() {
+        var gathered = 0.0
+        var steps: [Double] = []
+        for _ in 0..<30 { steps.append(wholeNotchStep(1.0 / 15, gathered: &gathered)) }
+        #expect(steps.filter { $0 != 0 } == [1, 1])
+        #expect(wholeNotchStep(-0.5, gathered: &gathered) == 0)
+        #expect(gathered == -0.5, "a change of direction starts again")
+        #expect(wholeNotchStep(1, gathered: &gathered) == 1, "ordinary ticks still count one each")
+    }
+
+    @Test func hiResTagCarriesTheMouse() {
+        let id: UInt64 = 0x1_0000_0A3C
+        #expect(DivertedInput.mainWheelSender(userData: DivertedInput.mainWheelUserData(sender: id)) == id)
+        #expect(DivertedInput.mainWheelSender(userData: DivertedInput.thumbWheelUserData) == nil)
+        #expect(DivertedInput.mainWheelSender(userData: 0) == nil)
+        #expect(DivertedInput.virtualButtonSender(userData: DivertedInput.mainWheelUserData(sender: id)) == nil)
+    }
 }
+

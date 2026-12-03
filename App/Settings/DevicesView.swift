@@ -282,6 +282,14 @@ private struct LogitechPanel: View {
                         }
                     }
                 }
+                if let hiRes = state.hiRes, hiRes.multiplier > 1 {
+                    EditorToggle("Finer wheel steps (experimental)", isOn: Binding(
+                        get: { settings.hiResWheel == true },
+                        set: { on in update { $0.hiResWheel = on ? true : nil } }))
+                    GroupNote(store.settings.deviceSettings(for: device.id).smoothScrolling
+                              ? "The wheel reports each notch in \(hiRes.multiplier) small steps, so slow scrolling is smoother and more exact. The speed stays the same."
+                              : "Needs smooth scrolling on for this mouse (Scrolling → Per mouse).")
+                }
                 if let dpi = state.dpi, dpi.choices.count > 1 {
                     DPIRow(dpi: dpi) { value in update { $0.dpi = value } }
                 }

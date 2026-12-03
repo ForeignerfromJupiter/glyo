@@ -24,6 +24,10 @@ public final class TapSession: @unchecked Sendable {
     private var adoptedSnapshotBits: UInt64 = 0
     /// The variant (M6 profiles) whose scroll parameters the scroll driver has now.
     private var scrollVariantBits: UInt64 = 0
+    /// Hi-res wheel steps gathered toward a whole notch before they drive a layer (volume, zoom, the ring).
+    private var hiResLayerNotches = 0.0
+    /// The same, for hi-res steps passed on to apps as ordinary ticks.
+    private var hiResPassNotches = 0.0
     private var passThrough = true
     /// The scroll driver, kept alive by `driverOwner` and used through a plain pointer on the hot path.
     private let driverOwner: ScrollDriver?
@@ -167,6 +171,34 @@ public final class TapSession: @unchecked Sendable {
     /// Wheel ticks from a mouse go to the scroll engine and are swallowed (Glyo posts the smooth version).
     /// Trackpads and the Magic Mouse already send phased, continuous scrolling, so they pass through untouched.
     /// A wheel re-posted by software without phases (Logi Options+) counts as a wheel.
+    /// For layers that step once per notch: hi-res steps add up until a whole notch is reached (a change of
+    /// direction starts again). Ordinary wheel ticks pass straight through.
+    @inline(__always)
+    private func layerLines(_ lines: Double, hiRes: Bool) -> Double {
+        if !hiRes { return lines }
+        var gathered = hiResLayerNotches
+        let step = wholeNotchStep(lines, gathered: &gathered)
+        hiResLayerNotches = gathered
+        return step
+    }
+
+    /// A hi-res step that Glyo won't smooth (Glyo or smoothing is off for this app or mouse): apps get an
+    /// ordinary wheel tick once a whole notch has gathered, and nothing before that. Changes the event in place.
+    @inline(__always)
+    private func passHiResAsTick(_ lines: Double, eventBits: UnsafeMutableRawPointer) -> Unmanaged<CGEvent>? {
+        var gathered = hiResPassNotches
+        let step = wholeNotchStep(lines, gathered: &gathered)
+        hiResPassNotches = gathered
+        if step == 0 { return nil }
+        _unsafePerformance {
+            let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
+            e.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: step > 0 ? 1 : -1)
+            e.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: step)
+            e.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: step > 0 ? 10 : -10)
+        }
+        return Unmanaged<CGEvent>.fromOpaque(eventBits)
+    }
+
     @inline(__always)
     private func handleScroll(_ event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
         let passed = Unmanaged.passUnretained(event)
@@ -191,6 +223,14 @@ public final class TapSession: @unchecked Sendable {
             )
         }
         if f.userData == ScrollGestureEvents.glyoEventSourceUserData { return passed }
+        // A diverted Logitech hi-res wheel (Glyo posted it): a fraction of a notch, tagged with its mouse.
+        let hiResSender = DivertedInput.mainWheelSender(userData: f.userData)
+        var fromHiRes = false
+        var taggedSender: UInt64 = 0
+        if let hiResSender {
+            fromHiRes = true
+            taggedSender = hiResSender
+        }
         // Trackpads and the Magic Mouse send continuous scrolling with gesture phases: already smooth, left alone.
         // Logi Options+ (when it has taken over a Logitech wheel) re-posts the wheel as continuous events with
         // no phase at all. Those are wheel ticks in disguise, so they're smoothed like any wheel (bug, Nov 9, 2026).
@@ -208,7 +248,7 @@ public final class TapSession: @unchecked Sendable {
 
         // The action ring is open (M6): the wheel turns its dial or moves its highlight, not the app underneath.
         if shared.ringCapturesWheel.load() != 0 {
-            let lines = wheelTickLines(line: f.lineY, fixed: f.fixedY)
+            let lines = layerLines(wheelTickLines(line: f.lineY, fixed: f.fixedY), hiRes: fromHiRes)
             if lines != 0 {
                 shared.actions.push(ActionMessage(generation: 0, action: 0, layer: ActionMessage.ringScrollLayer,
                                                   direction: lines > 0 ? 1 : -1).packed)
@@ -219,7 +259,9 @@ public final class TapSession: @unchecked Sendable {
         // Profiles for one mouse or one display (M6): pick that variant for this event.
         var variantSender: UInt64 = 0
         if snapshot._withUnsafeGuaranteedRef({ $0.hasVariants }) {
-            if f.userData != DivertedInput.thumbWheelUserData {
+            if fromHiRes {
+                variantSender = taggedSender
+            } else if f.userData != DivertedInput.thumbWheelUserData {
                 if !reposted {
                     variantSender = _unsafePerformance {
                         glyo_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
@@ -230,7 +272,10 @@ public final class TapSession: @unchecked Sendable {
             if let child = snapshot._withUnsafeGuaranteedRef({ $0.variant(sender: sender, x: x, y: y) }) {
                 snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(child)
             }
-            if snapshot._withUnsafeGuaranteedRef({ $0.passThrough }) { return passed }
+            if snapshot._withUnsafeGuaranteedRef({ $0.passThrough }) {
+                if fromHiRes { return passHiResAsTick(wheelTickLines(line: f.lineY, fixed: f.fixedY), eventBits: eventBits) }
+                return passed
+            }
             let bits = UInt64(UInt(bitPattern: snapshot.toOpaque()))
             if bits != scrollVariantBits {
                 scrollVariantBits = bits
@@ -273,7 +318,9 @@ public final class TapSession: @unchecked Sendable {
         if fromThumbWheel { flags = DeviceScrollFlags(rawValue: flags.rawValue & ~UInt8(1 << 2)) }   // reverseHorizontal
         if needsLookup {
             var sender = variantSender
-            if sender == 0 {
+            if fromHiRes {
+                sender = taggedSender
+            } else if sender == 0 {
                 sender = _unsafePerformance {
                     glyo_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue())
                 }
@@ -286,7 +333,7 @@ public final class TapSession: @unchecked Sendable {
 
         // A held button can turn the wheel into a layer (zoom, volume, ...) before normal scrolling.
         if let buttonsRef, snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) {
-            let lines = wheelTickLines(line: f.lineY, fixed: f.fixedY)
+            let lines = layerLines(wheelTickLines(line: f.lineY, fixed: f.fixedY), hiRes: fromHiRes)
             if lines != 0, buttonsRef._withUnsafeGuaranteedRef({ $0.wheel(lines: lines, ticks: ticks) }) { return nil }
         }
 
@@ -295,7 +342,7 @@ public final class TapSession: @unchecked Sendable {
         if !fromThumbWheel, f.lineX == 0, f.fixedX == 0 {
             let region = shared.videoRegion.load()
             if region != 0, videoRegionContains(region, x: Double(f.location.x), y: Double(f.location.y)) {
-                let lines = wheelTickLines(line: f.lineY, fixed: f.fixedY)
+                let lines = layerLines(wheelTickLines(line: f.lineY, fixed: f.fixedY), hiRes: fromHiRes)
                 if lines != 0, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }) {
                     buttonsRef._withUnsafeGuaranteedRef { $0.thumbWheelStep(layer: WheelLayerCode.volume, lines: lines, ticks: ticks) }
                     return nil
@@ -305,6 +352,13 @@ public final class TapSession: @unchecked Sendable {
 
         guard flags.isSmooth, let driverRef, driverRef._withUnsafeGuaranteedRef({ $0.isReady }) else {
             // Smoothing off for this mouse: pass the tick through, flipped if this mouse is reversed.
+            if fromHiRes {
+                guard let tick = passHiResAsTick(wheelTickLines(line: f.lineY, fixed: f.fixedY), eventBits: eventBits) else { return nil }
+                if reverseY {
+                    _unsafePerformance { flipScrollEvent(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue(), y: true, x: false) }
+                }
+                return tick
+            }
             if reverseY || reverseX {
                 _unsafePerformance { flipScrollEvent(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue(), y: reverseY, x: reverseX) }
             }
@@ -313,7 +367,11 @@ public final class TapSession: @unchecked Sendable {
 
         // One event is one tick per axis. Line counts above 1 are macOS's own acceleration, which Glyo
         // replaces with its own curve. A hi-res wheel that reports only fractions keeps its fraction.
-        var linesY = wheelTickLines(line: f.lineY, fixed: f.fixedY) * (reverseY ? -1 : 1)
+        // A hi-res step is part of a notch: the engine counts speed in whole notches.
+        let rawY = wheelTickLines(line: f.lineY, fixed: f.fixedY)
+        var notchY = 1.0
+        if fromHiRes { notchY = rawY < 0 ? -rawY : rawY }
+        var linesY = rawY * (reverseY ? -1 : 1)
         var linesX = wheelTickLines(line: f.lineX, fixed: f.fixedX) * (reverseX ? -1 : 1)
         if linesY == 0 && linesX == 0 { return passed }
 
@@ -340,7 +398,7 @@ public final class TapSession: @unchecked Sendable {
         }
         let postFlags = CGEventFlags(rawValue: outFlags)
         driverRef._withUnsafeGuaranteedRef {
-            $0.input(linesY: linesY, linesX: linesX, ticks: ticks, location: f.location, flags: postFlags)
+            $0.input(linesY: linesY, linesX: linesX, ticks: ticks, location: f.location, flags: postFlags, notchY: notchY)
         }
         return nil
     }
@@ -539,6 +597,25 @@ public final class SnapshotPublisher {
         let adopted = shared.adoptedGeneration.load()
         live.removeAll { $0.generation < adopted }
     }
+}
+
+/// Adds a hi-res step (a fraction of a notch) to `gathered` and returns ±1 once a whole notch is reached, else 0.
+/// A change of direction starts again. For things that move once per notch (layers, plain ticks for apps).
+@inline(__always)
+func wholeNotchStep(_ lines: Double, gathered: inout Double) -> Double {
+    if lines == 0 { return 0 }
+    if lines > 0, gathered < 0 { gathered = 0 }
+    if lines < 0, gathered > 0 { gathered = 0 }
+    gathered += lines
+    if gathered >= 0.999 {
+        gathered = max(gathered - 1, 0)
+        return 1
+    }
+    if gathered <= -0.999 {
+        gathered = min(gathered + 1, 0)
+        return -1
+    }
+    return 0
 }
 
 /// Lines for one wheel event: one tick in the event's direction. A free function rather than a static

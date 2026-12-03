@@ -61,6 +61,10 @@ public struct ScrollEngine: Sendable {
     @usableFromInline var tickVelocityY = 0.0
     @usableFromInline var smoothedRate = 0.0
     @usableFromInline var lastTickTime = -Double.infinity
+    // Speed is measured in whole notches. A hi-res wheel sends fractions of a notch; they gather here until a
+    // whole notch is reached, so 15 small steps count as one notch, not as a wheel spun 15× faster (or a free spin).
+    @usableFromInline var notchProgress = 0.0
+    @usableFromInline var lastNotchTime = -Double.infinity
     @usableFromInline var lastFrameTime: Double?
     @usableFromInline var lastDirectionY = 0.0
     @usableFromInline var lastDirectionX = 0.0
@@ -83,8 +87,10 @@ public struct ScrollEngine: Sendable {
     // MARK: Input
 
     /// One wheel tick (or several, for a large `lines`). `lines` is signed: positive = content moves down.
+    /// `notch` is how much of one wheel notch this event is: 1 for an ordinary wheel, 1/15 for one step of a
+    /// hi-res wheel. `lines` already includes any precision/turbo scaling; `notch` never does.
     @inlinable
-    public mutating func tick(axis: Axis, lines: Double, at time: Double) {
+    public mutating func tick(axis: Axis, lines: Double, at time: Double, notch: Double = 1) {
         guard lines != 0, lines.isFinite, time.isFinite else { return }
         let direction: Double = lines > 0 ? 1 : -1
 
@@ -104,31 +110,43 @@ public struct ScrollEngine: Sendable {
         }
         if axis == .vertical { lastDirectionY = direction } else { lastDirectionX = direction }
 
-        // Tick rate (ticks per second), smoothed so one irregular tick doesn't jolt the curve.
-        let interval = time - lastTickTime
-        let instantRate = interval > 0 && interval < 0.5 ? 1 / interval : 0
-        smoothedRate = smoothedRate == 0 || instantRate == 0 ? instantRate : smoothedRate * 0.5 + instantRate * 0.5
+        // Notch rate (notches per second), smoothed so one irregular notch doesn't jolt the curve. A whole tick is
+        // one notch; hi-res fractions are added up first (a quiet gap starts the count again).
+        let part = notch.isFinite ? min(max(notch, 0.001), 1) : 1
+        if time - lastTickTime > 0.5 { notchProgress = 0 }
+        notchProgress += part
         lastTickTime = time
+        let wholeNotch = notchProgress >= 0.999
+        if wholeNotch {
+            notchProgress = max(notchProgress - 1, 0)
+            let interval = time - lastNotchTime
+            let instantRate = interval > 0 && interval < 0.5 ? 1 / interval : 0
+            smoothedRate = smoothedRate == 0 || instantRate == 0 ? instantRate : smoothedRate * 0.5 + instantRate * 0.5
+            lastNotchTime = time
 
-        // Free-spin detection: a run of very fast ticks.
-        if interval > 0, interval < parameters.freeSpinInterval {
-            fastTickRun += 1
-            if fastTickRun >= parameters.freeSpinTicks { isFlick = true }
-        } else if interval > parameters.freeSpinInterval * 3 {
-            fastTickRun = 0
+            // Free-spin detection: a run of very fast notches.
+            if interval > 0, interval < parameters.freeSpinInterval {
+                fastTickRun += 1
+                if fastTickRun >= parameters.freeSpinTicks { isFlick = true }
+            } else if interval > parameters.freeSpinInterval * 3 {
+                fastTickRun = 0
+            }
         }
 
+        // `lines / part` is the precision/turbo scale (1 when neither is held).
         let distance = parameters.distancePerTick(atRate: smoothedRate) * abs(lines) * direction
-        let wheelVelocity = smoothedRate > 0 ? distance * smoothedRate : 0
-        switch axis {
-        case .vertical:
-            pendingY += distance
-            tickVelocityY = tickVelocityY == 0 ? wheelVelocity : tickVelocityY * 0.6 + wheelVelocity * 0.4
-        case .horizontal:
-            pendingX += distance
-            tickVelocityX = tickVelocityX == 0 ? wheelVelocity : tickVelocityX * 0.6 + wheelVelocity * 0.4
+        if wholeNotch {
+            let wheelVelocity = smoothedRate > 0 ? distance / part * smoothedRate : 0
+            switch axis {
+            case .vertical: tickVelocityY = tickVelocityY == 0 ? wheelVelocity : tickVelocityY * 0.6 + wheelVelocity * 0.4
+            case .horizontal: tickVelocityX = tickVelocityX == 0 ? wheelVelocity : tickVelocityX * 0.6 + wheelVelocity * 0.4
+            }
+            ticksInGesture += 1
         }
-        ticksInGesture += 1
+        switch axis {
+        case .vertical: pendingY += distance
+        case .horizontal: pendingX += distance
+        }
         if phase != .touching {
             phase = .touching
             needsBegan = true
@@ -163,6 +181,7 @@ public struct ScrollEngine: Sendable {
         panVelocityY = panVelocityY * 0.5 + (deltaY / dt) * 0.5
         lastPanTime = time
         lastTickTime = time
+        lastNotchTime = time
     }
 
     /// The pan button was released. It glides on if the hand was still moving.
@@ -175,6 +194,7 @@ public struct ScrollEngine: Sendable {
         tickVelocityY = stillMoving ? panVelocityY : 0
         ticksInGesture = 3
         lastTickTime = -.infinity
+        lastNotchTime = -.infinity
     }
 
     // MARK: Output
@@ -284,6 +304,7 @@ public struct ScrollEngine: Sendable {
         tickVelocityX = 0
         tickVelocityY = 0
         smoothedRate = 0
+        notchProgress = 0
         ticksInGesture = 0
         fastTickRun = 0
         isFlick = false

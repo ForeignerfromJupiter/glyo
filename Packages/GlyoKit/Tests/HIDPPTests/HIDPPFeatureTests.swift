@@ -126,4 +126,19 @@ struct HIDPPFeatureTests {
             }
         }
     }
+
+    @Test func hiResWheelMovementIsSignedAndScaled() throws {
+        // High resolution, 1 period, deltaV +15 (one notch away from the user).
+        let up = try #require(HiResWheel.Movement.parse([0x11, 0x00, 0x0F]))
+        #expect(up.highResolution && up.periods == 1 && up.deltaV == 15)
+        #expect(up.notches(multiplier: 15) == 1)
+        // deltaV -1 (0xFFFF): one fifteenth of a notch toward the user.
+        let down = try #require(HiResWheel.Movement.parse([0x11, 0xFF, 0xFF]))
+        #expect(down.deltaV == -1)
+        #expect(abs(down.notches(multiplier: 15) + 1.0 / 15) < 1e-9)
+        // Low resolution: deltaV is already in notches.
+        #expect(HiResWheel.Movement.parse([0x01, 0x00, 0x02])?.notches(multiplier: 15) == 2)
+        #expect(HiResWheel.Movement.parse([0x11, 0x00]) == nil)
+    }
 }
+

@@ -23,7 +23,8 @@ public struct LogitechSettings: Codable, Equatable, Hashable, Sendable {
     public var smartShiftThreshold: Int?
     /// Ratchet strength on mice with SmartShift torque (0x2111), 1...100.
     public var smartShiftTorque: Int?
-    /// High-resolution wheel reports (0x2121).
+    /// Finer wheel steps (0x2121, off by default): the wheel reports each notch in small steps (15 on the MX
+    /// Master 3S), which Glyo turns into smooth scrolling at the normal speed.
     public var hiResWheel: Bool?
     /// Pointer resolution.
     public var dpi: Int?
@@ -95,6 +96,22 @@ public enum DivertedInput {
     public static func buttonUserData(sender: UInt64) -> Int64 {
         guard sender != 0, sender & ~senderMask == 0 else { return buttonUserData }
         return (senderButtonTag << 48) | Int64(bitPattern: sender)
+    }
+
+    /// Vertical wheel steps made from a diverted hi-res wheel (0x2121): "VW" in the top 16 bits, the mouse's
+    /// sender ID in the low 48. Each event is at most one notch, as a fraction in the fixed-point delta.
+    public static let mainWheelTag: Int64 = 0x5657
+
+    @inlinable
+    public static func mainWheelUserData(sender: UInt64) -> Int64 {
+        (mainWheelTag << 48) | Int64(bitPattern: sender & senderMask)
+    }
+
+    /// For a hi-res wheel step's tag: the sending mouse (0 when unknown). Nil when it isn't one. RT-safe.
+    @inlinable
+    public static func mainWheelSender(userData: Int64) -> UInt64? {
+        guard userData >> 48 == mainWheelTag else { return nil }
+        return UInt64(bitPattern: userData) & senderMask
     }
 
     /// For a virtual button event's tag: the sending mouse (0 when unknown). Nil when it isn't a virtual button.

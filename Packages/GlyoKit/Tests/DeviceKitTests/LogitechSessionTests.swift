@@ -258,4 +258,49 @@ struct LogitechSessionTests {
         #expect(LogitechProber.groupingKey(forSessionID: LogitechProber.slotID("abc", 1)) == "abc")
         #expect(LogitechProber.groupingKey(forSessionID: "name-slotted") == "name-slotted", "only a numeric slot suffix")
     }
+
+    /// Finer wheel steps: the main wheel (0x2121, index 0x0F on the recorded MX) is diverted in high resolution,
+    /// listed in the crash note first, and given back in normal resolution.
+    @Test func finerWheelStepsDivertTheMainWheelAndGiveItBack() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir)
+        let backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        #expect(session.state.hiRes?.multiplier == 15)
+
+        var journalAtDivert: DivertJournal.Entry?
+        device.onSend = { report in
+            // setWheelMode (index 0x0F, function 2) with the divert bit.
+            if report[2] == 0x0F, report[3] >> 4 == 2, report[4] & 0x01 != 0 { journalAtDivert = journal.entry(for: "mx") }
+        }
+        session.apply(LogitechDesired(divertMainWheel: true), journal: journal, backups: backups)
+        #expect(containsRequest(device.sent, [0xFF, 0x0F, 0x2A, 0x03]), "divert + high resolution")
+        #expect(journalAtDivert?.mainWheel == true, "in the crash note before the divert")
+        #expect(session.state.hiRes?.enabled == true)
+
+        session.apply(LogitechDesired(), journal: journal, backups: backups)
+        #expect(containsRequest(device.sent, [0xFF, 0x0F, 0x2A, 0x00]), "back to macOS, normal resolution")
+        #expect(journal.entry(for: "mx") == nil)
+    }
+
+    @Test func aMainWheelLeftDivertedByACrashIsGivenBack() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        DivertJournal(directory: dir).set(.init(mainWheel: true), for: "mx")
+        let journal = DivertJournal(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: LogitechBackupStore(directory: dir))
+        #expect(containsRequest(device.sent, [0xFF, 0x0F, 0x2A, 0x00]))
+        #expect(journal.entry(for: "mx") == nil)
+    }
+
+    @Test func olderCrashNotesWithoutTheMainWheelStillLoad() throws {
+        let dir = tempDirectory()
+        let url = dir.appendingPathComponent("diverts-active.json")
+        try Data(#"{"mx":{"controls":[195],"thumbWheel":false}}"#.utf8).write(to: url)
+        #expect(DivertJournal(directory: dir).entry(for: "mx")?.controls == [0x00C3])
+    }
 }
+

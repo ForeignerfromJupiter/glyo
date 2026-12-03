@@ -399,8 +399,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             let thumb = !s.binding(for: VirtualButton.thumbTouch).isEmpty || s.thumbWheel != nil || previewing
-            let wanted = LogitechDesired(settings: s.logitech(for: device.id), divert: divert, divertThumbWheel: thumb,
-                                         reverseThumbWheel: s.deviceSettings(for: device.id).reverseHorizontal)
+            let logitech = s.logitech(for: device.id)
+            // Finer wheel steps only while Glyo smooths this mouse: the steps are fractions only Glyo understands.
+            let finerWheel = logitech.hiResWheel == true && s.deviceSettings(for: device.id).smoothScrolling
+            let wanted = LogitechDesired(settings: logitech, divert: divert, divertThumbWheel: thumb,
+                                         reverseThumbWheel: s.deviceSettings(for: device.id).reverseHorizontal,
+                                         divertMainWheel: finerWheel)
             // Logi Options+ owns the mouse: hands off entirely. Safe mode writes nothing; a pause only gives the buttons back.
             if optionsDetector.isRunning {
                 desired[device.id] = .handsOff

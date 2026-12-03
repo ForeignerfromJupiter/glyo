@@ -15,12 +15,13 @@ struct Simulation {
     }
 
     /// Runs frames until `until`, delivering each tick at its time.
-    mutating func run(ticks: [(time: Double, lines: Double)], axis: ScrollEngine.Axis = .vertical, until end: Double) {
+    mutating func run(ticks: [(time: Double, lines: Double)], axis: ScrollEngine.Axis = .vertical, until end: Double,
+                      notch: Double = 1) {
         var pending = ticks.sorted { $0.time < $1.time }[...]
         while time < end {
             time += 1 / hz
             while let next = pending.first, next.time <= time {
-                engine.tick(axis: axis, lines: next.lines, at: next.time)
+                engine.tick(axis: axis, lines: next.lines, at: next.time, notch: notch)
                 pending = pending.dropFirst()
             }
             let out = engine.frame(at: time)
@@ -264,3 +265,48 @@ func ticks(_ count: Int, every interval: Double, from start: Double = 0.01, line
         #expect(frames.allSatisfy { $0.deltaX >= 0 })
     }
 }
+
+/// A hi-res wheel (Logitech 0x2121) reports each notch as 15 small steps. They must feel like the notches they
+/// add up to, not like a wheel spun 15 times faster.
+@Suite struct HiResWheelTests {
+    /// `notches` notches, `interval` seconds apart, each split into `parts` evenly spaced steps.
+    func hiRes(_ notches: Int, every interval: Double, parts: Int = 15) -> [(time: Double, lines: Double)] {
+        (0..<(notches * parts)).map { (0.01 + Double($0) * interval / Double(parts), 1 / Double(parts)) }
+    }
+
+    @Test func slowHiResScrollingMatchesWholeNotches() {
+        var whole = Simulation()
+        whole.run(ticks: ticks(5, every: 0.25), until: 3.0)
+        var fine = Simulation()
+        fine.run(ticks: hiRes(5, every: 0.25), until: 3.0, notch: 1.0 / 15)
+        #expect(abs(fine.totalY - whole.totalY) < whole.totalY * 0.05, "hi-res \(fine.totalY) vs whole \(whole.totalY)")
+        #expect(fine.momentumFrames.isEmpty, "slow scrolling never glides")
+    }
+
+    @Test func oneQuickNotchIsNotAFreeSpin() {
+        var sim = Simulation()
+        sim.run(ticks: hiRes(1, every: 0.1), until: 2.0, notch: 1.0 / 15)
+        #expect(sim.engine.isFlick == false)
+        #expect(sim.momentumFrames.isEmpty, "one notch, however finely reported, doesn't glide")
+        #expect(abs(sim.totalY - ScrollParameters.natural.baseDistance) < ScrollParameters.natural.baseDistance * 0.1)
+    }
+
+    @Test func fastHiResSpinStillGlides() {
+        var whole = Simulation()
+        whole.run(ticks: ticks(12, every: 0.03), until: 4.0)
+        var fine = Simulation()
+        fine.run(ticks: hiRes(12, every: 0.03), until: 4.0, notch: 1.0 / 15)
+        #expect(!fine.momentumFrames.isEmpty)
+        #expect(abs(fine.totalY - whole.totalY) < whole.totalY * 0.15, "hi-res \(fine.totalY) vs whole \(whole.totalY)")
+    }
+
+    /// Precision (×0.3) scales the distance of ordinary ticks; it must not be mistaken for hi-res fractions.
+    @Test func precisionScalingKeepsWholeNotchTiming() {
+        var plain = Simulation()
+        plain.run(ticks: ticks(12, every: 0.03), until: 4.0)
+        var precise = Simulation()
+        precise.run(ticks: ticks(12, every: 0.03, lines: 0.3), until: 4.0)
+        #expect(abs(precise.totalY - plain.totalY * 0.3) < plain.totalY * 0.3 * 0.02)
+    }
+}
+

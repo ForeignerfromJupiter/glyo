@@ -10,15 +10,19 @@ public struct LogitechDesired: Equatable, Sendable {
     public var divert: [UInt16: Bool]
     public var divertThumbWheel: Bool
     public var reverseThumbWheel: Bool
+    /// Take over the main wheel in high resolution ("finer wheel steps", off by default). Only while Glyo smooths
+    /// this mouse's scrolling: the steps are fractions of a notch, which only Glyo's scroll engine understands.
+    public var divertMainWheel: Bool
     /// Logi Options+ is managing the mouse: write nothing at all (no diverts, no releases, no settings).
     public var standAside = false
 
     public init(settings: LogitechSettings = LogitechSettings(), divert: [UInt16: Bool] = [:],
-                divertThumbWheel: Bool = false, reverseThumbWheel: Bool = false) {
+                divertThumbWheel: Bool = false, reverseThumbWheel: Bool = false, divertMainWheel: Bool = false) {
         self.settings = settings
         self.divert = divert
         self.divertThumbWheel = divertThumbWheel
         self.reverseThumbWheel = reverseThumbWheel
+        self.divertMainWheel = divertMainWheel
     }
 
     /// Hands everything back to the mouse but keeps hardware settings as they are.
@@ -60,6 +64,8 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     private var unifiedHasPercent = false
     private var diverted: [UInt16: Bool] = [:]
     private var thumbDiverted = false
+    /// The main wheel is diverted in high resolution ("finer wheel steps").
+    private var mainWheelDiverted = false
     private var applied: LogitechDesired?
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "logitech")
 
@@ -119,6 +125,7 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
             c.unifiedHasPercent = unifiedHasPercent
             c.wirelessIndex = index[HIDPPFeature.wirelessStatus.rawValue]
             c.hiResIndex = index[HIDPPFeature.hiResWheel.rawValue]
+            c.hiResMultiplier = state.hiRes?.multiplier ?? 1
             if let info = thumbInfo, info.nativeResolution > 0 {
                 c.thumbUnitsPerStep = max(Int(info.divertedResolution / info.nativeResolution), 1)
             }
@@ -138,6 +145,7 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
                 try? endpoint.setThumbWheelReporting(index: i, divert: false, invert: thumbInverted)
                 thumbDiverted = false
             }
+            if leftover.mainWheel == true { setMainWheel(diverted: false) }
             journal.set(DivertJournal.Entry(), for: id)
         }
         publishControls()
@@ -166,6 +174,8 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     func forgetDiverts() {
         diverted = [:]
         thumbDiverted = false
+        mainWheelDiverted = false
+        router.configure { $0.mainWheelDiverted = false }
         applied = nil
         router.releaseAll()
         publishControls()
@@ -222,6 +232,8 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
             // just forgets what it held, without writing anything to the mouse.
             diverted = [:]
             thumbDiverted = false
+            mainWheelDiverted = false
+            router.configure { $0.mainWheelDiverted = false }
             router.releaseAll()
             journal.set(DivertJournal.Entry(), for: id)
             applied = desired
@@ -327,10 +339,12 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
             }
         }
         let wantThumb = desired.divertThumbWheel && thumbIndex != nil
+        let wantMain = desired.divertMainWheel && index[HIDPPFeature.hiResWheel.rawValue] != nil && state.hiRes != nil
 
         // Upgrade 2: the note lists everything that's diverted now or about to be, before any divert happens.
         let union = Set(want.keys).union(diverted.keys)
-        journal.set(DivertJournal.Entry(controls: union.sorted(), thumbWheel: wantThumb || thumbDiverted), for: id)
+        journal.set(DivertJournal.Entry(controls: union.sorted(), thumbWheel: wantThumb || thumbDiverted,
+                                        mainWheel: wantMain || mainWheelDiverted), for: id)
 
         router.configure { c in
             var sign: Int32 = (thumbInfo?.positiveIsForward ?? true) ? -1 : 1
@@ -364,9 +378,31 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
                 state.problem = "Couldn't take over the thumb wheel (\(error))."
             }
         }
+        if wantMain != mainWheelDiverted { setMainWheel(diverted: wantMain) }
         if diverted.isEmpty, !thumbDiverted { router.releaseAll() }
-        journal.set(DivertJournal.Entry(controls: diverted.keys.sorted(), thumbWheel: thumbDiverted), for: id)
+        journal.set(DivertJournal.Entry(controls: diverted.keys.sorted(), thumbWheel: thumbDiverted,
+                                        mainWheel: mainWheelDiverted), for: id)
         publishControls()
+    }
+
+    /// Diverts the main wheel in high resolution, or gives it back to macOS in normal resolution. The mouse's
+    /// own invert bit is kept. While diverted, the wheel's movement arrives only over HID++ (`SessionInputRouter`).
+    private func setMainWheel(diverted on: Bool) {
+        guard let i = index[HIDPPFeature.hiResWheel.rawValue] else { return }
+        let current = (try? endpoint.hiResMode(index: i)) ?? []
+        var mode = current.intersection(.inverted)
+        if on { mode.formUnion([.divert, .highResolution]) }
+        // Route first when taking over (so no movement is lost), and stop routing only after giving it back.
+        if on { router.configure { $0.mainWheelDiverted = true } }
+        do {
+            try endpoint.setHiResMode(index: i, mode)
+            mainWheelDiverted = on
+            state.hiRes?.enabled = on
+            log.info("\(self.id, privacy: .public): main wheel \(on ? "diverted in high resolution" : "back to normal", privacy: .public)")
+        } catch {
+            state.problem = on ? "Couldn't switch on finer wheel steps (\(error))." : "Couldn't give the wheel back (\(error))."
+        }
+        if !mainWheelDiverted { router.configure { $0.mainWheelDiverted = false } }
     }
 
     private func publishControls() {

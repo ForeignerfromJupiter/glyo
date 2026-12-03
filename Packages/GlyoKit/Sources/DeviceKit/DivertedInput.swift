@@ -30,6 +30,16 @@ enum DivertedEventPoster {
         event.post(tap: .cghidEventTap)
     }
 
+    /// Part of a notch (at most one) from the diverted hi-res main wheel, as a vertical line scroll with the
+    /// fraction in the fixed-point delta. Positive = content moves down, like any wheel event.
+    static func mainWheelStep(_ notches: Double, sender: UInt64) {
+        guard notches != 0, let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
+                                               wheel1: 0, wheel2: 0, wheel3: 0) else { return }
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: notches)
+        event.setIntegerValueField(.eventSourceUserData, value: DivertedInput.mainWheelUserData(sender: sender))
+        event.post(tap: .cghidEventTap)
+    }
+
     /// One horizontal wheel step from the thumb wheel. If Glyo's tap is ever out of the way, this is
     /// still a normal sideways scroll, so nothing breaks.
     static func thumbWheelStep(_ direction: Int32) {
@@ -57,6 +67,10 @@ final class SessionInputRouter: @unchecked Sendable {
         var thumbSign: Int32 = -1
         /// The mouse's sender ID (from DeviceMonitor), so per-mouse profiles reach its virtual buttons. 0: unknown.
         var senderID: UInt64 = 0
+        /// The main wheel is diverted in high resolution; its movement becomes `mainWheelStep`s.
+        var mainWheelDiverted = false
+        /// Hi-res counts per notch (0x2121 capability).
+        var hiResMultiplier = 1
     }
 
     private let lock = NSLock()
@@ -145,6 +159,23 @@ final class SessionInputRouter: @unchecked Sendable {
             onReconnect?()
             return true
         }
+        if index == c.hiResIndex, event == 0 {
+            guard c.mainWheelDiverted, let move = HiResWheel.Movement.parse(Array(p)) else { return true }
+            // Away from the user scrolls up with traditional scrolling; macOS's "natural" setting flips it.
+            // (Posted events skip the system's own flip, so Glyo applies it here.)
+            let natural = UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
+            var remaining = move.notches(multiplier: c.hiResMultiplier) * (natural ? -1 : 1)
+            // At most one notch per event, so the scroll engine counts notches right; at most 8 per report.
+            var sent = 0
+            while remaining != 0, sent < 8 {
+                let part = remaining > 0 ? min(remaining, 1) : max(remaining, -1)
+                DivertedEventPoster.mainWheelStep(part, sender: c.senderID)
+                remaining -= part
+                sent += 1
+            }
+            onActivity?()
+            return true
+        }
         if index == c.hiResIndex, event == 1 {
             onWheelModeChanged?()
             return true
@@ -159,7 +190,9 @@ final class DivertJournal: @unchecked Sendable {
     struct Entry: Codable, Equatable {
         var controls: [UInt16] = []
         var thumbWheel = false
-        var isEmpty: Bool { controls.isEmpty && !thumbWheel }
+        /// The main wheel was diverted in high resolution. Optional so older notes (without it) still decode.
+        var mainWheel: Bool?
+        var isEmpty: Bool { controls.isEmpty && !thumbWheel && mainWheel != true }
     }
 
     private let url: URL

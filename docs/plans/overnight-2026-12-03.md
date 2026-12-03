@@ -6,6 +6,7 @@ Ashik asked (Dec 3, 23:00 IST) for this list to be worked through while he sleep
 
 - The usage limit paused work from about 23:40 to 01:35; the check-in picked it up again.
 - **Logitech buttons now follow per-mouse profiles.** Before, a profile for one mouse never reached its Logitech buttons (gesture button, thumb-wheel touch, other diverted buttons): they always used the global settings. Now each one carries the mouse it came from. Covered by new tests; **not yet tried on the real mouse** (my test copy has no permissions while yours is installed). To try: make a profile for your MX Master 3S, give its gesture button a different action there, and press it.
+- **Finer wheel steps (hi-res wheel), off by default.** Settings → Devices → your MX → Logitech hardware → "Finer wheel steps (experimental)". The wheel then reports each notch in 15 small steps, and Glyo's scroll engine counts speed in whole notches, so it's smoother at the same speed (not 15× faster). Volume/zoom layers and apps where Glyo is off still get one step per notch. Covered by tests; **not yet felt on the real wheel.** To try: switch it on, scroll slowly and quickly in a long page, try a flick, try the wheel over a video (volume), then switch it off. If the direction is backwards, tell me (Glyo applies your natural-scrolling setting itself here).
 - **Homebrew works.** `brew install --cask foreignerfromjupiter/glyo/glyo` installs 1.0.1 (tested into a scratch folder, then removed; your installed Glyo was untouched apart from being quit and reopened). The tap is a new public repo, `ForeignerfromJupiter/homebrew-glyo`; `brew audit` and `brew livecheck` pass. The README's new Homebrew line is committed locally and goes live when you push.
 
 ## Rules for tonight
@@ -23,10 +24,11 @@ Ashik asked (Dec 3, 23:00 IST) for this list to be worked through while he sleep
 |---|---|---|
 | 1 | Homebrew: `brew install --cask` through a tap | done (b81d347) |
 | 2 | Per-mouse settings reach Logitech extra buttons (today they ignore device profiles: sender 0) | done, needs your test (see report) |
-| 3 | Hi-res wheel mode, normalised per device so it doesn't scroll ~15× too fast (off by default) | todo |
+| 3 | Hi-res wheel mode, normalised per device so it doesn't scroll ~15× too fast (off by default) | done, needs your test |
 | 4 | "Natural" feels like the trackpad: calibration tool, ready for Ashik's trackpad recording | todo |
 | 5 | Spaces swipe that follows the hand (dock-swipe emulation, off by default, ⌃←/⌃→ fallback stays) | todo |
 | 6 | Launch post drafts (Show HN, r/macapps), not posted | todo |
+| 7 | Pointer speed and acceleration curves, in depth (Ashik, Dec 4 01:50) | todo |
 
 ### 1. Homebrew
 
@@ -60,3 +62,19 @@ Public facts only (Apple headers, LinearMouse MIT sources, public write-ups). Li
 ### 6. Launch posts
 
 `docs/launch/show-hn.md` and `docs/launch/r-macapps.md`: plain, honest drafts with what Glyo does, what's different, privacy, open source, the download and Homebrew links. Not posted.
+
+### 7. Pointer speed and acceleration curves
+
+Ashik's ask (Dec 4): handle pointer speed and acceleration "slowly and steadily", in more depth than today.
+- **Never from Mac Mouse Fix** (its license allows ideas only; don't open its files or reuse its numbers). LinearMouse's pointer files are MMF-inspired: ask Ashik before copying any (CLAUDE.md).
+- Sources: libinput's pointer acceleration docs and code (MIT: flat, adaptive, custom curves), Apple's published IOHIDFamily acceleration behaviour, and our own measurements.
+- First step tonight (if time): read what Glyo does today, write `docs/pointer-acceleration.md` with the approach, settings and how we'll measure. Build only with tests; any change to how the pointer feels ships off by default.
+
+## Proposals for Ashik to pick from (not building until he chooses 3–4)
+
+1. Fix a double-clicking mouse (click debounce for worn switches).
+2. Windows-style middle-click autoscroll.
+3. Precision hold for any mouse (hold a button: the pointer slows for pixel work).
+4. Snap windows with a mouse gesture (hold a button, flick to tile).
+5. Low-battery warnings for mice.
+
