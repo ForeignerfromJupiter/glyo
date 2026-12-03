@@ -1,5 +1,5 @@
 import DeviceKit
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// The pop-out editor for one control, shown right next to its card on the mouse drawing (Settings → Buttons).
@@ -220,7 +220,7 @@ struct ButtonEditor: View {
         case VirtualButton.modeShift:
             "Giving this button a click action replaces its usual job, switching the wheel between ratchet and free-spin. To keep that, pick Logitech → Switch ratchet / free-spin."
         case VirtualButton.gesture:
-            "Glide takes this button over only while it has an action, and gives it back when Glide pauses or quits."
+            "Glyo takes this button over only while it has an action, and gives it back when Glyo pauses or quits."
         case VirtualButton.thumbTouch:
             "The MX Master senses your thumb on the thumb wheel. Pick Zoom, for example, then rest your thumb there and scroll to zoom."
         default:
@@ -237,7 +237,7 @@ struct ButtonEditor: View {
         }
     }
 
-    private func field(_ keyPath: WritableKeyPath<ButtonBinding, GlideAction?>) -> Binding<GlideAction?> {
+    private func field(_ keyPath: WritableKeyPath<ButtonBinding, GlyoAction?>) -> Binding<GlyoAction?> {
         Binding(get: { binding[keyPath: keyPath] },
                 set: { value in store.updateButton(number) { $0[keyPath: keyPath] = value } })
     }
@@ -330,10 +330,10 @@ struct EditorGroup<Content: View>: View {
 
 /// The four drag directions as a cross, each one a menu: tap a direction to pick what it does.
 private struct GestureCross: View {
-    let up: Binding<GlideAction?>
-    let down: Binding<GlideAction?>
-    let left: Binding<GlideAction?>
-    let right: Binding<GlideAction?>
+    let up: Binding<GlyoAction?>
+    let down: Binding<GlyoAction?>
+    let left: Binding<GlyoAction?>
+    let right: Binding<GlyoAction?>
 
     var body: some View {
         Grid(horizontalSpacing: 6, verticalSpacing: 6) {
@@ -359,7 +359,7 @@ private struct GestureCross: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func cell(_ action: Binding<GlideAction?>, arrow: String, name: String) -> some View {
+    private func cell(_ action: Binding<GlyoAction?>, arrow: String, name: String) -> some View {
         // macOS draws a menu's label from its text and icon only, so the tile look goes on the outside.
         ActionMenu(action: action, noneTitle: "Nothing") {
             Label(action.wrappedValue?.title ?? "Nothing", systemImage: arrow)

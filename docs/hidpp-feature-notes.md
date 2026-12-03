@@ -106,7 +106,7 @@ MX Master 3S reports **V5**, MX Master 4 V6 [Solaar dump]. The public Logitech d
 | --- | --- | --- | --- |
 | 0 | 0x0001 | divert | Temporary divert (events go to HID++ event 0) [L-x1b04] |
 | 1 | 0x0002 | dvalid | Set only [L-x1b04] |
-| 2 | 0x0004 | persist | Persistent divert (survives reset; Glide must never use it) [L-x1b04] |
+| 2 | 0x0004 | persist | Persistent divert (survives reset; Glyo must never use it) [L-x1b04] |
 | 3 | 0x0008 | pvalid | [L-x1b04] |
 | 4 | 0x0010 | rawXY | Divert the control **and** raw mouse motion while it is held [L-x1b04] |
 | 5 | 0x0020 | rvalid | [L-x1b04] |
@@ -131,7 +131,7 @@ MX Master 3S reports **V5**, MX Master 4 V6 [Solaar dump]. The public Logitech d
 | 2 | analyticsKeyEvents | Exists (address 0x20) [Solaar, confirm]. Layout unknown |
 | ? | raw wheel | Layout and event number unknown |
 
-**Cursor while rawXY is diverted:** the doc says all raw mouse motion goes to software while the control is held. So the cursor stops moving and Glide receives dx/dy instead. Normal motion comes back on release [L-x1b04]. This is the MX "gesture button" model. Whether forceRawXY diverts motion *without* a press is unconfirmed.
+**Cursor while rawXY is diverted:** the doc says all raw mouse motion goes to software while the control is held. So the cursor stops moving and Glyo receives dx/dy instead. Normal motion comes back on release [L-x1b04]. This is the MX "gesture button" model. Whether forceRawXY diverts motion *without* a press is unconfirmed.
 
 **Known CIDs**
 
@@ -203,7 +203,7 @@ MX Master 3S: V1, multiplier **15**, hasInvert, hasSwitch [Solaar dump].
 - No "valid" bits: set writes all three. Read-modify-write (LinearMouse does this) [LM HiResWheel.swift].
 - The capability layout for v1 may add a "ratchets per rotation" byte. Not in v0 doc, and logiops reads only bytes 0–1 [logiops, confirm]. Unconfirmed.
 - Resolution applies to both native HID and diverted output. **Invert applies only to native HID**, never to HID++ events [L-x2121].
-- **Divert (target = 1)** stops native wheel reports. If Glide dies with it set, the wheel is dead until reset/reconnect. Put it on the crash-safe divert list.
+- **Divert (target = 1)** stops native wheel reports. If Glyo dies with it set, the wheel is dead until reset/reconnect. Put it on the crash-safe divert list.
 
 **Events**
 
@@ -365,7 +365,7 @@ Feature indexes are per device and per firmware. Always look them up with getFea
 | 12–25 | Internal/hidden (0x1802, 0x1803, 0x1806, 0x1811, 0x1805, 0x1830, 0x1890, 0x1DF3, 0x1E00, 0x1EB0, 0x1861, 0x18B1, 0x1E22, 0x1801) | — |
 | 26 | **0x2201 Adjustable DPI** | 1 |
 
-**G304 has no 0x1B04, 0x2121, 0x2110 or 0x1004.** Its buttons can't be diverted over HID++. Glide handles them with the normal event tap (they're plain HID buttons 1–5). DPI and report rate are the only useful HID++ writes, and both may need host mode (0x8100).
+**G304 has no 0x1B04, 0x2121, 0x2110 or 0x1004.** Its buttons can't be diverted over HID++. Glyo handles them with the normal event tap (they're plain HID buttons 1–5). DPI and report rate are the only useful HID++ writes, and both may need host mode (0x8100).
 
 ---
 
@@ -387,7 +387,7 @@ Feature indexes are per device and per firmware. Always look them up with getFea
 
 ## Verified live on Ashik's MX Master 3S (Bluetooth, Nov 9, 2026)
 
-Captured by Glide (`Tests/DeviceKitTests/Fixtures/mx-master-3s-bluetooth-m4.json`). Logi Options+ was still running at the time.
+Captured by Glyo (`Tests/DeviceKitTests/Fixtures/mx-master-3s-bluetooth-m4.json`). Logi Options+ was still running at the time.
 
 - Long reports (0x11) work over Bluetooth; HID++ 4.5; 36 features.
 - **SmartShift is 0x2110** (no 0x2111) on this firmware: ratchet, autoDisengage 12, default 10. (Resolves uncertain item 1.)

@@ -1,4 +1,4 @@
-// Turns a line drawing (light lines on a dark background, PNG) into vector art for Glide's mouse diagrams.
+// Turns a line drawing (light lines on a dark background, PNG) into vector art for Glyo's mouse diagrams.
 //
 //   swift scripts/vectorize-line-art.swift <in.png> <out.json> [debug.png] [gap]
 //
@@ -9,7 +9,7 @@
 //   outline:  the outer silhouette
 // The debug PNG shows each region's number, so regions can be named by hand (see scripts/mouse-art/*.labels.json).
 //
-// Written for Glide (MIT). Standard image-processing steps only: threshold, Zhang-Suen thinning,
+// Written for Glyo (MIT). Standard image-processing steps only: threshold, Zhang-Suen thinning,
 // polyline tracing, Ramer-Douglas-Peucker simplification, flood-fill regions, Moore boundary tracing.
 
 import AppKit

@@ -19,7 +19,7 @@ enum PerformanceSampler {
         return (cpu - lastCPU) / wall * 100
     }
 
-    /// Memory macOS charges to Glide (the "Memory" column in Activity Monitor), in MB.
+    /// Memory macOS charges to Glyo (the "Memory" column in Activity Monitor), in MB.
     static func memoryMB() -> Double {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)

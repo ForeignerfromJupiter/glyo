@@ -1,5 +1,5 @@
 import AppKit
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// One bubble on the live ring. Built from the saved ring when it opens, so smart groups (what's under the
@@ -13,7 +13,7 @@ struct RingItem: Identifiable {
     }
 
     enum Kind {
-        case action(GlideAction)
+        case action(GlyoAction)
         /// Opens another ring, with Back in the middle.
         case group(title: String, items: [RingItem?])
         /// Something only the live ring can do (paste a clipboard entry, tile a window).
@@ -72,12 +72,12 @@ enum RingTint {
 
 extension RingItem {
     /// A bubble for a saved action.
-    static func from(_ action: GlideAction) -> RingItem {
+    static func from(_ action: GlyoAction) -> RingItem {
         RingItem(title: title(for: action), icon: icon(for: action), tint: tint(for: action), kind: .action(action))
     }
 
     /// Apps show their own name ("Brave Browser"), not "Open Brave Browser".
-    static func title(for action: GlideAction) -> String {
+    static func title(for action: GlyoAction) -> String {
         if case let .openApp(path) = action { return appName(path) }
         return action.title
     }
@@ -100,7 +100,7 @@ extension RingItem {
         }
     }
 
-    static func icon(for action: GlideAction) -> Icon {
+    static func icon(for action: GlyoAction) -> Icon {
         switch action {
         case let .keyboardShortcut(s): .text(s.displayString)
         case let .openApp(path): .image(NSWorkspace.shared.icon(forFile: path))
@@ -108,7 +108,7 @@ extension RingItem {
         }
     }
 
-    static func tint(for action: GlideAction) -> RingTint {
+    static func tint(for action: GlyoAction) -> RingTint {
         switch action {
         case .keyboardShortcut: .shortcut
         case let .system(a):

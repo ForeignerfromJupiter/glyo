@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// "What's happening right now": the last few things the mouse did and what Glide did about them.
+/// "What's happening right now": the last few things the mouse did and what Glyo did about them.
 struct LiveActivityView: View {
     let live: LiveInput
-    var emptyText = "Press a button or turn a wheel. What the mouse sends, and what Glide does with it, shows up here."
+    var emptyText = "Press a button or turn a wheel. What the mouse sends, and what Glyo does with it, shows up here."
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

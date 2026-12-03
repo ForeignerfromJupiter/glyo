@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""Generates Glide device files from libratbag's device list (MIT, see THIRD_PARTY_NOTICES.md).
+"""Generates Glyo device files from libratbag's device list (MIT, see THIRD_PARTY_NOTICES.md).
 
 Usage: scripts/import-libratbag.py <path to libratbag clone>
 
@@ -11,7 +11,7 @@ import configparser, json, pathlib, re, subprocess, sys
 
 repo = pathlib.Path(sys.argv[1]).resolve()
 commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-resources = pathlib.Path(__file__).resolve().parent.parent / "Packages/GlideKit/Sources/DeviceDatabase/Resources"
+resources = pathlib.Path(__file__).resolve().parent.parent / "Packages/GlyoKit/Sources/DeviceDatabase/Resources"
 curated_dir = resources / "devices"
 out_dir = curated_dir / "libratbag"
 out_dir.mkdir(parents=True, exist_ok=True)

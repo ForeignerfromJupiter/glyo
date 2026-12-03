@@ -1,0 +1,63 @@
+import AppKit
+import Sparkle
+import os
+
+/// Automatic updates (PRD: Sparkle 2 with an EdDSA-signed appcast on GitHub Pages). This is Glyo's only network
+/// call, and Settings → General turns it off. Sparkle runs on the main thread only; the input thread never sees it.
+@MainActor
+enum Updater {
+    private static let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "updates")
+    private static let feed = FeedDelegate()
+    private static let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: feed, userDriverDelegate: nil)
+
+    /// True once Sparkle is running. Builds without the update key (and debug builds without a test feed) never
+    /// start it, so they never touch the network and never offer to replace themselves.
+    private(set) static var isRunning = false
+
+    static func start() {
+        guard !isRunning, hasPublicKey else { return }
+        #if DEBUG
+        // A dev build only checks a test feed given with `-GlyoFeedURL <url>` (to try an update end to end).
+        guard FeedDelegate.debugFeed != nil else { return }
+        #endif
+        do {
+            try controller.updater.start()
+            isRunning = true
+        } catch {
+            log.error("Updates couldn't start: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    static func checkForUpdates() {
+        guard isRunning else { return }
+        controller.checkForUpdates(nil)
+    }
+
+    /// Sparkle keeps this setting itself (on by default, from `SUEnableAutomaticChecks` in Info.plist).
+    static var checksAutomatically: Bool {
+        get { isRunning && controller.updater.automaticallyChecksForUpdates }
+        set {
+            guard isRunning else { return }
+            controller.updater.automaticallyChecksForUpdates = newValue
+        }
+    }
+
+    private static var hasPublicKey: Bool {
+        let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
+        return !key.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+}
+
+/// Points a debug build at a test feed. Release builds use `SUFeedURL` from Info.plist.
+private final class FeedDelegate: NSObject, SPUUpdaterDelegate, Sendable {
+    static var debugFeed: String? {
+        #if DEBUG
+        let url = UserDefaults.standard.string(forKey: "GlyoFeedURL") ?? ""
+        return url.isEmpty ? nil : url
+        #else
+        nil
+        #endif
+    }
+
+    func feedURLString(for updater: SPUUpdater) -> String? { Self.debugFeed }
+}

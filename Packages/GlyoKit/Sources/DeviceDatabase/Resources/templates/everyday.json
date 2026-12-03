@@ -1,0 +1,39 @@
+{
+  "id": "everyday",
+  "name": "Everyday",
+  "brand": "Template",
+  "template": "everyday",
+  "controls": [
+    {
+      "id": "left",
+      "kind": "button",
+      "cgButton": 0
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "cgButton": 1
+    },
+    {
+      "id": "middle",
+      "kind": "button",
+      "cgButton": 2
+    },
+    {
+      "id": "wheel",
+      "kind": "wheel",
+      "axis": "vertical"
+    },
+    {
+      "id": "back",
+      "kind": "button",
+      "cgButton": 3
+    },
+    {
+      "id": "forward",
+      "kind": "button",
+      "cgButton": 4
+    }
+  ],
+  "source": "Glyo setup template: Plus two side buttons"
+}

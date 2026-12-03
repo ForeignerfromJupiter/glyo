@@ -1,5 +1,5 @@
 import DeviceKit
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// Settings → Action Ring (M6): which button opens it, a large live preview (click a bubble to edit it,

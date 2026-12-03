@@ -1,0 +1,254 @@
+import Foundation
+import GlyoModel
+import Testing
+@testable import DeviceKit
+@testable import HIDPP
+
+/// Replays HID++ traffic recorded from a real MX Master 3S (Bluetooth) on Nov 9, 2026. Requests that were
+/// recorded get their recorded reply. Anything else (writes) gets an echo, like the real mouse.
+final class ReplayDevice: HIDPPDeviceIO, @unchecked Sendable {
+    let maxOutputReportSize = 20
+    private var replies: [String: [UInt8]]
+    private let lock = NSLock()
+    private var _sent: [[UInt8]] = []
+    weak var channel: HIDPPChannel?
+    /// Called with each sent report before it's answered (to check ordering, like the journal).
+    var onSend: (([UInt8]) -> Void)?
+
+    init(fixture: Fixture, overrides: [String: String] = [:]) {
+        var map: [String: [UInt8]] = [:]
+        var lastOut: String?
+        for exchange in fixture.exchanges {
+            if exchange.dir == "out" { lastOut = exchange.hex } else if let out = lastOut { map[out] = Self.bytes(exchange.hex); lastOut = nil }
+        }
+        for (out, reply) in overrides { map[out] = Self.bytes(reply) }
+        replies = map
+    }
+
+    var sent: [[UInt8]] { lock.withLock { _sent } }
+
+    func send(_ report: [UInt8]) throws(HIDPPError) {
+        lock.withLock { _sent.append(report) }
+        onSend?(report)
+        let key = report.map { String(format: "%02x", $0) }.joined(separator: " ")
+        let reply = lock.withLock { replies[key] }
+        channel?.receive(reply ?? report)
+    }
+
+    /// The mouse changed by itself (for example its wheel-mode button was pressed): answer `request` differently from now on.
+    func setReply(_ request: String, _ reply: String) { lock.withLock { replies[request] = Self.bytes(reply) } }
+
+    static func bytes(_ hex: String) -> [UInt8] { hex.split(separator: " ").map { UInt8($0, radix: 16)! } }
+
+    struct Fixture: Decodable {
+        struct Exchange: Decodable { var dir: String; var hex: String }
+        var features: [String]
+        var exchanges: [Exchange]
+    }
+
+    /// `overrides`: request hex → reply hex, to replay the same mouse in another state.
+    static func mxMaster(overrides: [String: String] = [:]) throws -> (ReplayDevice, HIDPPChannel, [UInt16]) {
+        let url = try #require(Bundle.module.url(forResource: "mx-master-3s-bluetooth-m4", withExtension: "json", subdirectory: "Fixtures"))
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+        let device = ReplayDevice(fixture: fixture, overrides: overrides)
+        let channel = try HIDPPChannel(io: device)
+        device.channel = channel
+        return (device, channel, fixture.features.compactMap { UInt16($0, radix: 16) })
+    }
+}
+
+private func tempDirectory() -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("glyo-tests-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+/// True if `sent` contains a report whose bytes 1... start with `prefix` (device index, feature index, function+swID, params).
+private func containsRequest(_ sent: [[UInt8]], _ prefix: [UInt8]) -> Bool {
+    sent.contains { Array($0.dropFirst().prefix(prefix.count)) == prefix }
+}
+
+@Suite("Logitech session (recorded MX Master 3S)")
+struct LogitechSessionTests {
+    @Test func attachReadsTheLiveMouseState() throws {
+        let (_, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: DivertJournal(directory: dir), backups: LogitechBackupStore(directory: dir))
+        let state = session.state
+
+        #expect(state.wheel == .init(freeSpinning: false, autoDisengage: 12, autoDisengageDefault: 10))
+        #expect(state.wheel?.mode == .smartShift)
+        #expect(state.hiRes == .init(enabled: false, multiplier: 15))
+        #expect(state.battery?.percent == 55)
+        #expect(state.dpi?.current == 2350)
+        #expect(state.dpi?.defaultValue == 1000)
+        #expect(state.dpi?.choices.first == 200)
+        #expect(state.dpi?.choices.last == 8000)
+        #expect(state.dpi?.choices.count == 157)   // 200...8000 in steps of 50
+        #expect(state.thumbWheelTouch == true)
+        // Seven physical controls (the virtual gesture control 0x00D7 is hidden).
+        #expect(state.controls.map(\.cid) == [0x0050, 0x0051, 0x0052, 0x0053, 0x0056, 0x00C3, 0x00C4])
+        let gesture = try #require(state.controls.first { $0.cid == 0x00C3 })
+        #expect(gesture.divertable && gesture.rawXY && !gesture.diverted)
+        #expect(state.controls.first { $0.cid == 0x0050 }?.divertable == false)
+    }
+
+    @Test func divertWritesTheJournalBeforeTakingOverAndReleasesCleanly() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir)
+        let backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+
+        var journalAtDivert: DivertJournal.Entry?
+        device.onSend = { report in
+            // setCidReporting (index 0x09, function 3) with divert on.
+            if report[2] == 0x09, report[3] >> 4 == 3, report[6] & 0x01 != 0 { journalAtDivert = journal.entry(for: "mx") }
+        }
+        session.apply(LogitechDesired(divert: [0x00C3: true]), journal: journal, backups: backups)
+        // Divert + raw XY, each with its "valid" bit: 0x33.
+        #expect(containsRequest(device.sent, [0xFF, 0x09, 0x3A, 0x00, 0xC3, 0x33]))
+        #expect(journalAtDivert?.controls == [0x00C3])
+        #expect(session.state.controls.first { $0.cid == 0x00C3 }?.diverted == true)
+
+        session.apply(LogitechDesired(), journal: journal, backups: backups)
+        #expect(containsRequest(device.sent, [0xFF, 0x09, 0x3A, 0x00, 0xC3, 0x22]))
+        #expect(journal.entry(for: "mx") == nil)
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("diverts-active.json").path))
+    }
+
+    @Test func leftoverDivertsFromACrashAreReleasedOnAttach() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let crashed = DivertJournal(directory: dir)
+        crashed.set(.init(controls: [0x00C3], thumbWheel: true), for: "mx")
+
+        let journal = DivertJournal(directory: dir)   // a fresh launch reads the note from disk
+        #expect(journal.entry(for: "mx")?.controls == [0x00C3])
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: LogitechBackupStore(directory: dir))
+
+        #expect(containsRequest(device.sent, [0xFF, 0x09, 0x3A, 0x00, 0xC3, 0x22]))
+        // Thumb wheel (index 0x10) back to native reporting, invert unchanged.
+        #expect(containsRequest(device.sent, [0xFF, 0x10, 0x2A, 0x00, 0x00]))
+        #expect(journal.entry(for: "mx") == nil)
+    }
+
+    @Test func wheelModeWritesOnlyWhatChangedAndBacksUpFirst() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        let journal = DivertJournal(directory: dir)
+        session.attach(features: features, journal: journal, backups: backups)
+
+        session.apply(LogitechDesired(settings: LogitechSettings(wheelMode: .freeSpin)), journal: journal, backups: backups)
+        // SmartShift 0x2110 (index 0x0E) function 1: mode 1 (free-spin), threshold and default unchanged (0).
+        #expect(containsRequest(device.sent, [0xFF, 0x0E, 0x1A, 0x01, 0x00, 0x00]))
+        let backup = try #require(backups.backup(for: "MX Master 3S"))
+        #expect(backup.wheelMode == SmartShift.ratchet)
+        #expect(backup.autoDisengage == 12)
+
+        // Nothing to change: no write at all.
+        let before = device.sent.count
+        session.apply(LogitechDesired(settings: LogitechSettings(dpi: 2350)), journal: journal, backups: backups)
+        #expect(!device.sent.dropFirst(before).contains { $0[2] == 0x0D && $0[3] >> 4 == 3 })
+    }
+
+    /// Nov 11, 2026: Options+ was uninstalled and the MX was left in free-spin (recorded reply 01 12 0a). Glyo's saved
+    /// "SmartShift (auto)" must switch it back to ratchet when the mouse connects.
+    @Test func savedSmartShiftPutsAFreeSpinningWheelBackInRatchet() throws {
+        let zeros = " 00 00 00 00 00 00 00 00 00 00 00 00"   // pads to 20 bytes
+        let (device, channel, features) = try ReplayDevice.mxMaster(overrides: [
+            "11 ff 0e 0a 00 00 00 00" + zeros: "11 ff 0e 0a 01 12 0a 00" + zeros,
+        ])
+        let dir = tempDirectory()
+        let backups = LogitechBackupStore(directory: dir)
+        let journal = DivertJournal(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        #expect(session.state.wheel?.freeSpinning == true)
+        session.apply(LogitechDesired(settings: LogitechSettings(wheelMode: .smartShift, smartShiftThreshold: 18)),
+                      journal: journal, backups: backups)
+        // 0x2110 (index 0x0E) function 1: mode 2 (ratchet), threshold unchanged (already 18).
+        #expect(containsRequest(device.sent, [0xFF, 0x0E, 0x1A, 0x02, 0x00]))
+    }
+
+    /// The mouse's own wheel-mode button must keep its choice: re-applying the same saved settings (which the app
+    /// does on every settings or device change) writes nothing. A reconnect writes the saved settings again.
+    @Test func sameSavedSettingsAreNotWrittenAgainUntilTheMouseReconnects() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()   // recorded: ratchet, threshold 12
+        let dir = tempDirectory()
+        let backups = LogitechBackupStore(directory: dir)
+        let journal = DivertJournal(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        let wanted = LogitechDesired(settings: LogitechSettings(wheelMode: .smartShift, smartShiftThreshold: 18, dpi: 2650))
+        func writes() -> Int { device.sent.filter { ($0[2] == 0x0E && $0[3] >> 4 == 1) || ($0[2] == 0x0D && $0[3] >> 4 == 3) }.count }
+
+        session.apply(wanted, journal: journal, backups: backups)
+        #expect(writes() == 2, "threshold 18 and 2650 DPI are written once")
+        // The replayed mouse still reports threshold 12 and 2350 DPI, like a mouse whose button was just pressed.
+        session.apply(wanted, journal: journal, backups: backups)
+        session.apply(wanted, journal: journal, backups: backups)
+        #expect(writes() == 2, "re-applying the same settings leaves the mouse's own choice alone")
+
+        session.forgetDiverts()   // the mouse reconnected
+        session.apply(wanted, journal: journal, backups: backups)
+        #expect(writes() == 4, "after a reconnect the saved settings are written again")
+    }
+
+    /// Nov 11, 2026: the button behind the wheel switched the MX to free-spin, and the mouse sent no notification
+    /// (its wheel isn't diverted). Picking a mode in Glyo must still switch it back: Glyo reads the wheel fresh and
+    /// always writes the chosen mode.
+    @Test func choosingAModeWorksAfterTheButtonChangedItSilently() throws {
+        let zeros = " 00 00 00 00 00 00 00 00 00 00 00 00"
+        let (device, channel, features) = try ReplayDevice.mxMaster()   // recorded: ratchet, threshold 12
+        let dir = tempDirectory()
+        let backups = LogitechBackupStore(directory: dir)
+        let journal = DivertJournal(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        session.apply(LogitechDesired(settings: LogitechSettings(wheelMode: .smartShift, smartShiftThreshold: 12)), journal: journal, backups: backups)
+        #expect(session.state.wheel?.freeSpinning == false)
+
+        device.setReply("11 ff 0e 0a 00 00 00 00" + zeros, "11 ff 0e 0a 01 0c 0a 00" + zeros)   // button pressed: free-spin
+        let before = device.sent.count
+        session.apply(LogitechDesired(settings: LogitechSettings(wheelMode: .ratchet, smartShiftThreshold: 12)), journal: journal, backups: backups)
+        let wheelWrites = device.sent.dropFirst(before).filter { $0[2] == 0x0E && $0[3] >> 4 == 1 }
+        #expect(wheelWrites.count == 1)
+        #expect(wheelWrites.first.map { Array($0[4...5]) } == [0x02, 0xFF], "mode 2 (ratchet) is sent, with SmartShift off")
+    }
+
+    /// Logi Options+ running: Glyo writes nothing, not even crash recovery or handing buttons back.
+    @Test func standingAsideWritesNothingToTheMouse() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir)
+        journal.set(.init(controls: [0x00C3], thumbWheel: true), for: "mx")
+        let backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups, standAside: true)
+        session.apply(.handsOff, journal: journal, backups: backups)
+        // Only reads: every function number used is a getter for its feature (no fn 3 on 0x1B04, no fn 2 on 0x2150, no fn 1 on 0x2110).
+        let writes = device.sent.filter { r in
+            (r[2] == 0x09 && r[3] >> 4 == 3) || (r[2] == 0x10 && r[3] >> 4 == 2) || (r[2] == 0x0E && r[3] >> 4 == 1) || (r[2] == 0x0D && r[3] >> 4 == 3)
+        }
+        #expect(writes.isEmpty)
+        #expect(session.state.problem?.contains("Options+") == true)
+    }
+
+    @Test func dpiWriteIsBigEndian() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let backups = LogitechBackupStore(directory: dir)
+        let journal = DivertJournal(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        session.apply(LogitechDesired(settings: LogitechSettings(dpi: 1600)), journal: journal, backups: backups)
+        #expect(containsRequest(device.sent, [0xFF, 0x0D, 0x3A, 0x00, 0x06, 0x40]))
+        #expect(backups.backup(for: "MX Master 3S")?.dpi == 2350)
+    }
+}

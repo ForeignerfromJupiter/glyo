@@ -1,9 +1,9 @@
 # Project state
 
-Updated: 2026-11-18
+Updated: 2026-11-20
 
 ## Now
-- Stage: M6 passed (Nov 18); M7 Release not started
+- Stage: M7 Release built (renamed Glyo, Arc icon, Sparkle, release script); waiting for Ashik's test and signing setup
 - Size: medium (action ring redesign)
 - Problem as asked: Copy/Paste/Undo bubbles are unclear and seem not to work. Add app bubbles (e.g. Brave) that fan out a half circle of that app's options on hover.
 - Problem as framed (proposed): every ring bubble should go somewhere or act on something you can see. Groups (More, apps, Windows, Clipboard) open as a half-circle fan outward from their bubble, instead of replacing the whole ring.

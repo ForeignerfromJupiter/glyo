@@ -1,5 +1,5 @@
 import AppKit
-import GlideModel
+import GlyoModel
 import Profiles
 import SwiftUI
 import UniformTypeIdentifiers
@@ -13,7 +13,7 @@ struct ProfileTransferMenu: View {
     var body: some View {
         Menu {
             Button("Import Profiles…") { importFile() }
-            Button("Export All Profiles…") { export(store.settings.profiles, name: "Glide Profiles") }
+            Button("Export All Profiles…") { export(store.settings.profiles, name: "Glyo Profiles") }
                 .disabled(store.settings.profiles.isEmpty)
             if !store.settings.profiles.isEmpty {
                 Menu("Export One") {
@@ -72,7 +72,7 @@ struct ProfileTransferMenu: View {
 
     private func importFile() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [type, .json]
+        panel.allowedContentTypes = [type, UTType(filenameExtension: ProfileTransfer.legacyFileExtension) ?? .json, .json]
         panel.prompt = "Import"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {

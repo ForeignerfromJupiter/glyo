@@ -1,0 +1,34 @@
+// Shared build settings for the Glyo app target.
+// Signing lives in Signing.xcconfig (git-ignored, created by scripts/setup-signing.sh).
+#include? "Signing.xcconfig"
+
+PRODUCT_NAME = Glyo
+PRODUCT_BUNDLE_IDENTIFIER = io.github.foreignerfromjupiter.Glyo
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+
+MACOSX_DEPLOYMENT_TARGET = 14.0
+ARCHS = $(ARCHS_STANDARD)
+// Release builds are universal (Apple Silicon + Intel); Debug builds only the Mac you're on.
+ONLY_ACTIVE_ARCH[config=Release] = NO
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+
+ENABLE_HARDENED_RUNTIME = YES
+ENABLE_APP_SANDBOX = NO
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+DEAD_CODE_STRIPPING = YES
+CODE_SIGN_ENTITLEMENTS = Config/Glyo.entitlements
+GENERATE_INFOPLIST_FILE = NO
+INFOPLIST_FILE = App/Resources/Info.plist
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+
+// One plain executable in every build (no Xcode preview/debug dylibs), so macOS's privacy
+// system always sees the same simple, consistently signed app.
+ENABLE_DEBUG_DYLIB = NO
+ENABLE_PREVIEWS = NO
+
+// Sparkle update feed and the public half of Ashik's EdDSA update key (the private half stays in his Keychain).
+// Empty key = updates stay off (Updater.swift never starts Sparkle).
+GLYO_FEED_URL = https:/$()/foreignerfromjupiter.github.io/glyo/appcast.xml
+GLYO_SPARKLE_PUBLIC_KEY = ahnvMT85nOJj29z4JM8dweKXkRizYeNskxHKZcLzXN4=

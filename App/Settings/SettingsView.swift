@@ -112,14 +112,38 @@ private struct AboutView: View {
     }
 
     @State private var openAtLogin = LoginItem.isEnabled
+    @State private var checksForUpdates = Updater.checksAutomatically
+
+    /// Opens a text file shipped inside the app (license, third-party notices) in the default text viewer.
+    private func bundledFileLink(_ title: String, _ file: String) -> some View {
+        Button(title) {
+            let name = (file as NSString).deletingPathExtension, ext = (file as NSString).pathExtension
+            guard let url = Bundle.main.url(forResource: name, withExtension: ext.isEmpty ? nil : ext) else { return }
+            NSWorkspace.shared.open(url)
+        }
+        .buttonStyle(.link)
+    }
 
     var body: some View {
-        SettingsPage("General", subtitle: "How Glide starts, and how to get out of its way.") {
+        SettingsPage("General", subtitle: "How Glyo starts, and how to get out of its way.") {
             EditorGroup("Startup", symbol: "power") {
-                EditorToggle("Open Glide at login", isOn: Binding(
+                EditorToggle("Open Glyo at login", isOn: Binding(
                     get: { openAtLogin },
                     set: { on in LoginItem.setEnabled(on); openAtLogin = LoginItem.isEnabled }))
-                GroupNote("Glide lives in the menu bar. macOS also lists it in System Settings → General → Login Items.")
+                GroupNote("Glyo lives in the menu bar. macOS also lists it in System Settings → General → Login Items.")
+            }
+            EditorGroup("Updates", symbol: "arrow.down.circle") {
+                if Updater.isRunning {
+                    EditorToggle("Check for updates automatically", isOn: Binding(
+                        get: { checksForUpdates },
+                        set: { on in Updater.checksAutomatically = on; checksForUpdates = Updater.checksAutomatically }))
+                    EditorRow("Updates") {
+                        Button("Check Now") { Updater.checkForUpdates() }
+                    }
+                    GroupNote("This is the only time Glyo goes online: it fetches a small list of releases from GitHub. Nothing about you or your Mac is sent.")
+                } else {
+                    GroupNote("This copy of Glyo doesn't update itself. Downloads from GitHub Releases do.")
+                }
             }
             EditorGroup("Safety", symbol: "exclamationmark.shield") {
                 EditorRow("Emergency off") {
@@ -128,21 +152,25 @@ private struct AboutView: View {
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
                 }
-                GroupNote("Pauses Glide instantly, even if a setting goes wrong. Hold ⌥ while opening Glide to start it paused.")
+                GroupNote("Pauses Glyo instantly, even if a setting goes wrong. Hold ⌥ while opening Glyo to start it paused.")
             }
             HStack(spacing: 14) {
-                Image(systemName: "computermouse.fill")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.gradient))
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 64, height: 64)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Glide").font(.headline)
+                    Text("Glyo").font(.headline)
                     Text(version).foregroundStyle(.secondary)
                     Text("Free and open source under the MIT License. Not affiliated with or endorsed by Logitech.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        bundledFileLink("License", "LICENSE")
+                        bundledFileLink("Third-party notices", "THIRD_PARTY_NOTICES.md")
+                    }
+                    .font(.caption)
+                    .padding(.top, 2)
                 }
             }
             .padding(.top, 6)

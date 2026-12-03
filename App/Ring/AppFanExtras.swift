@@ -1,12 +1,12 @@
 import AppKit
 import CoreServices
-import GlideModel
+import GlyoModel
 
 /// Extra bubbles an app's fan can show beyond its windows and "New…" menu items (Nov 13, Ashik's ask):
 /// a browser's video tabs (YouTube, Netflix…) and Figma's recent files.
 ///
-/// Browser tabs come over AppleScript, which macOS guards with an "allow Glide to control Brave?" prompt.
-/// Glide never triggers that prompt by surprise: until it's answered, the fan offers a "Show tabs" bubble
+/// Browser tabs come over AppleScript, which macOS guards with an "allow Glyo to control Brave?" prompt.
+/// Glyo never triggers that prompt by surprise: until it's answered, the fan offers a "Show tabs" bubble
 /// that asks.
 enum BrowserTabs {
     struct Tab {
@@ -18,7 +18,7 @@ enum BrowserTabs {
         var isActive: Bool
     }
 
-    /// Browsers whose tabs Glide can read: the Chromium family shares one scripting dictionary, Safari has its own.
+    /// Browsers whose tabs Glyo can read: the Chromium family shares one scripting dictionary, Safari has its own.
     static let chromium: Set<String> = ["com.brave.Browser", "com.google.Chrome", "com.microsoft.edgemac",
                                         "com.vivaldi.Vivaldi", "company.thebrowser.Browser", "com.google.Chrome.beta",
                                         "ai.perplexity.comet", "com.operasoftware.Opera"]
@@ -28,7 +28,7 @@ enum BrowserTabs {
 
     enum Permission { case granted, notAsked, denied }
 
-    /// Asks macOS whether Glide may script this (running) app, without showing a prompt.
+    /// Asks macOS whether Glyo may script this (running) app, without showing a prompt.
     static func permission(_ bundleID: String) -> Permission {
         switch status(bundleID, ask: false) {
         case noErr: .granted

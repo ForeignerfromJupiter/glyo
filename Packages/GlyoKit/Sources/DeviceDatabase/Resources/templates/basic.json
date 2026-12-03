@@ -1,0 +1,29 @@
+{
+  "id": "basic",
+  "name": "Basic",
+  "brand": "Template",
+  "template": "basic",
+  "controls": [
+    {
+      "id": "left",
+      "kind": "button",
+      "cgButton": 0
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "cgButton": 1
+    },
+    {
+      "id": "middle",
+      "kind": "button",
+      "cgButton": 2
+    },
+    {
+      "id": "wheel",
+      "kind": "wheel",
+      "axis": "vertical"
+    }
+  ],
+  "source": "Glyo setup template: Left, right and wheel"
+}

@@ -10,7 +10,7 @@ From the project folder in Terminal:
 make run
 ```
 
-This builds Glide, signs it with your Apple Development certificate (team HVFYWZDVQH) and opens `build/Glide.app`. Always launch this copy: every build is signed the same way, so macOS keeps your permissions.
+This builds Glyo, signs it with your Apple Development certificate (team HVFYWZDVQH) and opens `build/Glyo.app`. Always launch this copy: every build is signed the same way, so macOS keeps your permissions.
 
 Developer checks (Claude runs these before handing over a milestone): `make test` and `make verify-signing`.
 
@@ -21,18 +21,18 @@ Developer checks (Claude runs these before handing over a milestone): `make test
 Setup: quit any other mouse utility first. Logi Options+ can stay installed until M4.
 
 **First launch and permissions**
-- [ ] `make run` shows a mouse icon with a ⚠ triangle in the menu bar, and a "Welcome to Glide" window opens. No Dock icon appears.
-- [ ] Click **Allow…** next to Accessibility. macOS shows its own prompt: choose **Open System Settings** and turn Glide on. Within about a second the row changes to ✓ "Allowed", with no restart.
-- [ ] Do the same for Input Monitoring. Glide must appear in the Input Monitoring list. If it doesn't, use **Show Glide in Finder** and drag Glide into the list. The window shows "All set. Glide is active." and closes by itself.
-- [ ] The menu bar icon changes to a filled mouse, and its menu says "Glide is active".
+- [ ] `make run` shows a mouse icon with a ⚠ triangle in the menu bar, and a "Welcome to Glyo" window opens. No Dock icon appears.
+- [ ] Click **Allow…** next to Accessibility. macOS shows its own prompt: choose **Open System Settings** and turn Glyo on. Within about a second the row changes to ✓ "Allowed", with no restart.
+- [ ] Do the same for Input Monitoring. Glyo must appear in the Input Monitoring list. If it doesn't, use **Show Glyo in Finder** and drag Glyo into the list. The window shows "All set. Glyo is active." and closes by itself.
+- [ ] The menu bar icon changes to a filled mouse, and its menu says "Glyo is active".
 
-**Glide changes nothing yet (pass-through)**
+**Glyo changes nothing yet (pass-through)**
 - [ ] Scrolling with the MX Master, the G304 and the trackpad feels exactly as before in Safari, Finder and Figma.
 - [ ] Left, right, middle and side buttons and dragging all work as before.
 
 **Pause and emergency off**
-- [ ] Menu → **Pause Glide**: the icon becomes a pause symbol. **Resume Glide** brings back the filled mouse.
-- [ ] Press **⌃⌥⌘G**: a "Glide paused" message appears briefly and the icon changes. Press it again: "Glide resumed".
+- [ ] Menu → **Pause Glyo**: the icon becomes a pause symbol. **Resume Glyo** brings back the filled mouse.
+- [ ] Press **⌃⌥⌘G**: a "Glyo paused" message appears briefly and the icon changes. Press it again: "Glyo resumed".
 - [ ] ⌃⌥⌘G also works while the Settings window is in front, and while another app (for example Safari) is in front.
 
 **Settings**
@@ -44,13 +44,13 @@ Setup: quit any other mouse utility first. Logi Options+ can stay installed unti
 - [ ] **Start Scroll Recording**, scroll for about 5 seconds, then **Stop Scroll Recording and Save**. A "Saved N scroll samples" message appears. **Show Recordings Folder** contains a `scroll-….json` file. Open it in TextEdit: it has numbers like `fixedDeltaY` and `scrollPhase`, and no typed text.
 
 **Safe mode**
-- [ ] Quit Glide (menu → **Quit Glide**). Hold **⌥ Option** while double-clicking `build/Glide.app` in Finder. A "Glide started in safe mode" alert appears. **Stay Paused** leaves the icon on pause, and menu → **Resume Glide** brings it back to active.
+- [ ] Quit Glyo (menu → **Quit Glyo**). Hold **⌥ Option** while double-clicking `build/Glyo.app` in Finder. A "Glyo started in safe mode" alert appears. **Stay Paused** leaves the icon on pause, and menu → **Resume Glyo** brings it back to active.
 
 **Permissions survive rebuilds**
-- [ ] Quit Glide and run `make run` again. Glide comes back active, and macOS does **not** ask for Accessibility or Input Monitoring again.
+- [ ] Quit Glyo and run `make run` again. Glyo comes back active, and macOS does **not** ask for Accessibility or Input Monitoring again.
 
 **Clean quit**
-- [ ] Quit Glide from the menu. Scrolling, clicking, dragging and the trackpad all work normally afterwards, and no button behaves as if it's stuck down.
+- [ ] Quit Glyo from the menu. Scrolling, clicking, dragging and the trackpad all work normally afterwards, and no button behaves as if it's stuck down.
 
 If anything fails, note which box and what you saw (a screenshot helps).
 
@@ -61,8 +61,8 @@ If anything fails, note which box and what you saw (a screenshot helps).
 Setup: `make run`. Logi Options+ can stay installed for now. For the G304, plug its Lightspeed receiver in and switch the mouse on.
 
 **Device list** (menu bar icon → Settings… → Devices)
-- [ ] **MX Master 3S** is listed as "Logitech · Bluetooth" with ✓ "Recognized". Expand it: it says "Matched in Glide's device list by its product ID", shows HID++ version 4.5, and its hardware features include SmartShift, Hi-res wheel, Thumb wheel, Adjustable DPI and Reprogrammable controls.
-- [ ] **G304** is listed as "Logitech · Lightspeed receiver · slot 1" (the slot number may differ) with ✓ "Recognized". Expand it: it shows a wireless product ID (expected 0x4074) and "The mouse told Glide its name over HID++". **Note the exact "Name reported by mouse" text for me.**
+- [ ] **MX Master 3S** is listed as "Logitech · Bluetooth" with ✓ "Recognized". Expand it: it says "Matched in Glyo's device list by its product ID", shows HID++ version 4.5, and its hardware features include SmartShift, Hi-res wheel, Thumb wheel, Adjustable DPI and Reprogrammable controls.
+- [ ] **G304** is listed as "Logitech · Lightspeed receiver · slot 1" (the slot number may differ) with ✓ "Recognized". Expand it: it shows a wireless product ID (expected 0x4074) and "The mouse told Glyo its name over HID++". **Note the exact "Name reported by mouse" text for me.**
 - [ ] The built-in trackpad is under **Left untouched**, labelled "Untouched".
 - [ ] Your EvoFox keyboard is **not** in the list.
 - [ ] If you have any non-Logitech mouse, plug it in: it shows its brand (or the chip maker's name) and "Needs setup".
@@ -77,7 +77,7 @@ Setup: `make run`. Logi Options+ can stay installed for now. For the G304, plug 
 - [ ] The menu lists each connected mouse under the status line (for example "MX Master 3S · Bluetooth"), and an off G304 shows "· off".
 
 **Nothing else changed**
-- [ ] Scrolling and clicking still feel exactly as before. Glide only reads from devices in M1 and changes nothing.
+- [ ] Scrolling and clicking still feel exactly as before. Glyo only reads from devices in M1 and changes nothing.
 
 If a device shows the wrong name or connection, expand its row and send me a screenshot of the details.
 
@@ -85,7 +85,7 @@ If a device shows the wrong name or connection, expand its row and send me a scr
 
 ## M2 Scrolling
 
-Setup: **quit Logi Options+** (menu bar icon → Quit). It has its own smooth scrolling for the MX Master that would mix with Glide's. Then run `make run`.
+Setup: **quit Logi Options+** (menu bar icon → Quit). It has its own smooth scrolling for the MX Master that would mix with Glyo's. Then run `make run`.
 
 **Feel (Safari, Finder, Figma, Maps)**
 - [ ] One slow click of either mouse's wheel moves the page a small, smooth step. Every click moves about the same distance.
@@ -97,14 +97,14 @@ Setup: **quit Logi Options+** (menu bar icon → Quit). It has its own smooth sc
 - [ ] MX Master in **free-spin** (press the button below the wheel): a strong flick glides noticeably further than ratchet scrolling.
 - [ ] MX Master **thumb wheel**: horizontal scrolling is smooth (try the Playground → Canvas).
 - [ ] If you have a 120 Hz screen: scrolling looks smooth on it, and also on an external 60 Hz display. Move the window between screens and scroll on each.
-- [ ] The trackpad feels exactly as before (Glide leaves it alone).
+- [ ] The trackpad feels exactly as before (Glyo leaves it alone).
 
 **Settings → Scrolling → Feel**
 - [ ] Switching between Precise, Natural, Fast and Mos-like changes the feel immediately, with no restart. Mos-like never glides.
 - [ ] The Speed, Acceleration and Glide length sliders change the feel live, and the curve picture updates. "Reset to …" appears once you've changed a slider.
 - [ ] Per mouse: turn on **Reverse vertical** for the G304 only. The G304 scrolls the other way and the MX Master doesn't. The ⌥ debug menu shows "Last scroll from: …" with the right mouse.
 - [ ] Turn off **Smooth scrolling** for one mouse: it goes back to normal, unsmoothed clicks, while the other stays smooth.
-- [ ] Quit and relaunch Glide: your preset, sliders and per-mouse options are still set.
+- [ ] Quit and relaunch Glyo: your preset, sliders and per-mouse options are still set.
 
 **Playground and reference recordings** (Settings → Scrolling → Playground)
 - [ ] The long list and the canvas scroll with the current settings. Changing the preset from the menu at the top applies right away.
@@ -151,7 +151,7 @@ Setup: Logi Options+ quit. Run `make run`, then menu → Settings… → **Butto
 
 **Safety**
 - [ ] ⌃⌥⌘G in the middle of a pan: the panning stops, the pointer is free, and all buttons work normally while paused.
-- [ ] Unassigned buttons behave exactly as before Glide.
+- [ ] Unassigned buttons behave exactly as before Glyo.
 - [ ] The ⌥ debug menu still shows p99 well under 1000 µs.
 
 ## M4 Logitech
@@ -159,10 +159,10 @@ Setup: Logi Options+ quit. Run `make run`, then menu → Settings… → **Butto
 Setup: **uninstall Logi Options+ first** (Logitech's uninstaller, or drag `logioptionsplus` to the Bin and restart the Mac). Quitting isn't enough: its background agent restarts itself and takes over the same buttons and wheel. Then run `make run` and open menu → Settings…
 
 **No Options+, no fight**
-- [ ] After uninstalling and restarting, the menu bar menu does *not* show "Logi Options+ is running". (If you ever reinstall it, Glide shows a one-time warning and a line in the menu.)
+- [ ] After uninstalling and restarting, the menu bar menu does *not* show "Logi Options+ is running". (If you ever reinstall it, Glyo shows a one-time warning and a line in the menu.)
 
 **The pictures (MX Master over Bluetooth)**
-- [ ] **Devices** page: a list of mice on the left, and on the right a drawing of the MX Master, a "What's happening" path (Mouse → Connection → Glide → Your apps) and a Logitech hardware box.
+- [ ] **Devices** page: a list of mice on the left, and on the right a drawing of the MX Master, a "What's happening" path (Mouse → Connection → Glyo → Your apps) and a Logitech hardware box.
 - [ ] Press back, forward, middle, left and right: each part lights up on the drawing while held, and the Live list says what was pressed.
 - [ ] Turn the wheel: an arrow appears beside the wheel and the Live list counts the clicks. A dot runs along the "What's happening" path.
 - [ ] Press the gesture button (under your thumb) and rest your thumb on the thumb wheel: both light up too.
@@ -183,15 +183,15 @@ Setup: **uninstall Logi Options+ first** (Logitech's uninstaller, or drag `logio
 
 **Thumb wheel**
 - [ ] Thumb wheel touch → "While your thumb rests on the thumb wheel, the main wheel does": **Zoom**. Rest your thumb on the thumb wheel and turn the main wheel: pinch-zoom in Preview or Maps. Lift your thumb: normal scrolling.
-- [ ] Turning the thumb wheel still scrolls sideways, smoothly. **Check the direction:** it should go the same way as before Glide took the thumb wheel over. If it's backwards, tell me.
+- [ ] Turning the thumb wheel still scrolls sideways, smoothly. **Check the direction:** it should go the same way as before Glyo took the thumb wheel over. If it's backwards, tell me.
 - [ ] Thumb wheel section → "Turning the thumb wheel": **Volume**. The thumb wheel now changes the volume. Set it back to "Scrolls sideways".
 
 **Safety**
-- [ ] With the gesture button set to Mission Control, press ⌃⌥⌘G (emergency off). The gesture button stops doing anything Glide-related, and the wheel and thumb wheel work normally. Press ⌃⌥⌘G again and it works again.
-- [ ] Quit Glide from the menu. The thumb wheel scrolls sideways normally, without Glide.
-- [ ] Crash test: with the gesture button set, run `pkill -9 Glide` in Terminal (a hard crash). The thumb wheel may stop scrolling until Glide starts again. Run `make run`: within a few seconds everything works normally again.
+- [ ] With the gesture button set to Mission Control, press ⌃⌥⌘G (emergency off). The gesture button stops doing anything Glyo-related, and the wheel and thumb wheel work normally. Press ⌃⌥⌘G again and it works again.
+- [ ] Quit Glyo from the menu. The thumb wheel scrolls sideways normally, without Glyo.
+- [ ] Crash test: with the gesture button set, run `pkill -9 Glyo` in Terminal (a hard crash). The thumb wheel may stop scrolling until Glyo starts again. Run `make run`: within a few seconds everything works normally again.
 - [ ] Turn the mouse off and on: after a few seconds the gesture button and thumb wheel settings work again by themselves.
-- [ ] Logitech hardware → **Restore Device Defaults…** puts the wheel mode and DPI back to how they were before Glide first changed them.
+- [ ] Logitech hardware → **Restore Device Defaults…** puts the wheel mode and DPI back to how they were before Glyo first changed them.
 
 **G304 (Lightspeed receiver)**
 - [ ] Devices → G304: the battery shows (Logitech reports it in rough steps, like 90% then 50%).
@@ -199,7 +199,7 @@ Setup: **uninstall Logi Options+ first** (Logitech's uninstaller, or drag `logio
 
 ## M5 Setup
 
-Setup: `make run`. Both your mice are already known, so setup won't open by itself. Run it by hand from Settings → Devices → **Run Setup Again…**. If you have any other mouse, plug it in: Glide should open setup for it on its own.
+Setup: `make run`. Both your mice are already known, so setup won't open by itself. Run it by hand from Settings → Devices → **Run Setup Again…**. If you have any other mouse, plug it in: Glyo should open setup for it on its own.
 
 **The drawings**
 - [ ] Devices and Buttons pages: the mouse is drawn at a three-quarter angle. You can see its thumb side, and the side buttons and thumb wheel sit on that side. It looks right in both Light and Dark mode (System Settings → Appearance).
@@ -210,16 +210,16 @@ Setup: `make run`. Both your mice are already known, so setup won't open by itse
 - [ ] "Press the Back button": press back. It turns green, and the panel says "Got it: Mouse button 4". Do the same for forward.
 - [ ] "Press the DPI button": press it. Nothing happens (it's handled inside the mouse). After about 7 seconds you see "We can't see the DPI button" with Try Again and Skip. Press **Skip**: it gets an orange dashed outline and a cross.
 - [ ] Press back again: "That's the Back button again", and nothing new is added.
-- [ ] While setup is open, your button actions don't fire (setup has Glide stand aside). Close setup and they work again.
+- [ ] While setup is open, your button actions don't fire (setup has Glyo stand aside). Close setup and they work again.
 - [ ] Continue → name it "My G304" → **Save**. A "My G304 is set up" message appears. The Devices page now says "Recognized", and the Buttons page shows back and forward but not DPI.
 - [ ] Try **Export…** on the last step: it saves a readable .json file.
 
 **Pressing ahead, extra buttons**
-- [ ] Run setup again and pick **Basic** on purpose. When it asks you to scroll, press back instead: Glide says it found an extra button and suggests **Everyday**. Switch: back is already checked.
+- [ ] Run setup again and pick **Basic** on purpose. When it asks you to scroll, press back instead: Glyo says it found an extra button and suggests **Everyday**. Switch: back is already checked.
 - [ ] Click a green-checked part of the drawing: it asks for that button again.
 
 **MX Master**
-- [ ] Run setup on the MX Master, pick Productivity. The gesture and SmartShift buttons are already checked (Glide handles them over Logitech's protocol). Finish it and check the gesture button still works as in M4.
+- [ ] Run setup on the MX Master, pick Productivity. The gesture and SmartShift buttons are already checked (Glyo handles them over Logitech's protocol). Finish it and check the gesture button still works as in M4.
 
 **Rename**
 - [ ] Devices → Rename… → "Work mouse". The new name shows in the device list, the Buttons page and the menu bar menu. "Use Original Name" puts it back.
@@ -228,14 +228,14 @@ Setup: `make run`. Both your mice are already known, so setup won't open by itse
 - [ ] Set it up: the panel says "Keystroke F13" (or similar) for that button. Give it an action on the Buttons page: it runs. Pressing the same key on your keyboard still types normally.
 
 **Clean quit**
-- [ ] After `make run`, `ls ~/Library/Application\ Support/Glide/` shows no `diverts-active.json` (Glide now quits cleanly when stopped).
+- [ ] After `make run`, `ls ~/Library/Application\ Support/Glyo/` shows no `diverts-active.json` (Glyo now quits cleanly when stopped).
 
 ### Bug fix: smooth scrolling with Logi Options+ running (Nov 11, 2026)
 
 Setup: leave Logi Options+ running, then `make run`.
 - [ ] Scroll the MX Master's main wheel up and down on a long web page. It scrolls smoothly and glides on after a flick, the same as with Options+ quit.
 - [ ] A fast free-spin flick carries the page far, and stops when you touch the wheel.
-- [ ] The trackpad still scrolls exactly as it did before (Glide leaves it alone).
+- [ ] The trackpad still scrolls exactly as it did before (Glyo leaves it alone).
 - [ ] The G304's wheel is still smooth.
 
 ### Bug fix: pointer stuck while a scroll glides (Nov 11, 2026)
@@ -249,31 +249,31 @@ Setup: `make run`.
 Setup: `make run`. Settings → Devices → MX Master → Wheel: **SmartShift (auto)**.
 - [ ] Scroll slowly: the wheel clicks. Flick it hard: it spins free, then clicks again as it slows.
 - [ ] Press the button behind the wheel: it switches to free-spin and stays that way, even after you open and close Settings or change another setting.
-- [ ] Quit and start Glide (or switch the mouse off and on): the wheel goes back to your saved choice.
+- [ ] Quit and start Glyo (or switch the mouse off and on): the wheel goes back to your saved choice.
 
 
 ## M6 Profiles and polish
 
-Setup: `make run`. Have Safari and Figma (or any two apps) open. Glide asks once for permission to control Music or Spotify the first time you use Now Playing; that's expected.
+Setup: `make run`. Have Safari and Figma (or any two apps) open. Glyo asks once for permission to control Music or Spotify the first time you use Now Playing; that's expected.
 
 **Profiles**
 - [ ] Settings → Profiles shows **Global** with a "Now" badge. **Add Profile → App → Figma**. Open the Figma card, click **Buttons**, and set the Back button to Mission Control. A banner says "Changes here apply only to Figma". Click **Back to Global**.
 - [ ] Switch to Figma and press Back: Mission Control opens. Switch to Safari and press Back: it goes back a page. The switch happens as soon as the app comes forward.
 - [ ] In Figma's profile, click **Scrolling** and make it Precise. Scrolling in Figma is short and exact, while Safari keeps your global feel.
 - [ ] In the Figma card, **Use Global** next to a change removes just that change.
-- [ ] Add a profile for a game or any app, and switch on **Turn Glide off**. In that app, the wheel scrolls raw (in steps) and buttons do their normal job. Leave the app and Glide is back.
-- [ ] Menu bar: with Figma in front, the menu shows "Profile: Figma" and **Turn Glide Off in Figma**. Click it: the Profiles page now shows Figma as off. Click again to turn it back on.
+- [ ] Add a profile for a game or any app, and switch on **Turn Glyo off**. In that app, the wheel scrolls raw (in steps) and buttons do their normal job. Leave the app and Glyo is back.
+- [ ] Menu bar: with Figma in front, the menu shows "Profile: Figma" and **Turn Glyo Off in Figma**. Click it: the Profiles page now shows Figma as off. Click again to turn it back on.
 - [ ] **Add Profile → Mouse → G304**. Change its Back button. Pressing Back on the G304 uses the new action, while the MX Master's Back is unchanged.
 - [ ] Only if you have a second display: **Add Profile → Display**, change its scrolling, and scroll with the pointer on each screen. Each screen uses its own feel.
-- [ ] **Import or Export → Export All Profiles…** saves a `.glideprofile` file. Delete one profile, then **Import Profiles…** that file: it shows what it will add and brings the profile back (under a new name if one with that name already exists).
+- [ ] **Import or Export → Export All Profiles…** saves a `.glyoprofile` file. Delete one profile, then **Import Profiles…** that file: it shows what it will add and brings the profile back (under a new name if one with that name already exists).
 - [ ] If an exported profile has a script, shell command, app or web link action, import warns about it and offers **Import Without Them**.
 
 **Action ring: apps and fans (revised Nov 13, 2026)**
-Your ring is now, clockwise from the top: **Brave, Slack, New tab, Reopen closed tab, Close tab, Show desktop, More, Figma**. Glide picked Brave because it's your default browser, and Slack and Figma because they come next in your Dock. Copy, Paste and Undo are gone from the ring (still in every action menu).
+Your ring is now, clockwise from the top: **Brave, Slack, New tab, Reopen closed tab, Close tab, Show desktop, More, Figma**. Glyo picked Brave because it's your default browser, and Slack and Figma because they come next in your Dock. Copy, Paste and Undo are gone from the ring (still in every action menu).
 - [ ] Click Back: the ring opens. Point at each bubble: its name shows, in plain words.
 - [ ] Move to **Brave** and click: Brave comes forward (or opens).
 - [ ] Rest on **Brave** (or keep moving up past it): a half circle fans out above it with Brave's open windows, **New Tab**, **New Window** and **New Private Window**. Keep moving outward: the bubble you're on lights up and shows its name outside the fan. Click it: it runs. A window bubble brings that window forward.
-- [ ] Do the same on **Slack** and **Figma**. Some apps only list their windows, because Glide only offers "New…" items it finds in the app's File menu. Tell me what each one shows.
+- [ ] Do the same on **Slack** and **Figma**. Some apps only list their windows, because Glyo only offers "New…" items it finds in the app's File menu. Tell me what each one shows.
 - [ ] With a fan open, move back toward the middle, or onto another bubble: the fan folds away.
 - [ ] Rest on **More**: Emoji, Last app, Play/Pause, Mission Control and Lock screen fan out to the left. **Last app** jumps back to the app you were in before. Emoji opens your emoji picker. **Lock screen** locks the Mac (I didn't run that one).
 - [ ] **New tab**, **Reopen closed tab** and **Close tab** work in Brave.
@@ -284,11 +284,11 @@ Your ring is now, clockwise from the top: **Brave, Slack, New tab, Reopen closed
 
 **Action ring and thumb wheel: fixes from your Nov 13 test**
 - [ ] **Back no longer leaks through.** Click Back while your hand is still moving the mouse, ten times in a row: the ring opens every time and the page never goes back. (Cause: a click that moved more than 14 pt counted as a drag and went to the app as a real Back. Side buttons, and any button that opens the ring, now always click.)
-- [ ] **Video tabs in a browser's fan.** Open a YouTube or Netflix video in Brave (or Comet). Rest on Brave in the ring. The first time, the fan ends with **Show Brave tabs**: click it, and macOS asks "Glide wants to control Brave". Click Allow. Open the ring again: the fan starts with **YouTube · <video name>**. Click it: that tab comes forward, wherever it was.
+- [ ] **Video tabs in a browser's fan.** Open a YouTube or Netflix video in Brave (or Comet). Rest on Brave in the ring. The first time, the fan ends with **Show Brave tabs**: click it, and macOS asks "Glyo wants to control Brave". Click Allow. Open the ring again: the fan starts with **YouTube · <video name>**. Click it: that tab comes forward, wherever it was.
 - [ ] **Reopen what you closed.** Brave's fan also has **Reopen Closed Tab** (or Window), next to New Tab, New Window and New Private Window.
 - [ ] **Figma's fan.** Rest on Figma: up to 3 of your most recent Figma files, then Figma's "New…" items (New design file and so on). Click a file: it opens in the Figma app. Tell me if any of them opens in the browser instead.
 - [ ] **Add more apps.** Settings → Action Ring → **Apps** shows the apps on your ring. **Add App** lists your open apps, plus Choose from Applications…. Your ring is full, so a new app goes into **More** (the note says so); click × on a chip to take an app off.
-- [ ] **Thumb wheel seeks in videos.** Scrolling → Per mouse: click **Allow Brave Browser** (and **Allow Comet**) and allow Glide when macOS asks. Then play a video on YouTube, Netflix or Hotstar and turn the thumb wheel: it jumps back and forward. On their home, browse, channel and search pages it pages the row under the pointer instead: turn the thumb wheel over a Netflix row, a Hotstar tray or a YouTube shelf and it moves one page per turn, as if you clicked the row's › or ‹ arrow (these sites' rows don't scroll sideways on their own, not even with a trackpad). Off a row, it scrolls sideways as usual. Go from Netflix's browse page into a film and back: within about 2 seconds it switches between paging and seeking. Any other site with a video player (Crunchyroll, a player embedded in another site) seeks too, within about 3 seconds of the page loading; if the arrows don't reach the player, click the video once so it has focus. IINA always seeks. Off switch: **Thumb wheel seeks in videos**.
+- [ ] **Thumb wheel seeks in videos.** Scrolling → Per mouse: click **Allow Brave Browser** (and **Allow Comet**) and allow Glyo when macOS asks. Then play a video on YouTube, Netflix or Hotstar and turn the thumb wheel: it jumps back and forward. On their home, browse, channel and search pages it pages the row under the pointer instead: turn the thumb wheel over a Netflix row, a Hotstar tray or a YouTube shelf and it moves one page per turn, as if you clicked the row's › or ‹ arrow (these sites' rows don't scroll sideways on their own, not even with a trackpad). Off a row, it scrolls sideways as usual. Go from Netflix's browse page into a film and back: within about 2 seconds it switches between paging and seeking. Any other site with a video player (Crunchyroll, a player embedded in another site) seeks too, within about 3 seconds of the page loading; if the arrows don't reach the player, click the video once so it has focus. IINA always seeks. Off switch: **Thumb wheel seeks in videos**.
 - [ ] **Wheel turns the volume over a video.** Play a video in the browser (YouTube, Netflix, Crunchyroll, the anime site). With the pointer over the video, scroll up and down: the Mac's volume goes up and down, one step per notch, with the volume HUD, and the page doesn't move. Move the pointer below the video (YouTube's comments, the side list): the page scrolls as usual. Go full screen: the whole screen turns the volume. Spin the wheel freely: the volume climbs steadily, never jumps straight to full. Off switch: Scrolling → Per mouse → **Wheel turns the volume over a video**.
 
 **Action ring: holding instead of clicking**
@@ -309,8 +309,37 @@ Your ring is now, clockwise from the top: **Brave, Slack, New tab, Reopen closed
 - [ ] A menu command also works as a ring bubble.
 
 **Polish**
-- [ ] Settings → General → **Open Glide at login**. Log out and back in: Glide starts. The menu bar also has **Open at Login**, and it matches.
+- [ ] Settings → General → **Open Glyo at login**. Log out and back in: Glyo starts. The menu bar also has **Open at Login**, and it matches.
 - [ ] Light mode (System Settings → Appearance → Light): every Settings page and the ring look right, with no dark patches or unreadable text. Switch back to Dark and check again.
 - [ ] Reduce Motion on (System Settings → Accessibility → Display): pages, the editor and the ring appear without springing or sliding.
 - [ ] Full keyboard access (System Settings → Keyboard → Keyboard navigation): Tab moves through the button cards on the Buttons page, Space opens one, Esc closes the editor.
-- [ ] Hold ⌥ and click the menu bar icon. The debug section shows a line like "CPU 0.10% since last look · memory 20 MB · launch 230 ms". Leave the mouse alone for a minute, then ⌥-open the menu again: CPU is under 0.5%. Scroll steadily for 10 seconds, then ⌥-open the menu straight away: CPU is under 3%. (Only you can check this one: my test scrolls never reached Glide.) Memory stays under 60 MB.
+- [ ] Hold ⌥ and click the menu bar icon. The debug section shows a line like "CPU 0.10% since last look · memory 20 MB · launch 230 ms". Leave the mouse alone for a minute, then ⌥-open the menu again: CPU is under 0.5%. Scroll steadily for 10 seconds, then ⌥-open the menu straight away: CPU is under 3%. (Only you can check this one: my test scrolls never reached Glyo.) Memory stays under 60 MB.
+
+## M7 Release
+
+Glide is now called **Glyo**. macOS treats it as a new app, so a few things are asked for again once.
+
+### The rename (do these first)
+
+- [ ] System Settings → Privacy & Security → **Accessibility**: Glyo is in the list and switched on (add it with **+** from `build/Glyo.app` if it's missing). Remove the old **Glide** entry.
+- [ ] Same for **Input Monitoring**.
+- [ ] Your settings came across: Settings shows your mice, button actions, profiles and action ring as you left them in Glide.
+- [ ] Scrolling, a side button, the action ring, the thumb wheel and video seek/volume all work as before.
+- [ ] Settings → General → **Open Glyo at login** is on (turn it on again if needed). Remove the old Glide login item if macOS still lists one.
+- [ ] Brave: open the ring's Brave bubble. If its tabs are missing, Settings → Scrolling → Per mouse → **Allow** for Brave once more (the Automation permission is per app too).
+
+### The new look
+
+- [ ] Finder and the Dock show the new icon (the white mouse under an arc, on indigo).
+- [ ] The menu bar shows the same mark, small. It dims while Glyo is paused (⌃⌥⌘G), and becomes a warning triangle if a permission is missing.
+- [ ] Settings → General shows the icon, "Version 1.0.0 (1)", and **License** / **Third-party notices** links that open the files.
+- [ ] Settings → General → **Updates** says "This copy of Glyo doesn't update itself" (dev builds never update).
+
+### The release build (after your one-time setup in docs/releasing.md)
+
+- [ ] `make release` finishes with "Done", and `build/release/Glyo-1.0.0.dmg` exists.
+- [ ] Quit the dev Glyo. Open the DMG, drag Glyo to Applications, open it from there: **no** "unidentified developer" or "can't be checked" warning.
+- [ ] The installed Glyo asks for its permissions (it's signed differently from the dev build, so once more), then works like the dev build.
+- [ ] Settings → General → **Updates** shows "Check for updates automatically" (on) and **Check Now**. Check Now says Glyo is up to date (once the feed is published), or reports that the feed can't be reached (before it is). Either way, nothing crashes.
+- [ ] The menu bar menu has **Check for Updates…**.
+- [ ] README, LICENSE and THIRD_PARTY_NOTICES.md read right to you (name, wording, credits).

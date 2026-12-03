@@ -1,5 +1,5 @@
 import DeviceKit
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// Settings → Scrolling: presets, the editable curve, per-mouse options and the Feel playground (PRD F2, F9).
@@ -55,7 +55,7 @@ private struct FeelSettings: View {
                 modifierPicker("Precision (smaller steps)", \.precision)
                 modifierPicker("Turbo (bigger steps)", \.turbo)
                 modifierPicker("Scroll horizontally", \.horizontal)
-                GroupNote("The key is only used by Glide while you scroll, so apps don't also react to it.")
+                GroupNote("The key is only used by Glyo while you scroll, so apps don't also react to it.")
             }
             perMouseGroup
         }
@@ -117,7 +117,7 @@ private struct FeelSettings: View {
                 if index > 0 { Divider() }
                 DeviceScrollRow(device: device, store: store)
             }
-            GroupNote("Trackpads and the Magic Mouse already scroll natively, so Glide leaves them alone. Reverse works independently of the system's natural scrolling setting.")
+            GroupNote("Trackpads and the Magic Mouse already scroll natively, so Glyo leaves them alone. Reverse works independently of the system's natural scrolling setting.")
             Divider()
             EditorToggle("Thumb wheel seeks in videos", isOn: Binding(
                 get: { store.settings.mediaSeek }, set: { store.settings.mediaSeek = $0 }))
@@ -306,7 +306,7 @@ private struct PresetCard: View {
     }
 }
 
-/// Telling a player page from a browse page needs the tab's address, which macOS only lets Glide read once you
+/// Telling a player page from a browse page needs the tab's address, which macOS only lets Glyo read once you
 /// allow it for that browser. Shows an Allow button for each open browser that hasn't been asked yet.
 private struct AddressPermissionRow: View {
     @State private var waiting: [String] = []
@@ -326,8 +326,8 @@ private struct AddressPermissionRow: View {
             let name = app.localizedName ?? "the browser"
             HStack(spacing: 10) {
                 Text(BrowserTabs.permission(id) == .denied
-                     ? "\(name) isn't allowed, so Glide goes by the page title there and seeks on browse pages too. Allow it in System Settings → Privacy & Security → Automation → Glide."
-                     : "Allow Glide to read \(name)'s page address, so it seeks only on player pages.")
+                     ? "\(name) isn't allowed, so Glyo goes by the page title there and seeks on browse pages too. Allow it in System Settings → Privacy & Security → Automation → Glyo."
+                     : "Allow Glyo to read \(name)'s page address, so it seeks only on player pages.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if BrowserTabs.permission(id) == .notAsked {

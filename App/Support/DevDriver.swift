@@ -3,15 +3,15 @@ import AppKit
 import CoreGraphics
 import os
 
-/// Developer-only: `-GlideDrive "center click 3 sleep 0.8 ring 1 8 108 click 0"` replays pointer and key input
-/// from inside Glide (which has permission to post events), so features like the action ring can be checked end
-/// to end. The events are untagged, so Glide's own tap treats them like real input. Debug builds only.
+/// Developer-only: `-GlyoDrive "center click 3 sleep 0.8 ring 1 8 108 click 0"` replays pointer and key input
+/// from inside Glyo (which has permission to post events), so features like the action ring can be checked end
+/// to end. The events are untagged, so Glyo's own tap treats them like real input. Debug builds only.
 ///
 /// Commands: `center` (middle of the main screen), `move X Y` (top-left coordinates), `click B` (0 left, 1 right,
 /// 2+ other), `key CODE FLAGS`, `ring SLOT COUNT RADIUS` (move to that bubble around the last origin), `home`,
 /// `sleep SECONDS`, `mark TEXT` (logs a line).
 enum DevDriver {
-    private static let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "drive")
+    private static let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "drive")
 
     static func run(_ script: String) {
         let words = script.split(separator: " ").map(String.init)

@@ -11,7 +11,7 @@ enum LoginItem {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "app")
+            Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "app")
                 .error("Open at Login change failed: \(error.localizedDescription, privacy: .public)")
         }
     }

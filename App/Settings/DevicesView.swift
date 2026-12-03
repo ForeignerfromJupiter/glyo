@@ -1,9 +1,9 @@
 import DeviceKit
-import GlideModel
+import GlyoModel
 import HIDPP
 import SwiftUI
 
-/// Settings → Devices: every connected pointing device, what it is, how it's connected, what Glide is
+/// Settings → Devices: every connected pointing device, what it is, how it's connected, what Glyo is
 /// doing with it right now, and its Logitech hardware settings (PRD F1, F8, F9).
 struct DevicesView: View {
     let monitor: DeviceMonitor
@@ -149,7 +149,7 @@ private struct DeviceDetailView: View {
             }
             IconPopoverButton(symbol: "point.3.connected.trianglepath.dotted", title: "What's happening") {
                 SignalPathView(stages: SignalPathView.stages(
-                    device: device, logitech: logitech, glideActive: runtime.isActive && !device.isUntouched,
+                    device: device, logitech: logitech, glyoActive: runtime.isActive && !device.isUntouched,
                     smoothScrolling: store.deviceSettings(device.id).smoothScrolling,
                     remappedButtons: store.settings.buttons.filter { !$0.isEmpty }.count
                 ), pulse: live.events.first?.id ?? 0)
@@ -189,7 +189,7 @@ private struct DeviceDetailView: View {
                         Label(device.identification == .needsSetup ? "Set Up This Mouse…" : "Run Setup Again…", systemImage: "wand.and.stars")
                     }
                     if device.identification == .needsSetup {
-                        Label("Glide doesn't know this mouse yet. Setup takes about a minute.", systemImage: "questionmark.circle")
+                        Label("Glyo doesn't know this mouse yet. Setup takes about a minute.", systemImage: "questionmark.circle")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -204,7 +204,7 @@ private struct DeviceDetailView: View {
             Button("Use Original Name") { store.rename(device, to: "") }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The name is used only inside Glide.")
+            Text("The name is used only inside Glyo.")
         }
     }
 }
@@ -293,7 +293,7 @@ private struct LogitechPanel: View {
                     }
                 }
                 if !state.controls.isEmpty {
-                    EditorRow("Taken over by Glide") {
+                    EditorRow("Taken over by Glyo") {
                         Text(state.divertedControls.isEmpty ? "Nothing right now" : state.divertedControls.map(\.name).joined(separator: ", "))
                             .foregroundStyle(.secondary)
                     }
@@ -309,13 +309,13 @@ private struct LogitechPanel: View {
                         .disabled(!state.hasBackup && settings.isEmpty)
                 }
         }
-        .confirmationDialog("Restore \(device.name) to how it was before Glide changed it?", isPresented: $confirmRestore) {
+        .confirmationDialog("Restore \(device.name) to how it was before Glyo changed it?", isPresented: $confirmRestore) {
             Button("Restore Defaults", role: .destructive) {
                 store.updateDevice(device.id) { $0.logitech = nil }
                 monitor.restoreLogitechDefaults(deviceID: device.id)
             }
         } message: {
-            Text("This puts back the wheel mode, DPI and report rate Glide saved the first time it changed them.")
+            Text("This puts back the wheel mode, DPI and report rate Glyo saved the first time it changed them.")
         }
     }
 
@@ -421,7 +421,7 @@ private struct DeviceFacts: View {
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
-            row("How Glide knows it", identificationText)
+            row("How Glyo knows it", identificationText)
             row("Connection", device.connection.rawValue + (device.transport.map { " (\($0))" } ?? ""))
             if let slot = device.receiverSlot { row("Receiver slot", "\(slot)") }
             row("Vendor / product ID", String(format: "0x%04X / 0x%04X", device.vendorID, device.productID))
@@ -442,10 +442,10 @@ private struct DeviceFacts: View {
 
     private var identificationText: String {
         switch device.identification {
-        case .known(_, .productID): "Matched in Glide's device list by its product ID."
+        case .known(_, .productID): "Matched in Glyo's device list by its product ID."
         case .known(_, .wirelessPID): "Matched by the ID its receiver reported."
-        case .known(_, .hidppName): "The mouse told Glide its name over HID++."
-        case .hidppOnly: "The mouse told Glide its name over HID++. It isn't in the device list yet."
+        case .known(_, .hidppName): "The mouse told Glyo its name over HID++."
+        case .hidppOnly: "The mouse told Glyo its name over HID++. It isn't in the device list yet."
         case .identifying: "Asking the mouse…"
         case .needsSetup: "Unknown model. The setup flow in M5 will learn its buttons."
         case .appleUntouched: "Apple device: left alone by default."

@@ -633,7 +633,7 @@ struct MouseHotspot: Identifiable, Equatable {
     /// The device file's control ID ("left", "back", "gesture", ...).
     let id: String
     let label: String
-    /// The CGMouseButton (or virtual) number, if this control is a button Glide can see.
+    /// The CGMouseButton (or virtual) number, if this control is a button Glyo can see.
     let button: Int?
     let style: Style
     /// Its exact shape, in canvas coordinates.

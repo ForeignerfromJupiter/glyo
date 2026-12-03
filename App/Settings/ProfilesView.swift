@@ -1,6 +1,6 @@
 import AppKit
 import DeviceKit
-import GlideModel
+import GlyoModel
 import Profiles
 import SwiftUI
 import UniformTypeIdentifiers
@@ -46,9 +46,11 @@ struct ProfilesView: View {
             }
         }
         .task {
-            // Developer shortcut: `-GlideOpenProfile 1` expands the first profile.
-            let index = UserDefaults.standard.integer(forKey: "GlideOpenProfile")
+            // Developer shortcut: `-GlyoOpenProfile 1` expands the first profile.
+            #if DEBUG
+            let index = UserDefaults.standard.integer(forKey: "GlyoOpenProfile")
             if index > 0, index <= store.settings.profiles.count { expanded = store.settings.profiles[index - 1].id }
+            #endif
         }
     }
 
@@ -108,7 +110,7 @@ struct ProfilesView: View {
         .fixedSize()
     }
 
-    /// Regular apps that are running now, minus Glide and apps that already have a profile.
+    /// Regular apps that are running now, minus Glyo and apps that already have a profile.
     private var runningApps: [NSRunningApplication] {
         NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != nil && $0.bundleIdentifier != Bundle.main.bundleIdentifier }
@@ -143,8 +145,8 @@ struct ProfilesView: View {
 private struct EmptyProfilesHint: View {
     var body: some View {
         EditorGroup("How profiles work", symbol: "lightbulb") {
-            Text("Add a profile for an app, and change only what you want there, for example the Back button in Figma, or a slower scroll in Xcode. Glide switches as you switch apps.")
-            Text("Profiles for a mouse or a display work the same way, and can turn Glide off for that app entirely, which is handy for games.")
+            Text("Add a profile for an app, and change only what you want there, for example the Back button in Figma, or a slower scroll in Xcode. Glyo switches as you switch apps.")
+            Text("Profiles for a mouse or a display work the same way, and can turn Glyo off for that app entirely, which is handy for games.")
                 .foregroundStyle(.secondary)
         }
     }
@@ -211,7 +213,7 @@ private struct ProfileCard: View {
     }
 
     private var summary: String {
-        if profile.glideOff { return "Glide is off here" }
+        if profile.glyoOff { return "Glyo is off here" }
         var parts: [String] = []
         let o = profile.overrides
         if o.scrolling != nil { parts.append("Scrolling") }
@@ -233,10 +235,10 @@ private struct ProfileCard: View {
     @ViewBuilder
     private var detail: some View {
         VStack(alignment: .leading, spacing: 12) {
-            EditorToggle("Turn Glide off \(place)", isOn: Binding(
-                get: { profile.glideOff },
-                set: { on in store.updateProfile(profile.id) { $0.glideOff = on } }))
-            if !profile.glideOff {
+            EditorToggle("Turn Glyo off \(place)", isOn: Binding(
+                get: { profile.glyoOff },
+                set: { on in store.updateProfile(profile.id) { $0.glyoOff = on } }))
+            if !profile.glyoOff {
                 HStack(spacing: 8) {
                     editButton("Scrolling", symbol: "scroll", section: .scrolling)
                     editButton("Buttons", symbol: "button.programmable", section: .buttons)
@@ -255,7 +257,7 @@ private struct ProfileCard: View {
                 store.settings.profiles.removeAll { $0.id == profile.id }
             }
         } message: {
-            Text("Glide goes back to your global settings \(place).")
+            Text("Glyo goes back to your global settings \(place).")
         }
     }
 
@@ -367,7 +369,7 @@ struct ProfileScopeBar: View {
                 Label("Global", systemImage: store.editingProfileID == nil ? "checkmark" : "globe")
             }
             if !store.settings.profiles.isEmpty { Divider() }
-            ForEach(store.settings.profiles.filter { !$0.glideOff }) { profile in
+            ForEach(store.settings.profiles.filter { !$0.glyoOff }) { profile in
                 Button {
                     store.editingProfileID = profile.id
                 } label: {

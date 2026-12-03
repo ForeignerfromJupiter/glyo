@@ -1,0 +1,321 @@
+/// Scroll feel presets (PRD F2).
+public enum ScrollPreset: String, Codable, CaseIterable, Sendable, Identifiable {
+    case precise
+    case natural
+    case fast
+    /// Easing without momentum, like the Mos app.
+    case mosLike
+
+    public var id: Self { self }
+
+    public var displayName: String {
+        switch self {
+        case .precise: "Precise"
+        case .natural: "Natural"
+        case .fast: "Fast"
+        case .mosLike: "Mos-like"
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .precise: "Short, exact steps with a brief glide."
+        case .natural: "Feels like a trackpad: smooth steps and a natural glide."
+        case .fast: "Covers long pages quickly, with a long glide."
+        case .mosLike: "Smooth steps that stop right away, without a glide."
+        }
+    }
+
+    /// The preset's starting values. The user can then fine-tune them with sliders.
+    public var defaults: ScrollTuning {
+        switch self {
+        case .precise: ScrollTuning(speed: 0.55, acceleration: 0.6, glide: 0.55, momentum: true)
+        case .natural: ScrollTuning(speed: 1.0, acceleration: 1.0, glide: 1.0, momentum: true)
+        case .fast: ScrollTuning(speed: 1.4, acceleration: 1.6, glide: 1.35, momentum: true)
+        case .mosLike: ScrollTuning(speed: 1.0, acceleration: 0.8, glide: 0, momentum: false)
+        }
+    }
+}
+
+/// The editable curve: three multipliers on top of the base physics (1.0 = Natural).
+public struct ScrollTuning: Codable, Equatable, Sendable {
+    /// Distance of one slow tick (0.25...2).
+    public var speed: Double
+    /// How much faster spinning increases the distance per tick (0...3).
+    public var acceleration: Double
+    /// How long momentum glides after you stop (0...2).
+    public var glide: Double
+    /// False = stop as soon as the eased step finishes.
+    public var momentum: Bool
+
+    public init(speed: Double, acceleration: Double, glide: Double, momentum: Bool) {
+        self.speed = speed
+        self.acceleration = acceleration
+        self.glide = glide
+        self.momentum = momentum
+    }
+
+    public static let speedRange = 0.25...2.0
+    public static let accelerationRange = 0.0...3.0
+    public static let glideRange = 0.0...2.0
+
+    public func clamped() -> ScrollTuning {
+        ScrollTuning(
+            speed: min(max(speed, Self.speedRange.lowerBound), Self.speedRange.upperBound),
+            acceleration: min(max(acceleration, Self.accelerationRange.lowerBound), Self.accelerationRange.upperBound),
+            glide: min(max(glide, Self.glideRange.lowerBound), Self.glideRange.upperBound),
+            momentum: momentum
+        )
+    }
+}
+
+/// The physics numbers the RT thread uses. It's a plain value type, so reading it never allocates.
+public struct ScrollParameters: Equatable, Sendable {
+    /// Points moved by one slow tick.
+    public var baseDistance: Double
+    /// Distance per tick grows by this fraction for every tick per second above `accelerationStartRate`.
+    public var accelerationPerTickRate: Double
+    public var accelerationStartRate: Double
+    /// Upper limit on distance per tick, as a multiple of `baseDistance`.
+    public var maxDistanceMultiple: Double
+    /// How quickly a tick's distance is played out while the wheel is turning (seconds, exponential).
+    public var easingTime: Double
+    /// Momentum decay time constant (seconds). Distance glided = start velocity × this.
+    public var momentumTime: Double
+    /// Momentum only starts above this speed (points/second). Slow, precise scrolling never glides.
+    public var momentumMinimumVelocity: Double
+    /// Momentum ends below this speed.
+    public var momentumStopVelocity: Double
+    /// Free-spin flicks (MagSpeed wheels) glide this many times longer (not faster).
+    public var flickBoost: Double
+    /// Top scroll speed (points/second), in the touch phase and at the start of a glide. A hard
+    /// trackpad flick peaks at roughly this speed, so a spinning wheel never outruns one.
+    public var maxVelocity: Double
+    /// A tick interval below this counts toward free-spin detection (seconds).
+    public var freeSpinInterval: Double
+    /// Consecutive fast ticks needed to call it a free spin.
+    public var freeSpinTicks: Int
+    public var momentumEnabled: Bool
+
+    /// Natural: the reference preset. Momentum timing follows Apple's normal scroll deceleration
+    /// (about 0.998 per millisecond, so roughly a 0.5 s time constant), scaled to feel right for
+    /// wheel input. Calibrated against Ashik's trackpad recordings during M2.
+    public static let natural = ScrollParameters(
+        baseDistance: 38, accelerationPerTickRate: 0.045, accelerationStartRate: 8, maxDistanceMultiple: 7,
+        easingTime: 0.07, momentumTime: 0.42, momentumMinimumVelocity: 450, momentumStopVelocity: 12,
+        flickBoost: 1.6, maxVelocity: 7000, freeSpinInterval: 0.014, freeSpinTicks: 6, momentumEnabled: true
+    )
+
+    /// Applies the user's tuning to the Natural base.
+    public static func from(_ tuning: ScrollTuning) -> ScrollParameters {
+        let t = tuning.clamped()
+        var p = natural
+        p.baseDistance = natural.baseDistance * t.speed
+        p.maxVelocity = natural.maxVelocity * t.speed
+        p.accelerationPerTickRate = natural.accelerationPerTickRate * t.acceleration
+        p.momentumTime = natural.momentumTime * t.glide
+        p.momentumEnabled = t.momentum && t.glide > 0.05
+        if !p.momentumEnabled {
+            // Mos-like: a slightly longer ease so steps still feel smooth without a glide.
+            p.easingTime = 0.11
+        }
+        return p
+    }
+
+    /// Distance for one tick at the given tick rate (ticks per second): the acceleration curve.
+    /// Capped so that distance × rate never exceeds `maxVelocity`.
+    @inlinable
+    public func distancePerTick(atRate rate: Double) -> Double {
+        let extra = max(0, rate - accelerationStartRate) * accelerationPerTickRate
+        let curve = baseDistance * min(1 + extra, maxDistanceMultiple)
+        guard rate > 0 else { return curve }
+        return max(min(curve, maxVelocity / rate), min(baseDistance, curve))
+    }
+}
+
+/// Per-device scroll options (PRD F2: reverse per axis, per device).
+public struct DeviceScrollSettings: Codable, Equatable, Sendable {
+    public var smoothScrolling: Bool
+    public var reverseVertical: Bool
+    public var reverseHorizontal: Bool
+    /// Logitech hardware settings (M4). Nil until the user changes one.
+    public var logitech: LogitechSettings?
+    /// The user's own name for this mouse (M5). Nil = the name Glyo found.
+    public var nickname: String?
+
+    public init(smoothScrolling: Bool = true, reverseVertical: Bool = false, reverseHorizontal: Bool = false,
+                logitech: LogitechSettings? = nil, nickname: String? = nil) {
+        self.smoothScrolling = smoothScrolling
+        self.reverseVertical = reverseVertical
+        self.reverseHorizontal = reverseHorizontal
+        self.logitech = logitech
+        self.nickname = nickname
+    }
+
+    public static let `default` = DeviceScrollSettings()
+}
+
+/// Everything the user sets that Glyo saves. In M2 that's scrolling; it grows each milestone, and in M6
+/// the Profiles module takes it over (global, app, device and display layers).
+public struct GlyoSettings: Codable, Equatable, Sendable {
+    public struct Scrolling: Codable, Equatable, Sendable {
+        public var preset: ScrollPreset
+        public var tuning: ScrollTuning
+        public var modifiers: ScrollModifiers
+
+        public init(preset: ScrollPreset = .natural, tuning: ScrollTuning? = nil, modifiers: ScrollModifiers = ScrollModifiers()) {
+            self.preset = preset
+            self.tuning = tuning ?? preset.defaults
+            self.modifiers = modifiers
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            preset = try c.decode(ScrollPreset.self, forKey: .preset)
+            tuning = try c.decode(ScrollTuning.self, forKey: .tuning)
+            modifiers = try c.decodeIfPresent(ScrollModifiers.self, forKey: .modifiers) ?? ScrollModifiers()
+        }
+
+        /// True when the sliders still match the preset's own values.
+        public var matchesPreset: Bool { tuning == preset.defaults }
+    }
+
+    /// 2 (M6): adds profiles and the action ring. Version 1 files load unchanged as the global settings.
+    public static let currentVersion = 2
+
+    public var version: Int
+    public var scrolling: Scrolling
+    /// Per-device overrides, keyed by `PointingDevice.id`. A device without an entry uses the defaults.
+    public var devices: [String: DeviceScrollSettings]
+    /// Button triggers by button number (M3). Per-device and per-app layers arrive with Profiles in M6.
+    public var buttons: [ButtonBinding]
+    public var chords: [ChordBinding]
+    /// What a diverted thumb wheel does (PRD F3). Nil = scroll horizontally, which needs no divert.
+    public var thumbWheel: WheelLayer?
+    /// Unknown mice whose setup the user cancelled: setup doesn't open by itself for them again (M5).
+    public var setupDeclined: Set<String> = []
+    /// App, mouse and display profiles (M6). The settings above are the global profile.
+    public var profiles: [Profile] = []
+    /// The global action ring (M6). App profiles can have their own.
+    public var ring: ActionRingConfig = .default
+    /// With a video in front (YouTube, Netflix, IINA…), the horizontal wheel seeks with ← and → (Nov 13, Ashik's ask).
+    public var mediaSeek: Bool = true
+    /// With the pointer over a video player, the vertical wheel turns the volume (Nov 17, Ashik's ask).
+    public var mediaVolume: Bool = true
+
+    public init(scrolling: Scrolling = Scrolling(), devices: [String: DeviceScrollSettings] = [:],
+                buttons: [ButtonBinding] = [], chords: [ChordBinding] = [], thumbWheel: WheelLayer? = nil) {
+        version = Self.currentVersion
+        self.scrolling = scrolling
+        self.devices = devices
+        self.buttons = buttons
+        self.chords = chords
+        self.thumbWheel = thumbWheel
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // Older versions decode with defaults for what they didn't have, then count as the current version.
+        _ = try c.decodeIfPresent(Int.self, forKey: .version)
+        version = Self.currentVersion
+        scrolling = try c.decodeIfPresent(Scrolling.self, forKey: .scrolling) ?? Scrolling()
+        devices = try c.decodeIfPresent([String: DeviceScrollSettings].self, forKey: .devices) ?? [:]
+        buttons = try c.decodeIfPresent([ButtonBinding].self, forKey: .buttons) ?? []
+        chords = try c.decodeIfPresent([ChordBinding].self, forKey: .chords) ?? []
+        thumbWheel = try c.decodeIfPresent(WheelLayer.self, forKey: .thumbWheel)
+        setupDeclined = try c.decodeIfPresent(Set<String>.self, forKey: .setupDeclined) ?? []
+        profiles = try c.decodeIfPresent([Profile].self, forKey: .profiles) ?? []
+        ring = try c.decodeIfPresent(ActionRingConfig.self, forKey: .ring)?.upgradingEarlierDefault ?? .default
+        mediaSeek = try c.decodeIfPresent(Bool.self, forKey: .mediaSeek) ?? true
+        mediaVolume = try c.decodeIfPresent(Bool.self, forKey: .mediaVolume) ?? true
+    }
+
+    /// Logitech settings for one mouse (empty if never changed).
+    public func logitech(for id: String) -> LogitechSettings {
+        devices[id]?.logitech ?? LogitechSettings()
+    }
+
+    public func binding(for button: Int) -> ButtonBinding {
+        buttons.first { $0.button == button } ?? ButtonBinding(button: button)
+    }
+
+    public func deviceSettings(for id: String) -> DeviceScrollSettings {
+        devices[id] ?? .default
+    }
+
+    /// Builds what the RT thread needs. `devices` pairs each connected mouse's ID with its event-service IDs.
+    ///
+    /// `keyButtons` lists, per mouse, the buttons that send keystrokes (learned in setup). Only those with
+    /// something bound are handed to the RT thread; every other keystroke passes through untouched.
+    public func runtimeConfig(devices connected: [(id: String, senderIDs: [UInt64])], passThrough: Bool = false,
+                              keyButtons: [(senderIDs: [UInt64], keyCode: Int, button: Int)] = []) -> RuntimeConfig {
+        var pool: [GlyoAction] = []
+        return runtimeConfig(devices: connected, passThrough: passThrough, keyButtons: keyButtons, actionPool: &pool)
+    }
+
+    /// Like `runtimeConfig(devices:passThrough:keyButtons:)`, numbering actions in a shared pool so several
+    /// configs (profile variants) agree on what action N is. The returned config's `actions` is the pool so far.
+    public func runtimeConfig(devices connected: [(id: String, senderIDs: [UInt64])], passThrough: Bool,
+                              keyButtons: [(senderIDs: [UInt64], keyCode: Int, button: Int)],
+                              actionPool actions: inout [GlyoAction]) -> RuntimeConfig {
+        let defaultFlags = DeviceScrollFlags(DeviceScrollSettings.default)
+        var rules: [(senderID: UInt64, flags: DeviceScrollFlags)] = []
+        var seen = Set<UInt64>()
+        for device in connected {
+            let flags = DeviceScrollFlags(deviceSettings(for: device.id))
+            for sender in device.senderIDs where seen.insert(sender).inserted {
+                rules.append((sender, flags))
+            }
+        }
+        // Actions get numbers 1...N in first-use order; the RT thread only ever sees the numbers.
+        func number(_ action: GlyoAction?) -> UInt16 {
+            guard let action else { return 0 }
+            if let index = actions.firstIndex(of: action) { return UInt16(index + 1) }
+            actions.append(action)
+            return UInt16(actions.count)
+        }
+        var table = [ButtonTriggers](repeating: ButtonTriggers(), count: RuntimeSnapshot.buttonCount)
+        for binding in buttons where binding.button >= 2 && binding.button < RuntimeSnapshot.buttonCount {
+            var t = ButtonTriggers()
+            t.click = number(binding.click)
+            t.doubleClick = number(binding.doubleClick)
+            t.hold = number(binding.hold)
+            t.dragUp = number(binding.dragUp)
+            t.dragDown = number(binding.dragDown)
+            t.dragLeft = number(binding.dragLeft)
+            t.dragRight = number(binding.dragRight)
+            t.dragToPan = binding.dragToPan
+            t.wheelLayer = binding.wheelLayer?.code ?? 0
+            t.keepsClickWhenMoved = binding.button >= 3 || binding.click == .actionRing
+            table[binding.button] = t
+        }
+        let chordTable: [(a: UInt8, b: UInt8, action: UInt16)] = chords.compactMap { chord in
+            let pair = chord.buttons.sorted()
+            guard pair.count == 2, pair[0] >= 2, pair[1] < RuntimeSnapshot.buttonCount else { return nil }
+            return (UInt8(pair[0]), UInt8(pair[1]), number(chord.action))
+        }
+        // A chord's buttons must be handled by Glyo, even if they have nothing else bound.
+        for chord in chordTable {
+            table[Int(chord.a)].chordMember = true
+            table[Int(chord.b)].chordMember = true
+        }
+        return RuntimeConfig(
+            passThrough: passThrough,
+            scroll: ScrollParameters.from(scrolling.tuning),
+            defaultFlags: defaultFlags,
+            deviceRules: rules,
+            buttons: table,
+            chords: chordTable,
+            precisionMask: scrolling.modifiers.precision?.flag ?? 0,
+            turboMask: scrolling.modifiers.turbo?.flag ?? 0,
+            horizontalMask: scrolling.modifiers.horizontal?.flag ?? 0,
+            thumbWheelLayer: thumbWheel?.code ?? 0,
+            keyButtons: keyButtons.flatMap { k -> [(sender: UInt64, keyCode: UInt16, button: UInt8)] in
+                let bound = !binding(for: k.button).isEmpty || chords.contains { $0.buttons.contains(k.button) }
+                guard bound, VirtualButton.isVirtual(k.button), (0...127).contains(k.keyCode) else { return [] }
+                return k.senderIDs.map { (sender: $0, keyCode: UInt16(k.keyCode), button: UInt8(k.button)) }
+            },
+            actions: actions
+        )
+    }
+}

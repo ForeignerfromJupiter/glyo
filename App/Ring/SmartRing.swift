@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import GlideModel
+import GlyoModel
 
 /// Fills the action ring's smart groups when it opens (M6): what's under the pointer, windows, the clipboard,
 /// running apps and what's playing. Reads only what's needed, at the moment the ring opens, and keeps nothing.
@@ -8,7 +8,7 @@ import GlideModel
 final class SmartRing {
     let clipboard = ClipboardHistory()
     /// Runs a saved action (keyboard shortcuts, Look Up...) through the normal action performer.
-    var perform: ((GlideAction) -> Void)?
+    var perform: ((GlyoAction) -> Void)?
 
     /// What was under the pointer just before the ring appeared. Looking later would find the ring itself.
     private var capturedHit: AXUIElement?
@@ -71,7 +71,7 @@ final class SmartRing {
     }
 
     /// The link under the pointer, and selected text only when the pointer is over the text that holds it
-    /// (a selection somewhere else in the app shouldn't take over the ring). Uses the Accessibility API Glide
+    /// (a selection somewhere else in the app shouldn't take over the ring). Uses the Accessibility API Glyo
     /// already has permission for, with short timeouts so a slow app never holds the ring up.
     func readContext() -> Context {
         var context = Context()

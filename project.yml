@@ -1,39 +1,49 @@
-# XcodeGen recipe. Run `make project` to (re)generate Glide.xcodeproj. Never edit the .xcodeproj by hand.
-name: Glide
+# XcodeGen recipe. Run `make project` to (re)generate Glyo.xcodeproj. Never edit the .xcodeproj by hand.
+name: Glyo
 options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
   groupSortPosition: top
 packages:
-  GlideKit:
-    path: Packages/GlideKit
+  GlyoKit:
+    path: Packages/GlyoKit
+  # Automatic updates (MIT). Pinned to an exact release; see THIRD_PARTY_NOTICES.md.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 targets:
-  Glide:
+  Glyo:
     type: application
     platform: macOS
     configFiles:
-      Debug: Config/Glide.xcconfig
-      Release: Config/Glide.xcconfig
+      Debug: Config/Glyo.xcconfig
+      Release: Config/Glyo.xcconfig
     sources:
       - path: App
         excludes:
           - "Resources/Info.plist"
+      # Shipped inside the app, shown from Settings → General → Licenses.
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
     dependencies:
-      - package: GlideKit
-        product: GlideModel
-      - package: GlideKit
+      - package: GlyoKit
+        product: GlyoModel
+      - package: GlyoKit
         product: InputCore
-      - package: GlideKit
+      - package: GlyoKit
         product: DeviceKit
-      - package: GlideKit
+      - package: GlyoKit
         product: Profiles
+      - package: Sparkle
       - sdk: Carbon.framework
 schemes:
-  Glide:
+  Glyo:
     build:
       targets:
-        Glide: all
+        Glyo: all
     run:
       config: Debug
     archive:

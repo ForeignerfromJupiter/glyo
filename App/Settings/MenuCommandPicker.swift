@@ -1,12 +1,12 @@
 import AppKit
 import ApplicationServices
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// Picks any app's menu item as an action (M6). The app's real menus are read live through Accessibility,
 /// so whatever the app offers (Figma's Group Selection, Xcode's Run) can go on a button or the ring.
 struct MenuCommandPicker: View {
-    @Binding var action: GlideAction?
+    @Binding var action: GlyoAction?
     @Environment(\.dismiss) private var dismiss
 
     @State private var apps: [NSRunningApplication] = []
@@ -20,7 +20,7 @@ struct MenuCommandPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("App menu command").font(.title3.weight(.semibold))
-            Text("Pick any item from an app's menus. Glide presses it for you, so there's no shortcut to remember.")
+            Text("Pick any item from an app's menus. Glyo presses it for you, so there's no shortcut to remember.")
                 .foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 Picker("App", selection: $appID) {

@@ -1,6 +1,6 @@
 import ActionEngine
 import AppKit
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// What the ring shows right now. The controller updates it as the pointer moves.
@@ -390,7 +390,7 @@ extension RingSlot {
     }
 }
 
-extension GlideAction {
+extension GlyoAction {
     /// Works on whatever is under the pointer, so the ring runs it where it was opened.
     var usesPointer: Bool {
         switch self {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Combines a traced drawing (vectorize-line-art.swift output) with its labels into the art file Glide loads.
+"""Combines a traced drawing (vectorize-line-art.swift output) with its labels into the art file Glyo loads.
 
   python3 scripts/mouse-art/build-art.py traced.json productivity.labels.json App/Resources/MouseArt/productivity.json
 """
@@ -392,6 +392,6 @@ for f in fills:
         if f["path"] == path and control in ridges:
             f["ridges"] = ridges[control]
 out = {"size": traced["size"], "outline": traced["outline"], "strokes": strokes, "lines": designed_lines, "hotspots": hotspots, "fills": fills,
-       "straight": bool(labels.get("faceted")), "rotate": labels.get("rotate", 0), "source": "Glide's own line drawing (generated for Glide, traced to vectors). No third-party artwork."}
+       "straight": bool(labels.get("faceted")), "rotate": labels.get("rotate", 0), "source": "Glyo's own line drawing (generated for Glyo, traced to vectors). No third-party artwork."}
 json.dump(out, open(sys.argv[3], "w"), separators=(",", ":"))
 print(f"{len(hotspots)} hotspots, {len(traced['strokes'])} strokes")

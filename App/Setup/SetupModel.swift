@@ -74,7 +74,7 @@ final class SetupModel {
             flow = SetupFlow(template: DeviceEntry(id: "free", name: "Free", brand: "Template", controls: [], source: "free learn"), freeLearn: true)
         } else if let template = templates.first(where: { $0.id == chosen }) {
             var flow = SetupFlow(template: template)
-            // Logitech-only buttons don't show up as ordinary input; Glide already handles them over HID++.
+            // Logitech-only buttons don't show up as ordinary input; Glyo already handles them over HID++.
             for id in hidppHandledIDs { flow.markHandledElsewhere(id) }
             self.flow = flow
         }
@@ -203,7 +203,7 @@ final class SetupModel {
             entry.match = [.init(transport: .hidppReceiver, vendorId: DeviceEntry.hex16(device.vendorID),
                                  wirelessPid: device.wirelessPID.map(DeviceEntry.hex16), hidppName: hidppName)]
         }
-        // Keep what Glide knows over HID++ (Logitech-only buttons, wheel features) from the bundled file.
+        // Keep what Glyo knows over HID++ (Logitech-only buttons, wheel features) from the bundled file.
         if let original = device.entry {
             entry.hidpp = original.hidpp
             let kept = (original.controls ?? []).filter { $0.hidppControlId != nil || $0.touch == true || $0.freeSpin == true }

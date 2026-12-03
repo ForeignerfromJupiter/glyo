@@ -1,4 +1,4 @@
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// The mouse with callouts: a ring on each control, joined by a thin leader line to a card that names the

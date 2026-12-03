@@ -1,5 +1,5 @@
 import AppKit
-import GlideModel
+import GlyoModel
 
 /// Picks the apps for the starting ring's app bubbles (Nov 12, 2026): your default browser first, then the
 /// first apps in your Dock. Only apps installed in /Applications count, so system utilities and web apps stay

@@ -1,16 +1,16 @@
 import DeviceKit
 import Foundation
-import GlideModel
+import GlyoModel
 import Observation
 import Profiles
 import os
 
-/// Loads and saves Glide's settings (Application Support/Glide/settings.json). Every change is saved
+/// Loads and saves Glyo's settings (Application Support/Glyo/settings.json). Every change is saved
 /// shortly after it happens and reported through `onChange`, so the RT snapshot updates live.
 @MainActor
 @Observable
 final class SettingsStore {
-    var settings: GlideSettings {
+    var settings: GlyoSettings {
         didSet {
             guard settings != oldValue else { return }
             onChange?()
@@ -21,13 +21,13 @@ final class SettingsStore {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private let url = AppPaths.support.appendingPathComponent("settings.json")
-    @ObservationIgnored private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "settings")
+    @ObservationIgnored private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "settings")
 
     init() {
-        if let data = try? Data(contentsOf: url), let loaded = try? JSONDecoder().decode(GlideSettings.self, from: data) {
+        if let data = try? Data(contentsOf: url), let loaded = try? JSONDecoder().decode(GlyoSettings.self, from: data) {
             settings = loaded
         } else {
-            settings = GlideSettings()
+            settings = GlyoSettings()
         }
         // An untouched starting ring gets your apps in its app bubbles (saved, so it only happens once).
         let seeded = settings.ring.seedingApps(RingApps.suggested())
@@ -48,7 +48,7 @@ final class SettingsStore {
     }
 
     /// What the pages show: the global settings, or the global settings with the edited profile laid over them.
-    var scoped: GlideSettings {
+    var scoped: GlyoSettings {
         guard let profile = editingProfile else { return settings }
         var s = settings
         ProfileResolver.apply(profile.overrides, to: &s)
@@ -72,7 +72,7 @@ final class SettingsStore {
         }
     }
 
-    var scrolling: GlideSettings.Scrolling {
+    var scrolling: GlyoSettings.Scrolling {
         get { scoped.scrolling }
         set {
             let base = settings.scrolling
@@ -116,7 +116,7 @@ final class SettingsStore {
     // MARK: Scrolling
 
     func choose(_ preset: ScrollPreset) {
-        scrolling = GlideSettings.Scrolling(preset: preset)
+        scrolling = GlyoSettings.Scrolling(preset: preset)
     }
 
     func update(_ change: (inout ScrollTuning) -> Void) {
@@ -135,7 +135,7 @@ final class SettingsStore {
         settings.devices[id] = device == .default ? nil : device
     }
 
-    /// The name to show for a mouse: the user's nickname, or the name Glide found.
+    /// The name to show for a mouse: the user's nickname, or the name Glyo found.
     func displayName(_ device: PointingDevice) -> String {
         settings.deviceSettings(for: device.id).nickname ?? device.name
     }

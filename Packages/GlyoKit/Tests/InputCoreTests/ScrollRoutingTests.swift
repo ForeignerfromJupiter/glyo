@@ -1,0 +1,225 @@
+import CoreGraphics
+import Foundation
+import GlyoModel
+import Testing
+@testable import InputCore
+
+/// How the tap routes scroll events in M2.
+@Suite struct ScrollRoutingTests {
+    private func wheelTick(_ lines: Int32) -> CGEvent {
+        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines, wheel2: 0, wheel3: 0)!
+    }
+
+    @MainActor @Test func mouseTicksAreSwallowedAndSmoothed() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])   // no screens in tests: uses the fallback timer, which makes the driver ready
+        #expect(driver.isReady)
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        #expect(session.handle(type: .scrollWheel, event: wheelTick(1)) == nil, "the raw tick is replaced by Glyo's smooth output")
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// M6: while the action ring is open, wheel ticks go to the ring (a message per tick) and never reach the app.
+    @MainActor @Test func ringOpenSendsWheelTicksToTheRing() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        shared.ringCapturesWheel.store(1)
+        #expect(session.handle(type: .scrollWheel, event: wheelTick(1)) == nil)
+        #expect(session.handle(type: .scrollWheel, event: wheelTick(-1)) == nil)
+        var messages: [ActionMessage] = []
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.map(\.layer) == [ActionMessage.ringScrollLayer, ActionMessage.ringScrollLayer])
+        #expect(messages.map(\.direction) == [1, -1])
+        // Closed again: ticks go back to normal scrolling, and the ring hears nothing.
+        shared.ringCapturesWheel.store(0)
+        _ = session.handle(type: .scrollWheel, event: wheelTick(1))
+        messages.removeAll()
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.isEmpty)
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// Nov 17: over a video player, the vertical wheel turns the volume (a volume message per tick, the page
+    /// doesn't scroll). Off the player, it scrolls as usual.
+    @MainActor @Test func wheelOverAVideoTurnsTheVolume() {
+        let shared = RTShared()
+        let scroll = ScrollDriver(shared: shared)
+        scroll.installLinks([])
+        let buttons = ButtonDriver(shared: shared, scroll: scroll)
+        buttons.attach()
+        let session = TapSession(shared: shared, driver: scroll, buttons: buttons)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        shared.videoRegion.store(packVideoRegion(minX: 100, minY: 200, maxX: 900, maxY: 650))
+        func tick(_ lines: Int32, at point: CGPoint) -> CGEvent {
+            let event = wheelTick(lines)
+            event.location = point
+            return event
+        }
+        #expect(session.handle(type: .scrollWheel, event: tick(1, at: CGPoint(x: 400, y: 300))) == nil)
+        #expect(session.handle(type: .scrollWheel, event: tick(-1, at: CGPoint(x: 400, y: 300))) == nil)
+        var messages: [ActionMessage] = []
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.map(\.layer) == [WheelLayer.volume.code, WheelLayer.volume.code])
+        #expect(messages.map(\.direction) == [1, -1])
+        // Below the player: ordinary scrolling, no volume.
+        _ = session.handle(type: .scrollWheel, event: tick(1, at: CGPoint(x: 400, y: 700)))
+        messages.removeAll()
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.isEmpty)
+        withExtendedLifetime((publisher, buttons)) {}
+    }
+
+    @Test func videoRegionPacksNegativeAndLargeScreenPoints() {
+        let packed = packVideoRegion(minX: -1440, minY: -300, maxX: 2560, maxY: 1600)
+        #expect(videoRegionContains(packed, x: -1000, y: 0))
+        #expect(videoRegionContains(packed, x: 2559, y: 1599))
+        #expect(!videoRegionContains(packed, x: 2560, y: 10))
+        #expect(packVideoRegion(minX: 10, minY: 10, maxX: 10, maxY: 50) == 0, "an empty rect means no video")
+        #expect(!videoRegionContains(0, x: 0, y: 0))
+    }
+
+    @MainActor @Test func trackpadScrollingPassesThroughUntouched() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        let trackpad = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 7, wheel2: 0, wheel3: 0)!
+        trackpad.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        trackpad.setIntegerValueField(.scrollWheelEventScrollPhase, value: 2)
+        #expect(session.handle(type: .scrollWheel, event: trackpad)?.takeUnretainedValue() === trackpad)
+        #expect(trackpad.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 7)
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// What Logi Options+ posts for an MX Master wheel it has diverted over HID++ (recorded Nov 10, 2026):
+    /// continuous, no scroll phase, no momentum phase, line and point deltas, no device behind it.
+    private func optionsPlusWheel(lines: Int32, points: Int64) -> CGEvent {
+        let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines, wheel2: 0, wheel3: 0)!
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: points)
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: Double(lines))
+        return event
+    }
+
+    @MainActor @Test func logiOptionsRepostedWheelIsSmoothedLikeAWheel() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        #expect(session.handle(type: .scrollWheel, event: optionsPlusWheel(lines: -1, points: -13)) == nil,
+                "a phaseless continuous event from software is a wheel tick: Glyo replaces it with smooth output")
+        #expect(session.handle(type: .scrollWheel, event: optionsPlusWheel(lines: -10, points: -103)) == nil)
+        withExtendedLifetime(publisher) {}
+    }
+
+    @MainActor @Test func logiOptionsRepostedWheelPassesThroughWhenSmoothingIsOff() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false, defaultFlags: []))
+        let event = optionsPlusWheel(lines: 3, points: 30)
+        #expect(session.handle(type: .scrollWheel, event: event)?.takeUnretainedValue() === event)
+        #expect(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == 30)
+        withExtendedLifetime(publisher) {}
+    }
+
+    @MainActor @Test func trackpadMomentumPassesThroughUntouched() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        let glide = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 5, wheel2: 0, wheel3: 0)!
+        glide.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        glide.setIntegerValueField(.scrollWheelEventMomentumPhase, value: 2)
+        #expect(session.handle(type: .scrollWheel, event: glide)?.takeUnretainedValue() === glide)
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// macOS moves the pointer to a posted scroll event's location. Glyo's glide frames must carry where the
+    /// pointer is now, not where the wheel was turned, or the pointer is held in place for the whole glide (Nov 11, 2026).
+    @MainActor @Test func glideOutputFollowsThePointerNotTheWheelPosition() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        let tick = wheelTick(-1)
+        tick.location = CGPoint(x: 10, y: 20)   // where the wheel was turned
+        #expect(session.handle(type: .scrollWheel, event: tick) == nil)
+        driver.currentPointerLocation = { CGPoint(x: 640, y: 480) }   // the pointer has moved on since
+        let frame = driver.outputEvent(deltaX: 0, deltaY: -4, pointX: 0, pointY: -4, scrollPhase: 0, momentumPhase: 2,
+                                       flags: CGEventFlags(rawValue: 0))
+        #expect(frame?.location == CGPoint(x: 640, y: 480))
+        withExtendedLifetime(publisher) {}
+    }
+
+    @Test func repostedWheelNeedsNoPhaseAndNoDevice() {
+        #expect(isRepostedWheel(scrollPhase: 0, momentumPhase: 0, senderID: 0), "Logi Options+")
+        #expect(!isRepostedWheel(scrollPhase: 2, momentumPhase: 0, senderID: 0), "trackpad-style gesture")
+        #expect(!isRepostedWheel(scrollPhase: 0, momentumPhase: 2, senderID: 0), "momentum after a gesture")
+        #expect(!isRepostedWheel(scrollPhase: 0, momentumPhase: 0, senderID: 0x1000_0A1B), "a real device sent it")
+    }
+
+    @MainActor @Test func reversedMouseWithoutSmoothingIsFlippedInPlace() {
+        let shared = RTShared()
+        let session = TapSession(shared: shared, driver: nil)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false, defaultFlags: [.reverseVertical]))
+        let tick = wheelTick(1)
+        let before = tick.getIntegerValueField(.scrollWheelEventDeltaAxis1)
+        #expect(session.handle(type: .scrollWheel, event: tick)?.takeUnretainedValue() === tick)
+        #expect(tick.getIntegerValueField(.scrollWheelEventDeltaAxis1) == -before)
+        withExtendedLifetime(publisher) {}
+    }
+
+    @MainActor @Test func passThroughModeChangesNothing() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: true, defaultFlags: [.smooth, .reverseVertical]))
+        let tick = wheelTick(1)
+        #expect(session.handle(type: .scrollWheel, event: tick)?.takeUnretainedValue() === tick)
+        #expect(tick.getIntegerValueField(.scrollWheelEventDeltaAxis1) == 1)
+        withExtendedLifetime(publisher) {}
+    }
+
+    @Test func perDeviceRulesResolveBySender() {
+        let snapshot = RuntimeSnapshot(generation: 1, config: RuntimeConfig(
+            passThrough: false, defaultFlags: [.smooth],
+            deviceRules: [(senderID: 42, flags: [.smooth, .reverseVertical]), (senderID: 7, flags: [])]
+        ))
+        #expect(snapshot.needsSenderLookup)
+        #expect(snapshot.flags(forSender: 42).reversesVertical)
+        #expect(snapshot.flags(forSender: 7).isSmooth == false)
+        #expect(snapshot.flags(forSender: 999) == [.smooth], "unknown mice use the default")
+        #expect(snapshot.flags(forSender: 0) == [.smooth], "unknown sender uses the default")
+        let uniform = RuntimeSnapshot(generation: 2, config: RuntimeConfig(passThrough: false, deviceRules: [(senderID: 42, flags: [.smooth])]))
+        #expect(uniform.needsSenderLookup == false, "no lookup cost when every mouse uses the default")
+    }
+
+    @Test func wheelTickLinesUsesOneTickPerEvent() {
+        #expect(wheelTickLines(line: 3, fixed: 9) == 1, "macOS's own line acceleration is replaced by Glyo's curve")
+        #expect(wheelTickLines(line: -1, fixed: -1) == -1)
+        #expect(wheelTickLines(line: 0, fixed: 0.25) == 0.25, "hi-res fractions are kept")
+        #expect(wheelTickLines(line: 0, fixed: .nan) == 0)
+    }
+}

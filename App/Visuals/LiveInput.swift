@@ -1,5 +1,5 @@
 import Foundation
-import GlideModel
+import GlyoModel
 import InputCore
 import Observation
 
@@ -67,14 +67,14 @@ final class LiveInput {
         onWatchingChange?()
     }
 
-    /// An action Glide performed (from the main thread's action handler).
-    func noteAction(_ action: GlideAction) {
+    /// An action Glyo performed (from the main thread's action handler).
+    func noteAction(_ action: GlyoAction) {
         guard timer != nil else { return }
         var detail: String?
         if let recent = recentButton, Date().timeIntervalSince(recent.at) < 1.5 {
             detail = "from \(ButtonNames.name(for: recent.button))"
         }
-        append(symbol: "bolt.fill", text: "Glide did: \(action.title)", detail: detail)
+        append(symbol: "bolt.fill", text: "Glyo did: \(action.title)", detail: detail)
     }
 
     func noteWheelLayer(_ layer: WheelLayer, direction: Int) {
@@ -121,7 +121,7 @@ final class LiveInput {
             let name = i < 2 ? "Wheel" : "Thumb wheel / tilt"
             let way = ["up", "down", "left", "right"][i]
             append(symbol: i < 2 ? "arrow.up.and.down" : "arrow.left.and.right", text: "\(name) scrolled \(way)",
-                   detail: "smoothed by Glide", coalesce: true, by: ticks)
+                   detail: "smoothed by Glyo", coalesce: true, by: ticks)
         }
         lastWheel = wheel
         if let clear = pulseClearAt, now >= clear {

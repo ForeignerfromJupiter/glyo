@@ -7,9 +7,9 @@ struct PermissionGuideView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Glide needs two permissions")
+                Text("Glyo needs two permissions")
                     .font(.title2.weight(.semibold))
-                Text("Glide changes how your mouse scrolls and clicks, so macOS asks you to allow it first. Nothing is recorded or sent anywhere.")
+                Text("Glyo changes how your mouse scrolls and clicks, so macOS asks you to allow it first. Nothing is recorded or sent anywhere.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -17,14 +17,14 @@ struct PermissionGuideView: View {
             VStack(spacing: 12) {
                 PermissionRow(
                     title: "Accessibility",
-                    detail: "Lets Glide adjust scrolling and clicks.",
+                    detail: "Lets Glyo adjust scrolling and clicks.",
                     granted: monitor.accessibility,
                     asked: monitor.requested.contains(.accessibility),
                     action: { monitor.request(.accessibility) }
                 )
                 PermissionRow(
                     title: "Input Monitoring",
-                    detail: "Lets Glide tell which mouse sent each event.",
+                    detail: "Lets Glyo tell which mouse sent each event.",
                     granted: monitor.inputMonitoring,
                     asked: monitor.requested.contains(.inputMonitoring),
                     action: { monitor.request(.inputMonitoring) }
@@ -33,17 +33,17 @@ struct PermissionGuideView: View {
 
             Group {
                 if monitor.allGranted {
-                    Label("All set. Glide is active.", systemImage: "checkmark.seal.fill")
+                    Label("All set. Glyo is active.", systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Click **Allow…**, then turn on Glide in the list macOS shows. This window notices by itself, so you don't need to restart.")
+                        Text("Click **Allow…**, then turn on Glyo in the list macOS shows. This window notices by itself, so you don't need to restart.")
                             .foregroundStyle(.secondary)
                         if !monitor.requested.isEmpty {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("Glide not in the list? Click **+** under the list and choose Glide, or drag Glide into the list.")
+                                Text("Glyo not in the list? Click **+** under the list and choose Glyo, or drag Glyo into the list.")
                                     .foregroundStyle(.secondary)
-                                Button("Show Glide in Finder") { monitor.revealAppInFinder() }
+                                Button("Show Glyo in Finder") { monitor.revealAppInFinder() }
                                     .controlSize(.small)
                             }
                         }
@@ -62,7 +62,7 @@ private struct PermissionRow: View {
     let title: String
     let detail: String
     let granted: Bool
-    /// Whether Glide has already asked macOS. First click asks, later clicks open System Settings.
+    /// Whether Glyo has already asked macOS. First click asks, later clicks open System Settings.
     let asked: Bool
     let action: () -> Void
 

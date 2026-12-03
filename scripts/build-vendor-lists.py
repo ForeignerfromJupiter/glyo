@@ -1,5 +1,5 @@
 #!/usr/bin/env python3 -I
-"""Builds Glide's vendor-name lookup tables.
+"""Builds Glyo's vendor-name lookup tables.
 
 Usage: scripts/build-vendor-lists.py <usb.ids> <company_identifiers.yaml>
 
@@ -11,7 +11,7 @@ Outputs only vendor ID -> name pairs, nothing else from the source files.
 """
 import json, re, sys, pathlib
 
-out_dir = pathlib.Path(__file__).resolve().parent.parent / "Packages/GlideKit/Sources/DeviceDatabase/Resources/vendors"
+out_dir = pathlib.Path(__file__).resolve().parent.parent / "Packages/GlyoKit/Sources/DeviceDatabase/Resources/vendors"
 
 def usb_vendors(path):
     vendors, version = {}, None

@@ -1,11 +1,11 @@
 import AppKit
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// Chooses an action (PRD F4). `nil` means "what the button normally does" (or nothing, for gestures).
 struct ActionPicker: View {
     let title: String
-    @Binding var action: GlideAction?
+    @Binding var action: GlyoAction?
     var noneTitle = "Normal"
 
     enum Editor: Identifiable {
@@ -26,7 +26,7 @@ struct ActionPicker: View {
 
 /// The menu of every action, with any label. Used by `ActionPicker` and the gesture cross.
 struct ActionMenu<MenuLabel: View>: View {
-    @Binding var action: GlideAction?
+    @Binding var action: GlyoAction?
     var noneTitle = "Normal"
     @ViewBuilder var label: () -> MenuLabel
 
@@ -97,7 +97,7 @@ struct ActionMenu<MenuLabel: View>: View {
 
 private struct ActionEditor: View {
     let kind: ActionPicker.Editor
-    @Binding var action: GlideAction?
+    @Binding var action: GlyoAction?
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var shortcut: KeyShortcut?
@@ -152,8 +152,8 @@ private struct ActionEditor: View {
 
     private var note: String {
         switch kind {
-        case .shortcut: "Click the box, then press the keys. Glide sends them as if you typed them."
-        case .appleScript: "Runs in its own process. macOS may ask you to allow Glide to control other apps."
+        case .shortcut: "Click the box, then press the keys. Glyo sends them as if you typed them."
+        case .appleScript: "Runs in its own process. macOS may ask you to allow Glyo to control other apps."
         case .shell: "Runs with /bin/zsh in your user account. Output is discarded."
         case .appleShortcut: "Runs the shortcut with the built-in shortcuts command."
         default: ""

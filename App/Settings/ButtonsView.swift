@@ -1,5 +1,5 @@
 import DeviceKit
-import GlideModel
+import GlyoModel
 import HIDPP
 import SwiftUI
 
@@ -43,8 +43,12 @@ struct ButtonsView: View {
         }
         .onChange(of: selectedID) { _, _ in editingButton = nil }
         .task {
-            // Developer shortcut: `-GlideOpenButton 25` opens that button's editor once the page has laid out.
-            let number = UserDefaults.standard.integer(forKey: "GlideOpenButton")
+            // Developer shortcut: `-GlyoOpenButton 25` opens that button's editor once the page has laid out.
+            #if DEBUG
+            let number = UserDefaults.standard.integer(forKey: "GlyoOpenButton")
+            #else
+            let number = 0
+            #endif
             guard number > 0 else { return }
             try? await Task.sleep(for: .milliseconds(400))
             editingButton = number
@@ -112,7 +116,7 @@ struct ButtonsView: View {
         var isVirtual: Bool { VirtualButton.isVirtual(number) }
     }
 
-    /// The buttons Glide can remap on this mouse. Left and right are never offered. Logitech-only buttons
+    /// The buttons Glyo can remap on this mouse. Left and right are never offered. Logitech-only buttons
     /// (gesture, SmartShift, thumb wheel touch) appear when the mouse speaks HID++ and has them.
     static func buttons(for device: PointingDevice) -> [ButtonInfo] {
         let controls = device.entry?.controls ?? []

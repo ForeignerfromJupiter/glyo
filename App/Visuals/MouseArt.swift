@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The mouse illustrations: product-style line art, seen from above and a little to the front left, so the
-/// top shell, the thumb side and the front rim all show. Drawn entirely by Glide (PRD rule 3: no Logitech
+/// top shell, the thumb side and the front rim all show. Drawn entirely by Glyo (PRD rule 3: no Logitech
 /// artwork). Shapes are authored in a 300 × 400 design space as point lists, smoothed into curves, then
 /// tilted slightly for a three-quarter feel.
 struct MouseArt: Equatable {

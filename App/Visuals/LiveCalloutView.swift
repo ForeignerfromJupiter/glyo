@@ -1,5 +1,5 @@
 import DeviceKit
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// The callout view for one connected mouse: its drawing, a labeled card per control showing what it does

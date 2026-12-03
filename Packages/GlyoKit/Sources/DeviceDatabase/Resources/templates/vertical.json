@@ -1,0 +1,39 @@
+{
+  "id": "vertical",
+  "name": "Vertical",
+  "brand": "Template",
+  "template": "vertical",
+  "controls": [
+    {
+      "id": "left",
+      "kind": "button",
+      "cgButton": 0
+    },
+    {
+      "id": "right",
+      "kind": "button",
+      "cgButton": 1
+    },
+    {
+      "id": "middle",
+      "kind": "button",
+      "cgButton": 2
+    },
+    {
+      "id": "wheel",
+      "kind": "wheel",
+      "axis": "vertical"
+    },
+    {
+      "id": "back",
+      "kind": "button",
+      "cgButton": 3
+    },
+    {
+      "id": "forward",
+      "kind": "button",
+      "cgButton": 4
+    }
+  ],
+  "source": "Glyo setup template: Handshake grip with thumb buttons"
+}

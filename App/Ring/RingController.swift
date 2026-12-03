@@ -1,6 +1,6 @@
 import ActionEngine
 import AppKit
-import GlideModel
+import GlyoModel
 import SwiftUI
 
 /// Shows the action ring at the pointer (M6) and turns pointer movement into a choice.
@@ -32,7 +32,7 @@ final class RingController {
     private var highlightSince = Date.distantPast
 
     /// Runs the chosen action.
-    var perform: ((GlideAction) -> Void)?
+    var perform: ((GlyoAction) -> Void)?
     /// Fills smart groups (what's under the pointer, windows, clipboard...).
     var smart: SmartRing?
     /// Told when the ring opens and closes, so wheel ticks go to the ring while it's open.
@@ -288,7 +288,7 @@ final class RingController {
     }
 
     /// What one wheel step does on a bubble that works like a dial (volume, brightness, tracks, undo, Spaces).
-    static func dial(for item: RingItem, up: Bool) -> GlideAction? {
+    static func dial(for item: RingItem, up: Bool) -> GlyoAction? {
         guard case let .action(action) = item.kind else { return nil }
         switch action {
         case .media(.volumeUp), .media(.volumeDown), .media(.mute): return .media(up ? .volumeUp : .volumeDown)

@@ -5,7 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class RuntimeStatus {
-    /// Glide is in the event path right now (not paused, permissions granted).
+    /// Glyo is in the event path right now (not paused, permissions granted).
     var isActive = false
     var logiOptionsRunning = false
     /// The frontmost app (M6 profiles), so settings and the menu can say which profile is in use.

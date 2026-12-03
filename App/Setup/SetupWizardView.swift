@@ -64,12 +64,12 @@ private struct TemplateStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Which looks most like your \(model.device.name)?").font(.title2.weight(.semibold))
-            Text("Pick the closest shape. Next you'll press each extra button once, so Glide learns what it really sends.")
+            Text("Pick the closest shape. Next you'll press each extra button once, so Glyo learns what it really sends.")
                 .foregroundStyle(.secondary)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 5), spacing: 12) {
                 ForEach(model.templates, id: \.id) { template in
                     card(id: template.id, title: template.name,
-                         detail: template.source.replacingOccurrences(of: "Glide setup template: ", with: "")) {
+                         detail: template.source.replacingOccurrences(of: "Glyo setup template: ", with: "")) {
                         MouseDiagram(layout: MouseLayout.make(template: template.id, controls: nil))
                             .frame(height: 104)
                     }
@@ -239,7 +239,7 @@ private struct NameStep: View {
             .formStyle(.grouped)
             .frame(maxHeight: 130)
             if let entry = model.makeEntry() {
-                GroupBox("What Glide learned") {
+                GroupBox("What Glyo learned") {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(entry.controls ?? [], id: \.id) { control in

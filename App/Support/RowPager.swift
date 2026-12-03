@@ -4,7 +4,7 @@ import GestureEmulation
 import os
 
 /// Pages a video site's rows with the horizontal wheel (Nov 14, Ashik's ask). Netflix, Hotstar and YouTube rows
-/// ignore a sideways scroll and move only with their ‹ › arrow buttons, so Glide finds the arrows of the row under
+/// ignore a sideways scroll and move only with their ‹ › arrow buttons, so Glyo finds the arrows of the row under
 /// the pointer (over Accessibility) and presses one per turn of the wheel.
 ///
 /// Nothing here knows a site by name: a row is the smallest thing around the pointer with a "previous"/"next"
@@ -12,15 +12,15 @@ import os
 /// no such row, the wheel scrolls sideways as usual. Runs on its own queue, so the main thread never waits on
 /// the browser.
 final class RowPager: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "Glide.RowPager", qos: .userInteractive)
-    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "media")
+    private let queue = DispatchQueue(label: "Glyo.RowPager", qos: .userInteractive)
+    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "media")
 
     // Touched only on `queue`.
     private var lastPress = Date.distantPast
     private var lastDirection = 0
     private var nothingHere: (point: CGPoint, at: Date)?
     private var prepared: Set<pid_t> = []
-    /// Browsers whose rows ignored an Accessibility press (Netflix's): Glide clicks their arrows instead.
+    /// Browsers whose rows ignored an Accessibility press (Netflix's): Glyo clicks their arrows instead.
     private var needsRealClick: Set<pid_t> = []
 
     /// Chromium browsers build their page's Accessibility tree only once asked; this asks (once per browser).
@@ -89,23 +89,23 @@ final class RowPager: @unchecked Sendable {
         let home = CGEvent(source: nil)?.location ?? target
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
             guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: target, mouseButton: .left) else { continue }
-            event.setIntegerValueField(.eventSourceUserData, value: ScrollGestureEvents.glideEventSourceUserData)
+            event.setIntegerValueField(.eventSourceUserData, value: ScrollGestureEvents.glyoEventSourceUserData)
             event.post(tap: .cghidEventTap)
         }
         CGWarpMouseCursorPosition(home)
         CGAssociateMouseAndMouseCursorPosition(1)
         if let moved = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: home, mouseButton: .left) {
-            moved.setIntegerValueField(.eventSourceUserData, value: ScrollGestureEvents.glideEventSourceUserData)
+            moved.setIntegerValueField(.eventSourceUserData, value: ScrollGestureEvents.glyoEventSourceUserData)
             moved.post(tap: .cghidEventTap)
         }
     }
 
-    /// A plain sideways scroll, for places without row arrows. Tagged as Glide's own, so the tap lets it through.
+    /// A plain sideways scroll, for places without row arrows. Tagged as Glyo's own, so the tap lets it through.
     private func scrollSideways(_ direction: Int, at point: CGPoint) {
         guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
                                   wheel1: 0, wheel2: Int32(direction * 30), wheel3: 0) else { return }
         event.location = point
-        event.setIntegerValueField(.eventSourceUserData, value: ScrollGestureEvents.glideEventSourceUserData)
+        event.setIntegerValueField(.eventSourceUserData, value: ScrollGestureEvents.glyoEventSourceUserData)
         event.post(tap: .cghidEventTap)
     }
 

@@ -2,12 +2,12 @@ import ActionEngine
 import AppKit
 import DeviceDatabase
 import DeviceKit
-import GlideModel
+import GlyoModel
 import InputCore
 import os
 import Profiles
 
-/// Why Glide is currently out of the event path, if it is.
+/// Why Glyo is currently out of the event path, if it is.
 enum PauseReason: Equatable {
     case user
     case emergency
@@ -15,17 +15,17 @@ enum PauseReason: Equatable {
 }
 
 /// What the menu bar shows.
-enum GlideStatus: Equatable {
+enum GlyoStatus: Equatable {
     case active
     case paused(PauseReason)
     case needsPermission
-    /// macOS kept switching the tap off, so Glide stepped aside.
+    /// macOS kept switching the tap off, so Glyo stepped aside.
     case unstable
 }
 
 /// Coordinates the app: permissions, pause state, safe mode and the input path.
 ///
-/// The rule is simple. Glide is in the event path only when it isn't paused, both permissions
+/// The rule is simple. Glyo is in the event path only when it isn't paused, both permissions
 /// are granted, and it hasn't stepped aside. `reconcile()` enforces that rule after every change.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             return DeviceMonitor(database: try DeviceDatabase.bundled(userDirectory: AppPaths.devices), supportDirectory: AppPaths.support)
         } catch {
-            Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "app").fault("Device database failed to load: \(String(describing: error), privacy: .public)")
+            Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "app").fault("Device database failed to load: \(String(describing: error), privacy: .public)")
             return DeviceMonitor(database: DeviceDatabase(entries: []), supportDirectory: AppPaths.support)
         }
     }()
@@ -57,16 +57,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenu: StatusMenuController!
     private var hotKey: EmergencyHotKey!
     private lazy var launchStore = LaunchGuardStore(directory: AppPaths.support)
-    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "app")
+    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "app")
+    /// Developer shortcut: `-GlyoSettingsHeight N` opens a taller settings window, for screenshots.
+    private static var devSettingsHeight: Double {
+        #if DEBUG
+        UserDefaults.standard.double(forKey: "GlyoSettingsHeight")
+        #else
+        0
+        #endif
+    }
 
-    private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glide", size: NSSize(width: 540, height: 400)) { [permissions] in
+    private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glyo", size: NSSize(width: 540, height: 400)) { [permissions] in
         PermissionGuideView(monitor: permissions)
     }
-    private lazy var settingsWindow = WindowPresenter(title: "Glide Settings", size: NSSize(width: 1120, height: max(780, UserDefaults.standard.double(forKey: "GlideSettingsHeight")))) { [devices, settings, referenceRecorder, live, runtime] in
+    private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,
                      openSetup: { [weak self] id in self?.openSetup(deviceID: id) })
     }
-    /// The setup wizard (M5). While it's open, Glide leaves every event alone, so pressing a button to teach
+    /// The setup wizard (M5). While it's open, Glyo leaves every event alone, so pressing a button to teach
     /// it doesn't also trigger that button's action.
     private var setupWindow: WindowPresenter<SetupWizardView>?
     private var setupDeviceID: String?
@@ -74,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var learning: Bool { setupWindow != nil }
     private var terminationSource: DispatchSourceSignal?
 
-    var status: GlideStatus {
+    var status: GlyoStatus {
         if let pauseReason { return .paused(pauseReason) }
         if !permissions.allGranted { return .needsPermission }
         if steppedAside { return .unstable }
@@ -102,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             if state == .unstable {
                 self.steppedAside = true
-                HUD.show("Glide stepped aside. macOS kept interrupting it.", symbol: "exclamationmark.triangle")
+                HUD.show("Glyo stepped aside. macOS kept interrupting it.", symbol: "exclamationmark.triangle")
             }
             self.statusMenu.refresh()
         }
@@ -144,12 +152,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.applyLogitech()
             self.statusMenu.refresh()
             if self.optionsDetector.isRunning {
-                HUD.show("Logi Options+ is running\nIt and Glide will fight over your mouse. Quit it to use Glide.", symbol: "exclamationmark.triangle")
+                HUD.show("Logi Options+ is running\nIt and Glyo will fight over your mouse. Quit it to use Glyo.", symbol: "exclamationmark.triangle")
             }
         }
         optionsDetector.start()
         runtime.logiOptionsRunning = optionsDetector.isRunning
-        // Before any mouse is opened: if Options+ is running, Glide never writes to Logitech mice.
+        // Before any mouse is opened: if Options+ is running, Glyo never writes to Logitech mice.
         devices.setLogitechStandAside(optionsDetector.isRunning)
         if !devices.leftoverDiverts.isEmpty {
             log.notice("A previous run left Logitech controls taken over; they're released as each mouse connects")
@@ -158,16 +166,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watchFrontmostApp()
         applySettings()
 
-        // Developer shortcut: `-GlideAppearance light` (or `dark`) forces Glide's look, for screenshots.
-        switch UserDefaults.standard.string(forKey: "GlideAppearance") {
+        #if DEBUG
+        // Developer shortcut: `-GlyoAppearance light` (or `dark`) forces Glyo's look, for screenshots.
+        switch UserDefaults.standard.string(forKey: "GlyoAppearance") {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         default: break
         }
-        if UserDefaults.standard.bool(forKey: "GlideSelfTest") { runSelfTest() }
-        #if DEBUG
-        // Developer shortcut: `-GlideDrive "<commands>"` replays input after launch (see DevDriver).
-        if let script = UserDefaults.standard.string(forKey: "GlideDrive") {
+        if UserDefaults.standard.bool(forKey: "GlyoSelfTest") { runSelfTest() }
+        // Developer shortcut: `-GlyoDrive "<commands>"` replays input after launch (see DevDriver).
+        if let script = UserDefaults.standard.string(forKey: "GlyoDrive") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { DevDriver.run(script) }
         }
         #endif
@@ -177,39 +185,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         term.setEventHandler { NSApp.terminate(nil) }
         term.resume()
         terminationSource = term
-        // Developer shortcut: `-GlideOpenSetup YES` opens setup for the first mouse.
-        if UserDefaults.standard.bool(forKey: "GlideOpenSetup") {
+        #if DEBUG
+        // Developer shortcut: `-GlyoOpenSetup YES` opens setup for the first mouse.
+        if UserDefaults.standard.bool(forKey: "GlyoOpenSetup") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
                 guard let self, let device = self.devices.configurableDevices.first else { return }
                 self.openSetup(deviceID: device.id)
             }
         }
-        // Developer shortcut: `-GlideDumpMenus com.apple.finder` logs how many menu items Glide can read in that app.
-        if let id = UserDefaults.standard.string(forKey: "GlideDumpMenus"),
+        // Developer shortcut: `-GlyoDumpMenus com.apple.finder` logs how many menu items Glyo can read in that app.
+        if let id = UserDefaults.standard.string(forKey: "GlyoDumpMenus"),
            let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
             let nodes = MenuNode.read(pid: app.processIdentifier)
             func count(_ n: [MenuNode]) -> Int { n.reduce(0) { $0 + 1 + count($1.children) } }
             let sample = nodes.first.map { $0.title + ": " + $0.children.prefix(4).map(\.title).joined(separator: ", ") } ?? "none"
             log.notice("Menus of \(id, privacy: .public): \(nodes.count) top-level, \(count(nodes)) items; \(sample, privacy: .public)")
         }
-        // Developer shortcut: `-GlideOpenRing YES` shows the action ring in the middle of the screen at launch.
-        if UserDefaults.standard.bool(forKey: "GlideOpenRing") {
+        // Developer shortcut: `-GlyoOpenRing YES` shows the action ring in the middle of the screen at launch.
+        if UserDefaults.standard.bool(forKey: "GlyoOpenRing") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 guard let frame = NSScreen.main?.frame else { return }
                 self?.openRing(at: NSPoint(x: frame.midX, y: frame.midY), revealNow: true)
             }
         }
-        // Developer shortcut: `open Glide.app --args -GlideOpenSettings Devices` opens a settings page at launch.
-        if let page = UserDefaults.standard.string(forKey: "GlideOpenSettings") {
+        // Developer shortcut: `open Glyo.app --args -GlyoOpenSettings Devices` opens a settings page at launch.
+        if let page = UserDefaults.standard.string(forKey: "GlyoOpenSettings") {
             SettingsView.initialSection = SettingsView.Section(rawValue: page) ?? .devices
             showSettings()
         }
+        #endif
 
         if let reason = decision.safeModeReason {
             pauseReason = .safeMode(reason)
             log.notice("Starting in safe mode")
         }
         reconcile()
+        Updater.start()
 
         if !permissions.allGranted {
             permissionGuide.show()
@@ -350,8 +361,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Tells each Logitech mouse what Glide needs from it (PRD F8). Buttons are taken over only while they
-    /// have something to do and Glide is active. While the settings window shows the mouse diagram, the
+    /// Tells each Logitech mouse what Glyo needs from it (PRD F8). Buttons are taken over only while they
+    /// have something to do and Glyo is active. While the settings window shows the mouse diagram, the
     /// gesture button and thumb wheel are taken over too, so pressing them lights up the drawing.
     func applyLogitech() {
         let s = settings.settings
@@ -400,7 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu?.refresh()
     }
 
-    /// Puts Glide in or out of the event path to match the current state.
+    /// Puts Glyo in or out of the event path to match the current state.
     func reconcile() {
         let shouldRun = pauseReason == nil && permissions.allGranted && !steppedAside
         if shouldRun, input.state != .running {
@@ -451,14 +462,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if pauseReason == nil, !steppedAside {
             pauseReason = .emergency
             reconcile()
-            HUD.show("Glide paused\nPress \(EmergencyHotKey.displayString) to resume", symbol: "pause.circle")
+            HUD.show("Glyo paused\nPress \(EmergencyHotKey.displayString) to resume", symbol: "pause.circle")
         } else {
             resume()
-            HUD.show(status == .active ? "Glide resumed" : "Glide needs permission", symbol: status == .active ? "play.circle" : "exclamationmark.triangle")
+            HUD.show(status == .active ? "Glyo resumed" : "Glyo needs permission", symbol: status == .active ? "play.circle" : "exclamationmark.triangle")
         }
     }
 
-    /// Checks that events Glide makes from HID++ input reach its own tap (see `DivertedInputSelfTest`).
+    /// Checks that events Glyo makes from HID++ input reach its own tap (see `DivertedInputSelfTest`).
     private func runSelfTest() {
         let shared = input.shared
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [log] in
@@ -484,12 +495,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSafeModeAlert(reason: LaunchGuard.Reason) {
         let alert = NSAlert()
-        alert.messageText = "Glide started in safe mode"
+        alert.messageText = "Glyo started in safe mode"
         switch reason {
         case .repeatedFailedLaunches(let count):
-            alert.informativeText = "Glide didn't start properly the last \(count) times, so it's paused and leaving your mouse alone. You can resume now, or stay paused and resume later from the menu bar."
+            alert.informativeText = "Glyo didn't start properly the last \(count) times, so it's paused and leaving your mouse alone. You can resume now, or stay paused and resume later from the menu bar."
         case .optionKeyHeld:
-            alert.informativeText = "You held Option while opening Glide, so it's paused and leaving your mouse alone. You can resume now, or later from the menu bar."
+            alert.informativeText = "You held Option while opening Glyo, so it's paused and leaving your mouse alone. You can resume now, or later from the menu bar."
         }
         alert.addButton(withTitle: "Resume Normally")
         alert.addButton(withTitle: "Stay Paused")

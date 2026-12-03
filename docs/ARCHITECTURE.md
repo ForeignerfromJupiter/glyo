@@ -1,10 +1,10 @@
-# Glide architecture
+# Glyo architecture
 
-Status: **approved Nov 9, 2026.** Team `HVFYWZDVQH`, bundle ID `io.github.foreignerfromjupiter.Glide`, git with one commit per passed milestone.
+Status: **approved Nov 9, 2026.** Team `HVFYWZDVQH`, bundle ID `io.github.foreignerfromjupiter.Glyo`, git with one commit per passed milestone.
 
 ## Context
 
-Before any app code exists, we agree on how Glide is put together. The PRD sets what it must do and how fast it must be. This doc sets where code lives, which thread does what, and what we take from LinearMouse and libratbag. It ends with the exact scope of M0.
+Before any app code exists, we agree on how Glyo is put together. The PRD sets what it must do and how fast it must be. This doc sets where code lives, which thread does what, and what we take from LinearMouse and libratbag. It ends with the exact scope of M0.
 
 What the surveys of the reference repos changed (Nov 9, 2026):
 
@@ -47,19 +47,19 @@ In plain words:
 ## Repository layout
 
 ```
-Glide/
+Glyo/
 ├── CLAUDE.md, THIRD_PARTY_NOTICES.md, LICENSE (MIT), README.md
-├── project.yml                 # XcodeGen recipe → generates Glide.xcodeproj (not committed)
+├── project.yml                 # XcodeGen recipe → generates Glyo.xcodeproj (not committed)
 ├── Makefile                    # make project | build | run | test
 ├── Config/
 │   ├── Base.xcconfig           # bundle ID, macOS 14, Swift 6, strict concurrency
 │   ├── Signing.xcconfig.tpl    # template; Signing.xcconfig is git-ignored
-│   └── Glide.entitlements      # hardened runtime, not sandboxed
+│   └── Glyo.entitlements      # hardened runtime, not sandboxed
 ├── App/                        # the app target (thin: wiring + UI)
-│   ├── GlideApp.swift, AppDelegate.swift
+│   ├── GlyoApp.swift, AppDelegate.swift
 │   ├── MenuBar/  Settings/  Permissions/  Setup/  Playground/
 │   └── Resources/ (Assets, Info.plist)
-├── Packages/GlideKit/          # ONE local Swift package, one module per responsibility
+├── Packages/GlyoKit/          # ONE local Swift package, one module per responsibility
 │   ├── Package.swift
 │   ├── Sources/<Module>/…
 │   └── Tests/<Module>Tests/…
@@ -83,18 +83,18 @@ Glide/
 
 | Module | What it does | May depend on | Runs on |
 | --- | --- | --- | --- |
-| `GlideModel` *(new, small)* | Shared value types: device identity, control IDs, the Snapshot | nothing | anywhere |
-| `HIDPP` | HID++ 1.0/2.0 packets, transport, feature discovery, per-feature APIs, receiver slots | GlideModel | HID++ queue |
-| `DeviceDatabase` | Bundled device + template JSON, matching, vendor names | GlideModel | main |
-| `DeviceKit` | IOHIDManager discovery, identification tiers 1–3, hot-plug, sleep/wake, which-device-sent-this-event | GlideModel, DeviceDatabase, HIDPP | main + HID++ queue |
-| `ScrollEngine` | Pure math: wheel ticks → phased scroll frames, presets, free-spin detection | GlideModel | RT thread |
-| `ActionEngine` | Trigger state machines (tap, double, long, chord, drag) → actions, layers | GlideModel | RT thread (decide) / main (perform) |
-| `GestureEmulation` | Builds the actual CGEvents: phased scroll, zoom, swipes, dock swipe + public fallbacks | GlideModel | RT thread |
-| `Profiles` | Schema, JSON store, resolver (global → app → device → display), import/export, builds Snapshots | GlideModel, DeviceDatabase | main |
-| `InputCore` | RT thread, event tap, display link, watchdog, Snapshot mailbox, emergency off | GlideModel, ScrollEngine, ActionEngine, GestureEmulation | RT thread |
+| `GlyoModel` *(new, small)* | Shared value types: device identity, control IDs, the Snapshot | nothing | anywhere |
+| `HIDPP` | HID++ 1.0/2.0 packets, transport, feature discovery, per-feature APIs, receiver slots | GlyoModel | HID++ queue |
+| `DeviceDatabase` | Bundled device + template JSON, matching, vendor names | GlyoModel | main |
+| `DeviceKit` | IOHIDManager discovery, identification tiers 1–3, hot-plug, sleep/wake, which-device-sent-this-event | GlyoModel, DeviceDatabase, HIDPP | main + HID++ queue |
+| `ScrollEngine` | Pure math: wheel ticks → phased scroll frames, presets, free-spin detection | GlyoModel | RT thread |
+| `ActionEngine` | Trigger state machines (tap, double, long, chord, drag) → actions, layers | GlyoModel | RT thread (decide) / main (perform) |
+| `GestureEmulation` | Builds the actual CGEvents: phased scroll, zoom, swipes, dock swipe + public fallbacks | GlyoModel | RT thread |
+| `Profiles` | Schema, JSON store, resolver (global → app → device → display), import/export, builds Snapshots | GlyoModel, DeviceDatabase | main |
+| `InputCore` | RT thread, event tap, display link, watchdog, Snapshot mailbox, emergency off | GlyoModel, ScrollEngine, ActionEngine, GestureEmulation | RT thread |
 | App target | Menu bar, settings, permission guide, setup wizard, playground | all of the above | main |
 
-`GlideModel` is the only addition to the PRD's list. Without it, modules would have to import each other just to share a "DeviceID" type, and that's how tangles start.
+`GlyoModel` is the only addition to the PRD's list. Without it, modules would have to import each other just to share a "DeviceID" type, and that's how tangles start.
 
 **Pure modules stay pure:** `ScrollEngine`, `ActionEngine`'s triggers, `Profiles`' resolver, `DeviceDatabase` matching and `HIDPP`'s packet encoding don't touch the OS. That's what makes them unit-testable with plain inputs and outputs, as the PRD asks.
 
@@ -126,15 +126,15 @@ These go into CLAUDE.md once approved.
    - A watchdog on a separate low-priority thread checks a heartbeat counter. If the RT thread stalls for more than 250 ms, it turns the tap off, so events pass straight through untouched. It turns the tap back on when the RT thread recovers.
    - Emergency off (⌃⌥⌘G) is a Carbon hot key on the main thread. That's independent of the tap, so it works even if the tap or a profile is broken.
    - On pause, quit or emergency off, the app releases any held buttons and modifiers and every HID++ divert.
-   - **Crash-safe Logitech diverts.** *(Upgrade 2, built in M4)* Before Glide takes over a button on a mouse, it writes a small "diverts active" note to Application Support, listing the device and control IDs. A clean release deletes the note. If the note is still there at the next launch, Glide releases those diverts first, before doing anything else, so a crash can never leave the MX Master's gesture button dead.
-   - **Safe mode.** *(Upgrade 6)* Each launch writes a "launching" marker and clears it once Glide has run cleanly for 10 seconds. After two launches in a row that never cleared the marker:
+   - **Crash-safe Logitech diverts.** *(Upgrade 2, built in M4)* Before Glyo takes over a button on a mouse, it writes a small "diverts active" note to Application Support, listing the device and control IDs. A clean release deletes the note. If the note is still there at the next launch, Glyo releases those diverts first, before doing anything else, so a crash can never leave the MX Master's gesture button dead.
+   - **Safe mode.** *(Upgrade 6)* Each launch writes a "launching" marker and clears it once Glyo has run cleanly for 10 seconds. After two launches in a row that never cleared the marker:
      - the next launch starts paused, with every profile and HID++ write disabled;
      - it shows a notice explaining why, with a button to resume normally.
      
      Holding ⌥ during launch forces safe mode too.
 6. **Which mouse sent this event?**
    - macOS has no public way to tell. The reliable way, which LinearMouse uses, is a small private CoreGraphics call that reveals the sender.
-   - We isolate it in `DeviceKit` behind one function. If it ever breaks, Glide falls back to "the last mouse that moved", which is correct for anyone using one mouse at a time.
+   - We isolate it in `DeviceKit` behind one function. If it ever breaks, Glyo falls back to "the last mouse that moved", which is correct for anyone using one mouse at a time.
    - *Awareness:* this is a second private API besides the gesture ones the PRD already flags.
 
 ## What we take from the reference repos, and when
@@ -152,26 +152,26 @@ These go into CLAUDE.md once approved.
 ## Signing and dev builds
 
 - **Identity:** your existing "Apple Development" certificate, team **`HVFYWZDVQH`**, read from your keychain. Please confirm. It expires Aug 2027.
-- **Bundle ID:** `io.github.foreignerfromjupiter.Glide`, from your GitHub username, since you don't need to own a domain for it. Once Accessibility permission is granted it's tied to this ID, so we pick it once and keep it.
+- **Bundle ID:** `io.github.foreignerfromjupiter.Glyo`, from your GitHub username, since you don't need to own a domain for it. Once Accessibility permission is granted it's tied to this ID, so we pick it once and keep it.
 - Manual signing via the git-ignored `Config/Signing.xcconfig`. `scripts/setup-signing.sh` fills it in from the keychain.
-- **How builds run:** `make run` always builds into the same place (`build/Glide.app`) with the same signature. macOS then sees every build as the same app, so permissions survive rebuilds.
+- **How builds run:** `make run` always builds into the same place (`build/Glyo.app`) with the same signature. macOS then sees every build as the same app, so permissions survive rebuilds.
 - Hardened runtime on, no sandbox (PRD). Developer ID and notarization come in M7.
 
 ## Language, tests and dependencies
 
 - Swift 6 language mode with strict concurrency, everywhere.
   - The RT thread's state is marked as "only touched by the RT thread" in one place. The compiler checks everything else.
-- **Tests:** Swift Testing (Apple's newer test framework) in `Packages/GlideKit/Tests`, run with `make test`.
+- **Tests:** Swift Testing (Apple's newer test framework) in `Packages/GlyoKit/Tests`, run with `make test`.
   - HID++ tests use recorded byte fixtures (JSON files of request/reply bytes), captured from your real mice in M4.
   - A JSON-Schema check of every device file runs in `make test`.
   - **HID++ fuzz tests** *(Upgrade 7)*: the packet decoder and reply matcher get thousands of random, truncated and corrupted reports. The test passes only if nothing crashes, nothing hangs past its timeout, and every bad reply turns into a clean error.
 
 ## Feel lab: tuning scroll against Apple's own curve *(Upgrade 5)*
 
-"Feels native" is Glide's main promise, so we measure it instead of tuning by gut feel.
+"Feels native" is Glyo's main promise, so we measure it instead of tuning by gut feel.
 
 1. **Recorder** (hidden debug menu, built in M0):
-   - It saves raw scroll input to a JSON file in `~/Library/Application Support/Glide/recordings/`.
+   - It saves raw scroll input to a JSON file in `~/Library/Application Support/Glyo/recordings/`.
    - Each entry has a timestamp, the deltas, phase and momentum phase, the device, and whether the input is continuous.
    - It records only scroll events, never keys, so it stays within the PRD's privacy rule.
 2. **Reference recordings** (in M2, which you'll do with a short guide):
@@ -179,7 +179,7 @@ These go into CLAUDE.md once approved.
    - MX Master: slow ratcheted scrolling and a free-spin flick.
    - G304: slow and fast scrolling.
 
-   These are saved into `Packages/GlideKit/Tests/Fixtures/feel/`.
+   These are saved into `Packages/GlyoKit/Tests/Fixtures/feel/`.
 3. **Comparison tests:** the ScrollEngine replays each wheel recording, and the tests check:
    - total distance;
    - how long it takes to stop;
@@ -202,10 +202,10 @@ What you'll be able to install and try:
 
 1. **Project:**
    - `project.yml`, `Makefile`, `Config/`.
-   - `GlideKit` with all ten modules as stubs. Each has one placeholder test so the wiring is proven.
+   - `GlyoKit` with all ten modules as stubs. Each has one placeholder test so the wiring is proven.
 2. **Menu bar app:**
    - No Dock icon (`LSUIElement`).
-   - The menu has a Glide status line ("Active" / "Paused" / "Needs permission"), Pause/Resume, Settings…, and Quit.
+   - The menu has a Glyo status line ("Active" / "Paused" / "Needs permission"), Pause/Resume, Settings…, and Quit.
 3. **Permission guide:**
    - A small window that lists Accessibility and Input Monitoring, each with a live ✓ or "Open System Settings" button.
    - It checks every second and moves on by itself when both are granted. No restart is needed.
@@ -249,7 +249,7 @@ What you'll be able to install and try:
   - Quit and relaunch: no stuck buttons, and the trackpad is unaffected.
   - The ⌥ debug menu shows callback p99 well under 1 ms after a minute of normal use.
   - Record ~5 seconds of scrolling: a JSON file appears in the recordings folder, with no keystrokes in it.
-  - Hold ⌥ while launching Glide: it starts in safe mode, and "Resume normally" works.
+  - Hold ⌥ while launching Glyo: it starts in safe mode, and "Resume normally" works.
 
 ## Upgrades over the first draft (approved Nov 9, 2026)
 
@@ -261,6 +261,6 @@ What you'll be able to install and try:
 | 4 | Old snapshots freed off the RT thread | Even clean-up stays off the hot path | M0 |
 | 5 | Feel lab: record, replay, compare to Apple's trackpad | "Feels native" becomes a measurable test | Recorder M0, tests and curve view M2 |
 | 6 | Safe mode after crash loops | A bad profile can never trap the user | M0 |
-| 7 | HID++ fuzz tests | Glitchy receivers can't crash or freeze Glide | M4 |
+| 7 | HID++ fuzz tests | Glitchy receivers can't crash or freeze Glyo | M4 |
 
 Considered and rejected for v1: a DriverKit driver (needs special Apple approval and a system-extension install step), writing the hot path in C (upgrade 1 enforces the same guarantee in Swift), and two processes (kept for v2; the snapshot/message boundary is where the split would go).

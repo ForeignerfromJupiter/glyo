@@ -2,7 +2,7 @@ import DeviceKit
 import SwiftUI
 
 /// "What exactly is happening": the path a mouse event takes, from the mouse to your apps, with what
-/// Glide does at each step. A dot travels along the path whenever live input arrives.
+/// Glyo does at each step. A dot travels along the path whenever live input arrives.
 struct SignalPathView: View {
     struct Stage: Identifiable {
         let id: Int
@@ -82,7 +82,7 @@ struct SignalPathView: View {
 
 extension SignalPathView {
     /// Builds the four stages for one mouse.
-    static func stages(device: PointingDevice, logitech: LogitechDeviceState?, glideActive: Bool,
+    static func stages(device: PointingDevice, logitech: LogitechDeviceState?, glyoActive: Bool,
                        smoothScrolling: Bool, remappedButtons: Int) -> [Stage] {
         var mouse: [String] = []
         if let battery = logitech?.battery { mouse.append("Battery \(battery.text)") } else if let percent = device.batteryPercent { mouse.append("Battery \(percent)%") }
@@ -95,14 +95,14 @@ extension SignalPathView {
         if let version = device.hidpp?.protocolVersion { link.append("Logitech HID++ \(version)") }
         if !device.isOnline { link = ["Mouse is off or asleep"] }
 
-        var glide: [String] = []
-        if !glideActive {
-            glide = ["Paused: input passes straight through"]
+        var app: [String] = []
+        if !glyoActive {
+            app = ["Paused: input passes straight through"]
         } else {
-            glide.append(smoothScrolling ? "Smooths the wheel" : "Wheel unchanged")
-            if remappedButtons > 0 { glide.append("\(remappedButtons) button\(remappedButtons == 1 ? "" : "s") remapped") }
+            app.append(smoothScrolling ? "Smooths the wheel" : "Wheel unchanged")
+            if remappedButtons > 0 { app.append("\(remappedButtons) button\(remappedButtons == 1 ? "" : "s") remapped") }
             if let diverted = logitech?.divertedControls, !diverted.isEmpty {
-                glide.append("Took over: " + diverted.map(\.name).joined(separator: ", "))
+                app.append("Took over: " + diverted.map(\.name).joined(separator: ", "))
             }
         }
 
@@ -114,7 +114,7 @@ extension SignalPathView {
         return [
             Stage(id: 0, symbol: "computermouse", title: device.name, lines: mouse, dimmed: !device.isOnline),
             Stage(id: 1, symbol: symbol, title: "Connection", lines: link, dimmed: !device.isOnline),
-            Stage(id: 2, symbol: "wand.and.rays", title: "Glide", lines: glide, dimmed: !glideActive),
+            Stage(id: 2, symbol: "wand.and.rays", title: "Glyo", lines: app, dimmed: !glyoActive),
             Stage(id: 3, symbol: "macwindow", title: "Your apps", lines: ["See trackpad-style scrolling and your actions"]),
         ]
     }

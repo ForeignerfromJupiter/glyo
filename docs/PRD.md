@@ -1,10 +1,10 @@
-# Glide: Mac Mouse App PRD
+# Glyo: Mac Mouse App PRD
 
 Nov 9, 2026 · @Ashik
 
 ## Overview
 
-Glide (codename, rename anytime) is a free, open-source macOS menu bar app that makes any mouse scroll and behave like it was designed for the Mac, and unlocks hardware features on Logitech mice that Logi Options+ hides or limits.
+Glyo (codename, rename anytime) is a free, open-source macOS menu bar app that makes any mouse scroll and behave like it was designed for the Mac, and unlocks hardware features on Logitech mice that Logi Options+ hides or limits.
 
 **Problem.** Mac scrolling with a mouse wheel feels coarse next to a trackpad. Brand software is heavy, brand-locked and limited: Logi Options+ only allows gestures on one button and offers no physics-level scroll tuning. Mos smooths ticks but does not feel native. Budget mice get no software at all.
 
@@ -43,7 +43,7 @@ Native Swift app, macOS 14 Sonoma and later, Apple Silicon and Intel, shipped as
 
 ## Licensing and code reuse rules
 
-Glide is MIT licensed and only copies code from MIT or BSD sources, each credited in `THIRD_PARTY_NOTICES.md`; GPL and custom-licensed projects are read for protocol facts only.
+Glyo is MIT licensed and only copies code from MIT or BSD sources, each credited in `THIRD_PARTY_NOTICES.md`; GPL and custom-licensed projects are read for protocol facts only.
 
 | Source | License | Allowed use | What to take |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ Glide is MIT licensed and only copies code from MIT or BSD sources, each credite
 **Rules for the build**
 
 1. Every file copied or adapted from LinearMouse or libratbag keeps its original copyright header, plus a line naming the source path and commit.
-2. Never open GPL or MMF files while writing the matching Glide file. Write from the public spec and our own notes.
+2. Never open GPL or MMF files while writing the matching Glyo file. Write from the public spec and our own notes.
 3. No Logitech logos, product photos or brand fonts. Mouse illustrations are drawn by us. Device names are used only to say what is supported.
 4. LinearMouse's own third-party notices (Firefox curve, libinput debouncer, yabai) carry over only if we copy the files they cover.
 
@@ -67,7 +67,7 @@ Glide is MIT licensed and only copies code from MIT or BSD sources, each credite
 
 One app process with a strict split: the real-time path (event tap, input pipeline, output) never waits on devices, disk or UI; everything else feeds it settled data.
 
-&#91;embedded content: Glide architecture · real-time path highlighted\]
+&#91;embedded content: Glyo architecture · real-time path highlighted\]
 
 HID++ hands diverted Logitech buttons to Device Kit, which tags them with the device identity the profile resolver uses.
 
@@ -132,7 +132,7 @@ Ten features ship in v1; each is done when every criterion below passes on both 
 
 - Global profile plus overrides per app, per device and per display. Most specific wins.
 - App switch applies the matching profile within one frame.
-- Disable Glide entirely for chosen apps (games, VMs).
+- Disable Glyo entirely for chosen apps (games, VMs).
 - Import and export profiles as JSON.
 
 ### F8. Logitech hardware control
@@ -149,7 +149,7 @@ See Logitech HID++ support.
 - Menu bar icon with: active device, battery, pause toggle, current profile, open settings.
 - First-run permission guide that detects when each permission is granted, no restart needed.
 - Launch at login (SMAppService).
-- Device nickname: rename any mouse inside Glide; on Logitech mice that support it, optionally write the name to the mouse itself.
+- Device nickname: rename any mouse inside Glyo; on Logitech mice that support it, optionally write the name to the mouse itself.
 - Emergency off: a global shortcut (default Control+Option+Command+G) pauses all event handling.
 
 ## Setup and learn mode flow
@@ -179,9 +179,9 @@ A known mouse skips setup entirely; an unknown mouse picks the closest outline, 
 
 ## Logitech HID++ support
 
-Glide talks HID++ 2.0 directly to Logitech mice over Bluetooth and through Bolt, Unifying and Lightspeed receivers, discovering features at runtime instead of hard-coding per model. Feature lists below come from Solaar's published device dumps for these two mice.
+Glyo talks HID++ 2.0 directly to Logitech mice over Bluetooth and through Bolt, Unifying and Lightspeed receivers, discovering features at runtime instead of hard-coding per model. Feature lists below come from Solaar's published device dumps for these two mice.
 
-| Feature | ID | MX Master 3S | G304 | What Glide does | Ver |
+| Feature | ID | MX Master 3S | G304 | What Glyo does | Ver |
 | --- | --- | --- | --- | --- | --- |
 | Device name | 0x0005 | Yes | Yes | Identify the model behind a receiver | v1 |
 | Friendly name | 0x0007 | Yes | No | Write a user nickname to the mouse (verify write support first) | v1, if supported |
@@ -201,7 +201,7 @@ Glide talks HID++ 2.0 directly to Logitech mice over Bluetooth and through Bolt,
 
 - Discover by feature index at connect time; never assume an index.
 - Apply settings on connect and on wake; the mouse forgets diverts when it reconnects.
-- On quit, crash recovery or pause: release every divert so buttons work normally without Glide.
+- On quit, crash recovery or pause: release every divert so buttons work normally without Glyo.
 - Back up the device's original values before the first write and offer "Restore device defaults".
 - Logi Options+ running at the same time: detect it and show one banner suggesting quitting it, since both will fight over diverts.
 - Timeouts and malformed replies never block the event tap thread; all HID++ IO runs on its own queue.
@@ -244,7 +244,7 @@ One JSON file per model in `DeviceDatabase/devices/`, bundled in the app and ope
 
 ## Non-functional requirements, privacy and safety
 
-Glide sits in the path of every mouse event, so it must never add felt latency, never trap the user, and never send data anywhere.
+Glyo sits in the path of every mouse event, so it must never add felt latency, never trap the user, and never send data anywhere.
 
 | Requirement | Target |
 | --- | --- |
@@ -334,7 +334,7 @@ Eight milestones, each ending in something Ashik can install and feel; no milest
 Save this PRD as `docs/PRD.md` in an empty folder, open Claude Code there, and paste the prompt below as the first message.
 
 ```text
-We're building Glide, a native macOS menu bar app that makes any mouse scroll and behave natively on the Mac and unlocks Logitech hardware features over HID++. The full spec is in docs/PRD.md. Read it completely before doing anything else.
+We're building Glyo, a native macOS menu bar app that makes any mouse scroll and behave natively on the Mac and unlocks Logitech hardware features over HID++. The full spec is in docs/PRD.md. Read it completely before doing anything else.
 
 Setup, before any app code:
 1. Clone these into ../glide-reference (read-only, never inside this repo):

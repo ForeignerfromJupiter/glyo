@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The hardened runtime blocks Apple events unless this is set. Glyo sends them to ask Music/Spotify what's
+	     playing (action ring), to read a browser's tabs and page address (app fans, video seek), and to run the
+	     user's own AppleScript actions. macOS still asks the user once per app it talks to. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+</dict>
+</plist>

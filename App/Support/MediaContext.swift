@@ -7,7 +7,7 @@ import os
 ///
 /// Watches only the frontmost app, over Accessibility: its focused window and that window's title (switching
 /// tabs changes the title). On a video site, the tab's address decides (player page or not), read over
-/// AppleScript once Glide is allowed to. Nothing is stored.
+/// AppleScript once Glyo is allowed to. Nothing is stored.
 @MainActor
 final class MediaContext {
     private(set) var isMedia = false
@@ -26,7 +26,7 @@ final class MediaContext {
     private var watchedWindow: AXUIElement?
     private var bundleID: String?
     private var poll: Timer?
-    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glide", category: "media")
+    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "media")
 
     /// Follows a newly frontmost app.
     func follow(_ app: NSRunningApplication?) {
@@ -166,7 +166,7 @@ final class MediaContext {
 
     private var scannedURL: URL?
     private var videoOnPage = false
-    private let scanQueue = DispatchQueue(label: "Glide.VideoScan", qos: .utility)
+    private let scanQueue = DispatchQueue(label: "Glyo.VideoScan", qos: .utility)
 
     /// Looks through the page for a video player, now and again 3 s and 8 s later (players often load late, or
     /// only after a click on "play").
@@ -212,7 +212,7 @@ final class MediaContext {
     private var player: Player?
     private var trackedPlayer: AXUIElement?
     private var tracker: DispatchSourceTimer?
-    private let trackQueue = DispatchQueue(label: "Glide.VideoFrame", qos: .userInitiated)
+    private let trackQueue = DispatchQueue(label: "Glyo.VideoFrame", qos: .userInitiated)
 
     /// While a video is in front, re-reads where its player is four times a second (the page scrolls, the
     /// video goes full screen), so the wheel knows when the pointer is over it.
@@ -233,14 +233,21 @@ final class MediaContext {
         let report = onPlayerFrame
         let timer = DispatchSource.makeTimerSource(queue: trackQueue)
         timer.schedule(deadline: .now(), repeating: 0.25, leeway: .milliseconds(30))
-        timer.setEventHandler {
-            guard var frame = Self.frame(player.element), frame.width >= 100, frame.height >= 60 else { report?(nil); return }
-            if let page = player.page, let area = Self.frame(page) { frame = frame.intersection(area) }
-            report?(frame.isNull || frame.width < 100 || frame.height < 60 ? nil : frame)
-        }
+        // Built outside this main-actor method: a closure written here would be main-actor isolated, and running
+        // it on the tracking queue trapped (Glyo quit, Nov 18).
+        timer.setEventHandler(handler: Self.frameReader(player, report))
         tracker = timer
         timer.resume()
         log.notice("Volume over the player: on")
+    }
+
+    /// Reads where the player is, for the tracking queue (not the main thread).
+    nonisolated private static func frameReader(_ player: Player, _ report: (@Sendable (CGRect?) -> Void)?) -> @Sendable () -> Void {
+        {
+            guard var rect = frame(player.element), rect.width >= 100, rect.height >= 60 else { report?(nil); return }
+            if let page = player.page, let area = frame(page) { rect = rect.intersection(area) }
+            report?(rect.isNull || rect.width < 100 || rect.height < 60 ? nil : rect)
+        }
     }
 
     nonisolated private static func frame(_ element: AXUIElement) -> CGRect? {

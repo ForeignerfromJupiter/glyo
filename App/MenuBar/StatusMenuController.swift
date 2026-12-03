@@ -1,6 +1,6 @@
 import AppKit
 import DeviceKit
-import GlideModel
+import GlyoModel
 import InputCore
 import Profiles
 import ServiceManagement
@@ -24,15 +24,20 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     /// Updates the icon. The menu itself rebuilds when it opens.
     func refresh() {
-        let (symbol, description): (String, String) = switch app.status {
-        case .active: ("computermouse.fill", "Glide: active")
-        case .paused: ("pause.circle", "Glide: paused")
-        case .needsPermission: ("exclamationmark.triangle", "Glide: needs permission")
-        case .unstable: ("exclamationmark.triangle", "Glide: stepped aside")
+        // Glyo's own mark while it runs (dimmed while paused); a warning sign when it needs you.
+        let (warning, dimmed, description): (Bool, Bool, String) = switch app.status {
+        case .active: (false, false, "Glyo: active")
+        case .paused: (false, true, "Glyo: paused")
+        case .needsPermission: (true, false, "Glyo: needs permission")
+        case .unstable: (true, false, "Glyo: stepped aside")
         }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
-        image?.isTemplate = true
-        item.button?.image = image
+        if warning {
+            let image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: description)
+            image?.isTemplate = true
+            item.button?.image = image
+        } else {
+            item.button?.image = MenuBarMark.image(dimmed: dimmed, description: description)
+        }
         item.button?.toolTip = description
     }
 
@@ -43,7 +48,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(disabled(statusLine))
         addDeviceLines(to: menu)
         if app.optionsDetector.isRunning {
-            let item = disabled("Logi Options+ is running and may fight Glide")
+            let item = disabled("Logi Options+ is running and may fight Glyo")
             item.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
             menu.addItem(item)
         }
@@ -52,9 +57,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
         switch app.status {
         case .active:
-            menu.addItem(action("Pause Glide", #selector(togglePause), key: ""))
+            menu.addItem(action("Pause Glyo", #selector(togglePause), key: ""))
         case .paused, .unstable:
-            menu.addItem(action("Resume Glide", #selector(resume), key: ""))
+            menu.addItem(action("Resume Glyo", #selector(resume), key: ""))
         case .needsPermission:
             menu.addItem(action("Grant Permissions…", #selector(showPermissions), key: ""))
         }
@@ -65,21 +70,22 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(login)
         menu.addItem(action("Settings…", #selector(showSettings), key: ","))
+        if Updater.isRunning { menu.addItem(action("Check for Updates…", #selector(checkForUpdates), key: "")) }
 
         if showDebug { addDebugSection(to: menu) }
 
         menu.addItem(.separator())
-        menu.addItem(action("Quit Glide", #selector(quit), key: "q"))
+        menu.addItem(action("Quit Glyo", #selector(quit), key: "q"))
     }
 
     private var statusLine: String {
         switch app.status {
-        case .active: "Glide is active"
-        case .paused(.user): "Glide is paused"
-        case .paused(.emergency): "Glide is paused (emergency off)"
-        case .paused(.safeMode): "Glide is in safe mode (paused)"
-        case .needsPermission: "Glide needs permission"
-        case .unstable: "Glide stepped aside: macOS kept interrupting it"
+        case .active: "Glyo is active"
+        case .paused(.user): "Glyo is paused"
+        case .paused(.emergency): "Glyo is paused (emergency off)"
+        case .paused(.safeMode): "Glyo is in safe mode (paused)"
+        case .needsPermission: "Glyo needs permission"
+        case .unstable: "Glyo stepped aside: macOS kept interrupting it"
         }
     }
 
@@ -114,8 +120,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         item.image = NSImage(systemSymbolName: "person.crop.rectangle.stack", accessibilityDescription: nil)
         menu.addItem(item)
         if let bundle = app.runtime.frontmostApp, bundle != Bundle.main.bundleIdentifier, let name = app.runtime.frontmostAppName {
-            let off = app.settings.settings.profiles.first { $0.match.kind == .app && $0.match.matches(bundle) }?.glideOff ?? false
-            let toggle = action(off ? "Turn Glide On in \(name)" : "Turn Glide Off in \(name)", #selector(toggleAppOff), key: "")
+            let off = app.settings.settings.profiles.first { $0.match.kind == .app && $0.match.matches(bundle) }?.glyoOff ?? false
+            let toggle = action(off ? "Turn Glyo On in \(name)" : "Turn Glyo Off in \(name)", #selector(toggleAppOff), key: "")
             toggle.representedObject = bundle
             toggle.toolTip = "Handy for games and virtual machines. Change it any time in Settings → Profiles."
             menu.addItem(toggle)
@@ -126,9 +132,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         guard let bundle = sender.representedObject as? String else { return }
         let store = app.settings
         if let profile = store.settings.profiles.first(where: { $0.match.kind == .app && $0.match.matches(bundle) }) {
-            store.updateProfile(profile.id) { $0.glideOff.toggle() }
+            store.updateProfile(profile.id) { $0.glyoOff.toggle() }
         } else {
-            store.settings.profiles.append(Profile(name: app.runtime.frontmostAppName ?? bundle, match: .app(bundle), glideOff: true))
+            store.settings.profiles.append(Profile(name: app.runtime.frontmostAppName ?? bundle, match: .app(bundle), glyoOff: true))
         }
     }
 
@@ -174,6 +180,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc private func resume() { app.resume() }
     @objc private func showPermissions() { app.showPermissionGuide() }
     @objc private func showSettings() { app.showSettings() }
+    @objc private func checkForUpdates() { Updater.checkForUpdates() }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func startRecording() {
