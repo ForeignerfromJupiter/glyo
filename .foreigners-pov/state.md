@@ -7,7 +7,7 @@ Updated: 2026-12-03
 - Size: medium (action ring redesign)
 - Problem as asked: Copy/Paste/Undo bubbles are unclear and seem not to work. Add app bubbles (e.g. Brave) that fan out a half circle of that app's options on hover.
 - Problem as framed (proposed): every ring bubble should go somewhere or act on something you can see. Groups (More, apps, Windows, Clipboard) open as a half-circle fan outward from their bubble, instead of replacing the whole ring.
-- Next checkpoint: Ashik updates 1.0.0 → 1.0.1 through Sparkle (published Dec 3, adds Request a Feature / Report a Problem); then Natural calibration, then Homebrew + launch post
+- Next checkpoint: 1.0.1 shipped and the Sparkle update verified (Dec 3); next is Natural calibration from Ashik's trackpad recordings, then Homebrew + launch post
 
 ## Project signals
 - Code: yes (Swift, App/Ring/)
