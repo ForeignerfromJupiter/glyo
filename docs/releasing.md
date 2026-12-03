@@ -38,6 +38,7 @@ These involve your Apple ID, passwords and keys, so only you do them. Nobody els
 1. Tag the commit: `git tag v<version>` and push the tag.
 2. On GitHub, create a release for the tag `v<version>`, paste the release notes, and attach `build/release/Glyo-<version>.dmg`. The file name must match, because the feed points at `releases/download/v<version>/Glyo-<version>.dmg`.
 3. Copy `build/release/appcast.xml` into the `gh-pages` branch, commit and push. Copies of Glyo see the update within a day (or right away with **Check for Updates…**).
+4. Homebrew: in the tap repo `ForeignerfromJupiter/homebrew-glyo`, set `version` and `sha256` in `Casks/glyo.rb` (`shasum -a 256 build/release/Glyo-<version>.dmg`), commit and push. Check with `brew audit --cask --online foreignerfromjupiter/glyo/glyo`. Since the cask says `auto_updates true`, Homebrew users also get Sparkle updates; the cask only matters for new installs.
 
 ## What the script checks
 

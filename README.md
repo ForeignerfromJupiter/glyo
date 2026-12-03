@@ -36,11 +36,20 @@ Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad d
 
 ## Install
 
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask foreignerfromjupiter/glyo/glyo
+```
+
+Or by hand:
+
 1. Download the latest `Glyo-x.y.z.dmg` from [Releases](https://github.com/foreignerfromjupiter/glyo/releases).
 2. Open it and drag **Glyo** to **Applications**, then open Glyo from Applications.
-3. Glyo asks for two permissions, and explains each one:
-   - **Accessibility**, so it can change how scrolling and clicks behave.
-   - **Input Monitoring**, so it can tell which mouse sent each event and read Logitech buttons.
+
+The first time it opens, Glyo asks for two permissions and explains each one:
+- **Accessibility**, so it can change how scrolling and clicks behave.
+- **Input Monitoring**, so it can tell which mouse sent each event and read Logitech buttons.
 
 Glyo updates itself. You can turn that off in **Settings → General**.
 
