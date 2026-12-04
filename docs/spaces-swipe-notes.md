@@ -18,17 +18,30 @@ On a trackpad, the Space slides with your fingers: drag halfway and the next Spa
 
 Not used: `oomol-lab/dockswipe` (MIT) says its types come from Mac Mouse Fix's `TouchSimulator.h`, so it's off limits (CLAUDE.md: Mac Mouse Fix is ideas only). Nothing here came from Mac Mouse Fix.
 
+## Measured on Ashik's Mac (Dec 4, first recording)
+
+`docs/recordings/spaces-flicks-2026-12-04.jsonl`, from `scripts/record-gestures.swift`, macOS 27.2.1, built-in trackpad. It caught 12 dock swipes: 10 sideways (Spaces) and 2 up/down (Mission Control / App Exposé). Every one was a quick flick of 0.06–0.15 s; no slow or part-way swipe was caught.
+
+- **Sequence:** one Began (phase 1), 5–14 Changed (phase 2) about every 10 ms, one Ended (phase 4). No Cancelled was seen. Every DockControl event is type 30 with HID type 23, field 136 = 1 and field 138 = 3. Field 134 repeats the phase (1, 2, 4).
+- **Motion (123):** 1 = sideways, 2 = up/down.
+- **Progress (124) is cumulative,** with its sign giving the direction. **Position X (125) carries the step since the last event**, and progress is the running sum of those steps (on Changed events they match to 4 decimals). For up/down, the step is in position Y (126) with the opposite sign.
+- **Field 135 is progress again,** stored as the raw bits of a 32-bit float (0x3C7A… = 0.0153). It's not a set of flags.
+- **Velocity (129 and 130)** is set only on Ended, with the same value in both, and it's in progress per second: for these flicks it was ±2.2 to ±4.3, while progress moved at 2–3.4 per second.
+- **Direction once (115):** a single Changed event early in each swipe carries 4 (right), 8 (left), 1 (up, motion 2, negative progress) or 2 (down).
+- **Where they ended:** these flicks ended at |progress| 0.13 to 0.46, well under 0.5. If they did switch Spaces (they alternated direction, as switching back and forth would), the Dock finished them because of their speed rather than their distance.
+- **Companion events:** the trackpad also sends a steady stream of bare type-29 events, about every 8 ms, all through the gesture. They aren't one-per-DockControl pairs (none share a timestamp), so InstantSpaceSwitcher's 29+30 pairs are its own choice, not what the trackpad does.
+
 ## What's missing (why it isn't built)
 
-1. **Progress units for a continuous drag.** The sources only post one Changed event with progress ±1. For a hand-following swipe we need to know what progress means (fraction of the screen width? points?) and how the Dock maps it, or the Space will move too far or too little.
-2. **Streaming on macOS 27.** This Mac runs macOS 27.2.1. The sources show the payload for a three-event burst; it's unknown whether the Dock accepts dozens of augmented Changed events, and what the payload's progress should be for each.
-3. **Ending and springing back.** How the Dock decides between finishing and springing back (progress past half? velocity?), and what a Cancelled sequence must contain, isn't documented.
-4. **Velocity units** on Ended for a gentle release (the sources use ±400 to force the switch).
-5. **A live test.** My dev build can't post events while your installed Glyo holds the permissions, so nothing here can be tried overnight without disturbing your setup.
+1. ~~Progress units~~ **Partly answered:** progress is cumulative with per-event steps in 125 and velocity is per second (see above). Still open: how much progress a full Space is (probably 1.0, since the trackpad's flicks covered a quarter of that), which a slow full swipe will show.
+2. **Streaming on macOS 27.** This Mac runs macOS 27.2.1. The recorder's getters can't read the raw IOHID payload (field 4205), so the recorder now also saves each DockControl event's serialized bytes (`raw`, base64). The next recording shows what the real trackpad sends there for every Changed event.
+3. **Ending and springing back.** All 12 were fast flicks, so the slow case is unknown: how far you must drag to finish without speed, and whether letting go short of that sends Ended (with a small velocity) or Cancelled.
+4. ~~Velocity units~~ **Answered:** progress per second, about ±2 to ±4 for a flick. The ±400 in InstantSpaceSwitcher is far beyond what the trackpad sends.
+5. **A live test.** My dev build can't post events while your installed Glyo holds the permissions, so nothing here can be tried without disturbing your setup.
 
-Points 1–4 can be measured from a real trackpad swipe, so that's the next step.
+Points 1–3 need one more recording, this time slow.
 
-## Next step (needs Ashik, about 2 minutes)
+## Next step (needs Ashik, about 2 minutes; the first run is done, a slow second run is next)
 
 `scripts/record-gestures.swift` listens (never blocks or changes anything) to the gesture events your trackpad sends and writes their fields, one line per event:
 
@@ -36,7 +49,7 @@ Points 1–4 can be measured from a real trackpad swipe, so that's the next step
 swift scripts/record-gestures.swift 20 > ~/Desktop/gestures.jsonl
 ```
 
-While it runs, swipe between Spaces with three fingers: slowly, part-way and back, then a full slow swipe, then a quick one. If it says it couldn't listen, give Terminal Input Monitoring (System Settings → Privacy & Security) and run it again.
+While it runs, swipe between Spaces with three fingers, all slowly (about a second each): one full slow swipe to the next Space, then one that goes half-way and comes back before you lift, then one that stops half-way and lifts there. If it says it couldn't listen, give Terminal Input Monitoring (System Settings → Privacy & Security) and run it again.
 
 From that recording we read the progress units, how the end is decided, and the velocity scale. Then the build is:
 

@@ -36,6 +36,9 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
         let value = event.getDoubleValueField(field)
         if value != 0 { row[name] = value }
     }
+    // The whole serialized event for DockControl events: on macOS 27 the raw IOHID payload the Dock
+    // checks travels in here (field 4205), and no getter reads it.
+    if type.rawValue == 30, let raw = event.data { row["raw"] = (raw as Data).base64EncodedString() }
     if let data = try? JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]),
        let line = String(data: data, encoding: .utf8) { print(line) }
     return Unmanaged.passUnretained(event)
@@ -50,6 +53,6 @@ guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEve
 let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
 CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
 CGEvent.tapEnable(tap: tap, enable: true)
-FileHandle.standardError.write(Data("Recording for \(Int(seconds)) s. Swipe between Spaces with three fingers: slowly, part-way and back, then quickly.\n".utf8))
+FileHandle.standardError.write(Data("Recording for \(Int(seconds)) s. Swipe between Spaces with three fingers, slowly: a full slow swipe, then half-way and back before you lift.\n".utf8))
 CFRunLoopRunInMode(.defaultMode, seconds, false)
 FileHandle.standardError.write(Data("Done.\n".utf8))
