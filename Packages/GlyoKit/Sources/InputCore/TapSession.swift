@@ -202,9 +202,21 @@ public final class TapSession: @unchecked Sendable {
     @inline(__always)
     private func handleScroll(_ event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
         let passed = Unmanaged.passUnretained(event)
-        guard !passThrough, let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
-        var snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
         let eventBits = passed.toOpaque()
+        guard !passThrough, let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else {
+            // Glyo is off (for this app, say) but the Logitech wheel may still be diverted in high resolution:
+            // apps then need whole ticks, which an untouched hi-res event isn't.
+            let hiRes: (userData: Int64, line: Int64, fixed: Double) = _unsafePerformance {
+                let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
+                return (e.getIntegerValueField(.eventSourceUserData), e.getIntegerValueField(.scrollWheelEventDeltaAxis1),
+                        e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1))
+            }
+            if DivertedInput.mainWheelSender(userData: hiRes.userData) != nil {
+                return passHiResAsTick(wheelTickLines(line: hiRes.line, fixed: hiRes.fixed), eventBits: eventBits)
+            }
+            return passed
+        }
+        var snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
 
         // CGEvent field reads are plain CoreGraphics accessors: no allocation, no lock.
         let f: ScrollFields = _unsafePerformance {
@@ -245,10 +257,13 @@ public final class TapSession: @unchecked Sendable {
             reposted = true
         }
         noteWheel(y: Double(f.lineY) + f.fixedY, x: Double(f.lineX) + f.fixedX)
+        // For layers that step once per notch (ring, button layers, volume): worked out once per event, so a
+        // hi-res step is counted once. 0 while a hi-res notch is still gathering.
+        let layerStep = layerLines(wheelTickLines(line: f.lineY, fixed: f.fixedY), hiRes: fromHiRes)
 
         // The action ring is open (M6): the wheel turns its dial or moves its highlight, not the app underneath.
         if shared.ringCapturesWheel.load() != 0 {
-            let lines = layerLines(wheelTickLines(line: f.lineY, fixed: f.fixedY), hiRes: fromHiRes)
+            let lines = layerStep
             if lines != 0 {
                 shared.actions.push(ActionMessage(generation: 0, action: 0, layer: ActionMessage.ringScrollLayer,
                                                   direction: lines > 0 ? 1 : -1).packed)
@@ -332,9 +347,10 @@ public final class TapSession: @unchecked Sendable {
         let reverseX = flags.reversesHorizontal
 
         // A held button can turn the wheel into a layer (zoom, volume, ...) before normal scrolling.
+        // A hi-res fraction goes in too (as 0 lines): it's swallowed while a layer is held, and does nothing else.
         if let buttonsRef, snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) {
-            let lines = layerLines(wheelTickLines(line: f.lineY, fixed: f.fixedY), hiRes: fromHiRes)
-            if lines != 0, buttonsRef._withUnsafeGuaranteedRef({ $0.wheel(lines: lines, ticks: ticks) }) { return nil }
+            let lines = layerStep
+            if lines != 0 || fromHiRes, buttonsRef._withUnsafeGuaranteedRef({ $0.wheel(lines: lines, ticks: ticks) }) { return nil }
         }
 
         // Over a video player (Nov 17, Ashik's ask): the vertical wheel turns the volume instead of scrolling the
@@ -342,9 +358,12 @@ public final class TapSession: @unchecked Sendable {
         if !fromThumbWheel, f.lineX == 0, f.fixedX == 0 {
             let region = shared.videoRegion.load()
             if region != 0, videoRegionContains(region, x: Double(f.location.x), y: Double(f.location.y)) {
-                let lines = layerLines(wheelTickLines(line: f.lineY, fixed: f.fixedY), hiRes: fromHiRes)
-                if lines != 0, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }) {
-                    buttonsRef._withUnsafeGuaranteedRef { $0.thumbWheelStep(layer: WheelLayerCode.volume, lines: lines, ticks: ticks) }
+                let lines = layerStep
+                if lines != 0 || fromHiRes, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }) {
+                    // Hi-res fractions over the player are swallowed until a whole notch turns the volume.
+                    if lines != 0 {
+                        buttonsRef._withUnsafeGuaranteedRef { $0.thumbWheelStep(layer: WheelLayerCode.volume, lines: lines, ticks: ticks) }
+                    }
                     return nil
                 }
             }
@@ -370,6 +389,7 @@ public final class TapSession: @unchecked Sendable {
         // A hi-res step is part of a notch: the engine counts speed in whole notches.
         let rawY = wheelTickLines(line: f.lineY, fixed: f.fixedY)
         var notchY = 1.0
+        var notchX = 1.0
         if fromHiRes { notchY = rawY < 0 ? -rawY : rawY }
         var linesY = rawY * (reverseY ? -1 : 1)
         var linesX = wheelTickLines(line: f.lineX, fixed: f.fixedX) * (reverseX ? -1 : 1)
@@ -394,11 +414,13 @@ public final class TapSession: @unchecked Sendable {
         if horizontal != 0, outFlags & horizontal == horizontal, linesX == 0 {
             linesX = linesY
             linesY = 0
+            notchX = notchY
+            notchY = 1
             outFlags &= ~horizontal
         }
         let postFlags = CGEventFlags(rawValue: outFlags)
         driverRef._withUnsafeGuaranteedRef {
-            $0.input(linesY: linesY, linesX: linesX, ticks: ticks, location: f.location, flags: postFlags, notchY: notchY)
+            $0.input(linesY: linesY, linesX: linesX, ticks: ticks, location: f.location, flags: postFlags, notchY: notchY, notchX: notchX)
         }
         return nil
     }

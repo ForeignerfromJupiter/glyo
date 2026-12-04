@@ -285,6 +285,8 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
             scroll._withUnsafeGuaranteedRef { $0.panRelease(ticks: ticks) }
             enqueue(.freezePointer(false))
         case let .wheel(layer, lines):
+            // A hi-res fraction of a notch: it only keeps the layer held (and the event swallowed).
+            if lines == 0 { return }
             if layer == WheelLayerCode.zoom {
                 enqueue(.zoom(magnification: lines * 0.05))
             } else if layer == WheelLayerCode.horizontalScroll {

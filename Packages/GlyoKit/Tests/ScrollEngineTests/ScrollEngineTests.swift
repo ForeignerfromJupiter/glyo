@@ -310,3 +310,45 @@ func ticks(_ count: Int, every interval: Double, from start: Double = 0.01, line
     }
 }
 
+
+/// Fixes from the Dec 4 review of finer wheel steps.
+@Suite struct HiResSpeedReadingTests {
+    /// A pause forgets the old speed right away, as it does for an ordinary wheel, instead of keeping it until the
+    /// next whole notch is in.
+    @Test func aPauseForgetsTheOldSpeed() {
+        var engine = ScrollEngine(parameters: .natural)
+        for i in 0..<20 { engine.tick(axis: .vertical, lines: 1, at: 0.01 + Double(i) * 0.03) }
+        #expect(engine.smoothedRate > 20)
+        engine.tick(axis: .vertical, lines: 1.0 / 15, at: 0.6 + 0.6, notch: 1.0 / 15)
+        #expect(engine.smoothedRate == 0)
+    }
+
+    /// One report holding several notches is split into events microseconds apart. That reads as the report's
+    /// real speed, not as thousands of notches a second.
+    @Test func notchesInOneReportReadAsTheRealSpeed() {
+        var engine = ScrollEngine(parameters: .natural)
+        var time = 0.01
+        // 1.6 notches every 8 ms (200 notches a second), each report split into ≤1-notch events 20 µs apart.
+        var carry = 0.0
+        for _ in 0..<20 {
+            var remaining = 1.6 + carry
+            carry = 0
+            var t = time
+            while remaining > 0 {
+                let part = min(remaining, 1)
+                engine.tick(axis: .vertical, lines: part, at: t, notch: part)
+                remaining -= part
+                t += 0.00002
+            }
+            time += 0.008
+        }
+        #expect(engine.smoothedRate > 100 && engine.smoothedRate < 400, "rate \(engine.smoothedRate)")
+    }
+
+    /// An ordinary wheel's reading is unchanged: evenly spaced ticks read as their own rate.
+    @Test func evenTicksReadAsTheirRate() {
+        var engine = ScrollEngine(parameters: .natural)
+        for i in 0..<10 { engine.tick(axis: .vertical, lines: 1, at: 0.01 + Double(i) * 0.05) }
+        #expect(abs(engine.smoothedRate - 20) < 0.5)
+    }
+}

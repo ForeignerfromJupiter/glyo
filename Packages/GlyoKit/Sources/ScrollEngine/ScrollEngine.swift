@@ -65,6 +65,10 @@ public struct ScrollEngine: Sendable {
     // whole notch is reached, so 15 small steps count as one notch, not as a wheel spun 15× faster (or a free spin).
     @usableFromInline var notchProgress = 0.0
     @usableFromInline var lastNotchTime = -Double.infinity
+    /// Notches that arrived within 2 ms of the previous one: one wheel report holding several notches
+    /// (a fast spin), split into events microseconds apart. They count toward the next speed reading instead of
+    /// reading as an absurd rate.
+    @usableFromInline var burstNotches = 0.0
     @usableFromInline var lastFrameTime: Double?
     @usableFromInline var lastDirectionY = 0.0
     @usableFromInline var lastDirectionX = 0.0
@@ -113,16 +117,28 @@ public struct ScrollEngine: Sendable {
         // Notch rate (notches per second), smoothed so one irregular notch doesn't jolt the curve. A whole tick is
         // one notch; hi-res fractions are added up first (a quiet gap starts the count again).
         let part = notch.isFinite ? min(max(notch, 0.001), 1) : 1
-        if time - lastTickTime > 0.5 { notchProgress = 0 }
+        if time - lastTickTime > 0.5 {
+            // A quiet gap: start counting again, and forget the old speed (an ordinary wheel's first notch after a
+            // gap reads as slow too; a hi-res wheel would otherwise keep the old speed until a whole notch is in).
+            notchProgress = 0
+            smoothedRate = 0
+            burstNotches = 0
+        }
         notchProgress += part
         lastTickTime = time
         let wholeNotch = notchProgress >= 0.999
         if wholeNotch {
             notchProgress = max(notchProgress - 1, 0)
             let interval = time - lastNotchTime
-            let instantRate = interval > 0 && interval < 0.5 ? 1 / interval : 0
-            smoothedRate = smoothedRate == 0 || instantRate == 0 ? instantRate : smoothedRate * 0.5 + instantRate * 0.5
-            lastNotchTime = time
+            if interval >= 0, interval < 0.002 {   // 2 ms: faster than any hand turns a notched wheel
+                burstNotches += 1
+            } else {
+                let notches = 1 + burstNotches
+                burstNotches = 0
+                let instantRate = interval > 0 && interval < 0.5 ? notches / interval : 0
+                smoothedRate = smoothedRate == 0 || instantRate == 0 ? instantRate : smoothedRate * 0.5 + instantRate * 0.5
+                lastNotchTime = time
+            }
 
             // Free-spin detection: a run of very fast notches.
             if interval > 0, interval < parameters.freeSpinInterval {
@@ -305,6 +321,7 @@ public struct ScrollEngine: Sendable {
         tickVelocityY = 0
         smoothedRate = 0
         notchProgress = 0
+        burstNotches = 0
         ticksInGesture = 0
         fastTickRun = 0
         isFlick = false

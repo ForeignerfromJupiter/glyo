@@ -84,13 +84,15 @@ public final class ScrollDriver: NSObject, @unchecked Sendable {
         engine.pointee.parameters = parameters
     }
 
-    /// One wheel event. `lines` are signed per axis (already reversed if the device asks for it). `notchY` is
-    /// how much of one wheel notch the vertical part is (1, or a fraction for a hi-res wheel).
+    /// One wheel event. `lines` are signed per axis (already reversed if the device asks for it). `notchY` and
+    /// `notchX` are how much of one wheel notch each part is (1, or a fraction for a hi-res wheel; a hi-res step
+    /// moved sideways by the horizontal modifier keeps its fraction).
     @inline(__always)
-    func input(linesY: Double, linesX: Double, ticks: UInt64, location: CGPoint, flags: CGEventFlags, notchY: Double = 1) {
+    func input(linesY: Double, linesX: Double, ticks: UInt64, location: CGPoint, flags: CGEventFlags,
+               notchY: Double = 1, notchX: Double = 1) {
         let time = Double(ticks) * state.pointee.secondsPerTick
         if linesY != 0 { engine.pointee.tick(axis: .vertical, lines: linesY, at: time, notch: notchY) }
-        if linesX != 0 { engine.pointee.tick(axis: .horizontal, lines: linesX, at: time) }
+        if linesX != 0 { engine.pointee.tick(axis: .horizontal, lines: linesX, at: time, notch: notchX) }
         state.pointee.location = location
         state.pointee.flags = flags
         selectLink(for: location)

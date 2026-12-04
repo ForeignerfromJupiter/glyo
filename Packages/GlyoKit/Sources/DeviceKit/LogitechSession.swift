@@ -66,6 +66,8 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     private var thumbDiverted = false
     /// The main wheel is diverted in high resolution ("finer wheel steps").
     private var mainWheelDiverted = false
+    /// The wheel's own invert bit, as last read. Kept when diverting or giving the wheel back, even if a read fails.
+    private var wheelInverted = false
     private var applied: LogitechDesired?
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "logitech")
 
@@ -109,6 +111,7 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
         if let i = index[HIDPPFeature.hiResWheel.rawValue], let cap = try? endpoint.hiResCapability(index: i),
            let mode = try? endpoint.hiResMode(index: i) {
             state.hiRes = .init(enabled: mode.contains(.highResolution), multiplier: Int(cap.multiplier))
+            wheelInverted = mode.contains(.inverted)
             log.info("\(self.id, privacy: .public) hi-res wheel: multiplier \(cap.multiplier), mode 0x\(String(mode.rawValue, radix: 16), privacy: .public)")
         }
         readWheel()
@@ -229,7 +232,9 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
         state.problem = nil
         if desired.standAside {
             // Another app owns the diverts now. Handing them "back" would switch off its features, so Glyo
-            // just forgets what it held, without writing anything to the mouse.
+            // just forgets what it held, without writing anything to the mouse. The main wheel is the exception:
+            // left diverted, it would send its movement only to Glyo, so it's given back first (normal mode).
+            if mainWheelDiverted { setMainWheel(diverted: false) }
             diverted = [:]
             thumbDiverted = false
             mainWheelDiverted = false
@@ -389,8 +394,8 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     /// own invert bit is kept. While diverted, the wheel's movement arrives only over HID++ (`SessionInputRouter`).
     private func setMainWheel(diverted on: Bool) {
         guard let i = index[HIDPPFeature.hiResWheel.rawValue] else { return }
-        let current = (try? endpoint.hiResMode(index: i)) ?? []
-        var mode = current.intersection(.inverted)
+        if let current = try? endpoint.hiResMode(index: i) { wheelInverted = current.contains(.inverted) }
+        var mode: HiResWheel.Mode = wheelInverted ? .inverted : []
         if on { mode.formUnion([.divert, .highResolution]) }
         // Route first when taking over (so no movement is lost), and stop routing only after giving it back.
         if on { router.configure { $0.mainWheelDiverted = true } }

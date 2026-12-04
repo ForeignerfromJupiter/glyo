@@ -266,6 +266,48 @@ import Testing
         withExtendedLifetime(publisher) {}
     }
 
+    /// Dec 4 review: over a video, hi-res fractions are swallowed (the page doesn't creep) and each whole notch
+    /// turns the volume exactly once, even with button bindings also looking at the wheel.
+    @MainActor @Test func hiResOverAVideoTurnsTheVolumeOncePerNotch() {
+        let shared = RTShared()
+        let scroll = ScrollDriver(shared: shared)
+        scroll.installLinks([])
+        let buttons = ButtonDriver(shared: shared, scroll: scroll)
+        buttons.attach()
+        let session = TapSession(shared: shared, driver: scroll, buttons: buttons)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        shared.videoRegion.store(packVideoRegion(minX: 100, minY: 200, maxX: 900, maxY: 650))
+        for _ in 0..<30 {
+            let step = hiResStep(1.0 / 15)
+            step.location = CGPoint(x: 400, y: 300)
+            #expect(session.handle(type: .scrollWheel, event: step) == nil)
+        }
+        var messages: [ActionMessage] = []
+        shared.actions.drain { messages.append(ActionMessage(packed: $0)) }
+        #expect(messages.map(\.layer) == [WheelLayer.volume.code, WheelLayer.volume.code])
+        withExtendedLifetime((publisher, buttons)) {}
+    }
+
+    /// Dec 4 review: Glyo off for the front app still turns hi-res steps into whole ticks, since the wheel stays
+    /// diverted and apps can't read fractions.
+    @MainActor @Test func hiResWithGlyoOffForTheAppBecomesWholeTicks() {
+        let shared = RTShared()
+        let driver = ScrollDriver(shared: shared)
+        driver.installLinks([])
+        let session = TapSession(shared: shared, driver: driver)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: true))
+        for _ in 0..<14 { #expect(session.handle(type: .scrollWheel, event: hiResStep(1.0 / 15)) == nil) }
+        let last = hiResStep(1.0 / 15)
+        #expect(session.handle(type: .scrollWheel, event: last) != nil)
+        #expect(last.getIntegerValueField(.scrollWheelEventDeltaAxis1) == 1)
+        // Ordinary wheels pass untouched.
+        let plain = wheelTick(1)
+        #expect(session.handle(type: .scrollWheel, event: plain)?.takeUnretainedValue() === plain)
+        withExtendedLifetime(publisher) {}
+    }
+
     @Test func wholeNotchStepGathersFractions() {
         var gathered = 0.0
         var steps: [Double] = []
