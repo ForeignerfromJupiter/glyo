@@ -81,134 +81,38 @@ public enum PointerPlan {
     }
 }
 
-/// Applies per-mouse pointer settings through macOS's own pointer filter, and puts the original values back on
-/// pause, quit, emergency off, and the next launch after a crash (a journal file, written before any change).
-///
-/// Main thread only. Never touches the RT thread or the event tap.
+/// Reads and writes the pointer properties of mice by service registry ID. The real one talks to macOS; tests
+/// use a fake mouse.
 @MainActor
-public final class PointerTuner {
-    private struct Applied {
-        var original: PointerProperties
-        var wanted: PointerProperties
-    }
+public protocol PointerServiceAccess: AnyObject {
+    /// Registry IDs of every service that has a pointer accelerator now. Called once per pass, before read/write.
+    func currentIDs() -> Set<UInt64>
+    func read(_ id: UInt64) -> PointerProperties?
+    /// False if macOS refused a value.
+    func write(_ properties: PointerProperties, to id: UInt64) -> Bool
+}
 
-    private let journalURL: URL
+/// macOS's HID event system, through the simple client any app may use.
+@MainActor
+public final class HIDPointerServiceAccess: PointerServiceAccess {
     private let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
-    /// By service registry ID (the same number as the mouse's event sender ID).
-    private var applied: [UInt64: Applied] = [:]
-    private var timer: Timer?
-    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "pointer")
+    private var services: [UInt64: IOHIDServiceClient] = [:]
 
-    public init(journalURL: URL) {
-        self.journalURL = journalURL
-    }
+    public init() {}
 
-    /// Makes each mouse match its settings. `targets` pairs each connected mouse's sender IDs with its settings;
-    /// mice that aren't listed, or whose settings are empty, get their original values back.
-    public func apply(_ targets: [(senderIDs: [UInt64], settings: PointerSettings)]) {
-        let systemSpeed = PointerPlan.systemSpeed
-        var wantedByID: [UInt64: PointerProperties] = [:]
-        for target in targets {
-            guard let wanted = PointerPlan.wanted(target.settings, systemSpeed: systemSpeed) else { continue }
-            for id in target.senderIDs { wantedByID[id] = wanted }
-        }
-        let services = pointerServices()
-        for (id, wanted) in wantedByID {
-            guard let service = services[id] else { continue }
-            if applied[id] == nil {
-                applied[id] = Applied(original: read(service), wanted: wanted)
-                saveJournal()
-            }
-            applied[id]?.wanted = wanted
-            write(wanted, to: service, id: id)
-        }
-        for id in applied.keys where wantedByID[id] == nil {
-            restore(id, service: services[id])
-        }
-        saveJournal()
-        updateTimer()
-    }
-
-    /// Puts every mouse back as it was before Glyo changed it.
-    public func restoreAll() {
-        guard !applied.isEmpty else { return }
-        let services = pointerServices()
-        for id in Array(applied.keys) { restore(id, service: services[id]) }
-        saveJournal()
-        updateTimer()
-    }
-
-    /// At launch, before anything else: if the last run ended without restoring (a crash), restore now.
-    public func restoreFromJournal() {
-        guard let data = try? Data(contentsOf: journalURL),
-              let saved = try? JSONDecoder().decode([String: PointerProperties].self, from: data) else { return }
-        let services = pointerServices()
-        for (key, original) in saved {
-            guard let id = UInt64(key), let service = services[id] else { continue }
-            write(original, to: service, id: id)
-        }
-        log.notice("Restored pointer settings left by the last run (\(saved.count) services)")
-        try? FileManager.default.removeItem(at: journalURL)
-    }
-
-    // MARK: Private
-
-    private func restore(_ id: UInt64, service: IOHIDServiceClient?) {
-        guard let entry = applied.removeValue(forKey: id) else { return }
-        if let service { write(entry.original, to: service, id: id) }
-    }
-
-    /// Re-applies where macOS wrote over Glyo's values (System Settings changed, or the mouse reconnected and got
-    /// a new service, which `apply` handles on the next device change).
-    private func recheck() {
-        guard !applied.isEmpty else { return }
-        let services = pointerServices()
-        var changed = false
-        for (id, entry) in applied {
-            guard let service = services[id] else {
-                applied[id] = nil  // Gone (disconnected); macOS starts the next connection from its defaults.
-                changed = true
-                continue
-            }
-            let current = read(service)
-            let drifted = PointerPlan.drifted(current: current, wanted: entry.wanted)
-            guard !drifted.isEmpty else { continue }
-            log.notice("Pointer settings of service \(id) were changed outside Glyo; applying them again")
-            applied[id]?.original = PointerPlan.updatingOriginal(entry.original, current: current, drifted: drifted)
-            write(entry.wanted, to: service, id: id)
-            changed = true
-        }
-        if changed {
-            saveJournal()
-            updateTimer()
-        }
-    }
-
-    private func updateTimer() {
-        if applied.isEmpty {
-            timer?.invalidate()
-            timer = nil
-        } else if timer == nil {
-            // Every 3 s, only while Glyo has changed some mouse: three property reads per mouse.
-            timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.recheck() }
-            }
-            timer?.tolerance = 1
-        }
-    }
-
-    private func pointerServices() -> [UInt64: IOHIDServiceClient] {
-        guard let all = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else { return [:] }
-        var result: [UInt64: IOHIDServiceClient] = [:]
+    public func currentIDs() -> Set<UInt64> {
+        services = [:]
+        guard let all = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else { return [] }
         for service in all {
             guard IOHIDServiceClientCopyProperty(service, PointerPlan.typeKey as CFString) != nil,
                   let id = (IOHIDServiceClientGetRegistryID(service) as? NSNumber)?.uint64Value else { continue }
-            result[id] = service
+            services[id] = service
         }
-        return result
+        return Set(services.keys)
     }
 
-    private func read(_ service: IOHIDServiceClient) -> PointerProperties {
+    public func read(_ id: UInt64) -> PointerProperties? {
+        guard let service = services[id] else { return nil }
         func number(_ key: String) -> Int32? {
             (IOHIDServiceClientCopyProperty(service, key as CFString) as? NSNumber)?.int32Value
         }
@@ -217,7 +121,8 @@ public final class PointerTuner {
                                  pointerAcceleration: number(PointerPlan.pointerKey))
     }
 
-    private func write(_ properties: PointerProperties, to service: IOHIDServiceClient, id: UInt64) {
+    public func write(_ properties: PointerProperties, to id: UInt64) -> Bool {
+        guard let service = services[id] else { return false }
         var ok = true
         // Values first, then the type: the filter rebuilds the accelerator on each write, and the type picks
         // which value it reads.
@@ -230,7 +135,154 @@ public final class PointerTuner {
         if let t = properties.type {
             ok = IOHIDServiceClientSetProperty(service, PointerPlan.typeKey as CFString, t as CFString) && ok
         }
-        if !ok { log.error("macOS refused a pointer setting for service \(id)") }
+        return ok
+    }
+}
+
+/// Applies per-mouse pointer settings through macOS's own pointer filter, and puts the original values back on
+/// pause, quit, emergency off, and the next launch after a crash (a journal file, written before any change).
+///
+/// It keeps what each mouse should have (`desired`) and checks every 3 s while anything is desired, so a mouse
+/// whose service shows up late (a reconnect) still gets its settings, and values System Settings writes over are
+/// applied again. Values are written only when they differ, because each write rebuilds the mouse's accelerator.
+///
+/// Main thread only. Never touches the RT thread or the event tap.
+@MainActor
+public final class PointerTuner {
+    private struct Applied {
+        var original: PointerProperties
+        /// What Glyo wrote last.
+        var wanted: PointerProperties
+        /// Rewrites in a row after something else wrote over Glyo's values.
+        var rewrites = 0
+    }
+
+    /// After this many rewrites in a row the mouse doesn't keep Glyo's values (or something keeps fighting
+    /// them): Glyo stops and leaves that mouse to System Settings until its settings change.
+    static let maxRewrites = 3
+
+    private let journalURL: URL
+    private let access: PointerServiceAccess
+    private let systemSpeed: () -> Double
+    /// By service registry ID (the same number as the mouse's event sender ID).
+    private var desired: [UInt64: PointerSettings] = [:]
+    private var applied: [UInt64: Applied] = [:]
+    /// Mice Glyo gave up on, with the settings it gave up on (tried again when those change).
+    private var givenUp: [UInt64: PointerSettings] = [:]
+    private var timer: Timer?
+    private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "pointer")
+
+    public init(journalURL: URL, access: PointerServiceAccess? = nil, systemSpeed: (() -> Double)? = nil) {
+        self.journalURL = journalURL
+        self.access = access ?? HIDPointerServiceAccess()
+        self.systemSpeed = systemSpeed ?? { PointerPlan.systemSpeed }
+    }
+
+    /// Makes each mouse match its settings. `targets` pairs each connected mouse's sender IDs with its settings;
+    /// mice that aren't listed, or whose settings are empty, get their original values back.
+    public func apply(_ targets: [(senderIDs: [UInt64], settings: PointerSettings)]) {
+        var next: [UInt64: PointerSettings] = [:]
+        for target in targets where !target.settings.isEmpty {
+            for id in target.senderIDs { next[id] = target.settings }
+        }
+        desired = next
+        givenUp = givenUp.filter { next[$0.key] == $0.value }
+        sync()
+    }
+
+    /// Puts every mouse back as it was before Glyo changed it, and stops until the next `apply`.
+    public func restoreAll() {
+        desired = [:]
+        givenUp = [:]
+        sync()
+    }
+
+    /// At launch, before anything else: if the last run ended without restoring (a crash), restore now.
+    public func restoreFromJournal() {
+        guard let data = try? Data(contentsOf: journalURL),
+              let saved = try? JSONDecoder().decode([String: PointerProperties].self, from: data) else { return }
+        let ids = access.currentIDs()
+        var restored = 0
+        for (key, original) in saved {
+            // A mouse that has reconnected since has a new service, which macOS set up from System Settings.
+            guard let id = UInt64(key), ids.contains(id) else { continue }
+            if access.write(original, to: id) { restored += 1 }
+        }
+        log.notice("Restored pointer settings left by the last run (\(restored) of \(saved.count) services)")
+        try? FileManager.default.removeItem(at: journalURL)
+    }
+
+    /// Mice Glyo currently has its own values on (for tests and the debug menu).
+    public var appliedIDs: Set<UInt64> { Set(applied.keys) }
+
+    // MARK: Private
+
+    private func sync() {
+        let ids = access.currentIDs()
+        let speed = systemSpeed()
+        var journalChanged = false
+
+        for (id, settings) in desired where givenUp[id] == nil {
+            guard ids.contains(id), let wanted = PointerPlan.wanted(settings, systemSpeed: speed),
+                  let current = access.read(id) else { continue }
+            guard var entry = applied[id] else {
+                // First change to this mouse: journal its values before writing.
+                applied[id] = Applied(original: current, wanted: wanted)
+                saveJournal()
+                write(wanted, to: id)
+                continue
+            }
+            // Keys that no longer hold what Glyo wrote: System Settings (or something else) wrote over them, so
+            // their current values are what to restore later.
+            let overwritten = PointerPlan.drifted(current: current, wanted: entry.wanted)
+            if overwritten.isEmpty {
+                entry.rewrites = 0
+            } else {
+                entry.original = PointerPlan.updatingOriginal(entry.original, current: current, drifted: overwritten)
+                entry.rewrites += 1
+                journalChanged = true
+                log.notice("Pointer settings of service \(id) were changed outside Glyo")
+            }
+            if entry.rewrites > Self.maxRewrites {
+                log.error("Service \(id) doesn't keep Glyo's pointer settings; leaving it to System Settings")
+                givenUp[id] = settings
+                applied[id] = nil
+                _ = access.write(entry.original, to: id)
+                continue
+            }
+            if !PointerPlan.drifted(current: current, wanted: wanted).isEmpty {
+                write(wanted, to: id)
+            }
+            entry.wanted = wanted
+            applied[id] = entry
+        }
+
+        for id in Array(applied.keys) where desired[id] == nil || givenUp[id] != nil {
+            guard let entry = applied.removeValue(forKey: id) else { continue }
+            journalChanged = true
+            // Gone (disconnected): macOS sets up the next connection from System Settings.
+            if ids.contains(id) { _ = access.write(entry.original, to: id) }
+        }
+
+        if journalChanged { saveJournal() }
+        updateTimer()
+    }
+
+    private func write(_ properties: PointerProperties, to id: UInt64) {
+        if !access.write(properties, to: id) { log.error("macOS refused a pointer setting for service \(id)") }
+    }
+
+    private func updateTimer() {
+        if desired.isEmpty {
+            timer?.invalidate()
+            timer = nil
+        } else if timer == nil {
+            // Every 3 s, only while some mouse has its own pointer settings: a few property reads per mouse.
+            timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.sync() }
+            }
+            timer?.tolerance = 1
+        }
     }
 
     private func saveJournal() {

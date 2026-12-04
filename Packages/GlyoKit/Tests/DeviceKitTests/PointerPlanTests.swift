@@ -74,3 +74,135 @@ struct PointerPlanTests {
         #expect(again.pointer == PointerSettings(acceleration: .off))
     }
 }
+
+/// A pretend mouse service: stores what's written (unless `keeps` is false, like the trackpad, which reports
+/// success and ignores the values) and counts writes.
+@MainActor
+final class FakePointerAccess: PointerServiceAccess {
+    var services: [UInt64: PointerProperties] = [:]
+    var keeps = true
+    var writes = 0
+
+    func currentIDs() -> Set<UInt64> { Set(services.keys) }
+    func read(_ id: UInt64) -> PointerProperties? { services[id] }
+    func write(_ p: PointerProperties, to id: UInt64) -> Bool {
+        guard var s = services[id] else { return false }
+        writes += 1
+        guard keeps else { return true }
+        if let t = p.type { s.type = t }
+        if let m = p.mouseAcceleration { s.mouseAcceleration = m }
+        if let v = p.pointerAcceleration { s.pointerAcceleration = v }
+        services[id] = s
+        return true
+    }
+}
+
+@Suite("Pointer tuner")
+@MainActor
+struct PointerTunerTests {
+    static let system = PointerProperties(type: "HIDMouseAcceleration", mouseAcceleration: 196_608, pointerAcceleration: 45_056)
+    let journal = FileManager.default.temporaryDirectory.appendingPathComponent("pointer-\(UUID().uuidString).json")
+
+    func make(_ fake: FakePointerAccess, speed: Double = 3) -> PointerTuner {
+        PointerTuner(journalURL: journal, access: fake, systemSpeed: { speed })
+    }
+
+    @Test("Writes once, journals first, and doesn't write again while nothing changed")
+    func writesOnlyWhenNeeded() {
+        let fake = FakePointerAccess()
+        fake.services[7] = Self.system
+        let tuner = make(fake)
+        tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: .on, speed: 1))])
+        #expect(fake.services[7]?.type == "HIDPointerAcceleration")
+        #expect(fake.services[7]?.pointerAcceleration == 65_536)
+        #expect(FileManager.default.fileExists(atPath: journal.path))
+        let after = fake.writes
+        for _ in 0..<5 { tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: .on, speed: 1))]) }
+        #expect(fake.writes == after)
+
+        tuner.restoreAll()
+        #expect(fake.services[7] == Self.system)
+        #expect(!FileManager.default.fileExists(atPath: journal.path))
+    }
+
+    @Test("A mouse whose service shows up late gets its settings on the next check")
+    func lateService() {
+        let fake = FakePointerAccess()
+        let tuner = make(fake)
+        tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: .off))])
+        #expect(tuner.appliedIDs.isEmpty)
+        fake.services[7] = Self.system
+        tuner.restoreAll()   // nothing applied yet, nothing to undo
+        tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: .off))])
+        #expect(fake.services[7]?.mouseAcceleration == -65_536)
+        tuner.restoreAll()
+    }
+
+    @Test("Values written over by System Settings are applied again, and the new ones are restored later")
+    func overwritten() {
+        let fake = FakePointerAccess()
+        fake.services[7] = Self.system
+        let tuner = make(fake)
+        let on = PointerSettings(acceleration: .on, speed: 1)
+        tuner.apply([(senderIDs: [7], settings: on)])
+        // System Settings: new speed 2, type back to mouse.
+        fake.services[7]?.type = "HIDMouseAcceleration"
+        fake.services[7]?.mouseAcceleration = 131_072
+        fake.services[7]?.pointerAcceleration = 131_072
+        tuner.apply([(senderIDs: [7], settings: on)])
+        #expect(fake.services[7]?.type == "HIDPointerAcceleration")
+        #expect(fake.services[7]?.pointerAcceleration == 65_536)
+        tuner.restoreAll()
+        #expect(fake.services[7]?.type == "HIDMouseAcceleration")
+        #expect(fake.services[7]?.pointerAcceleration == 131_072)
+        #expect(fake.services[7]?.mouseAcceleration == 196_608)  // Glyo never wrote it in this mode
+    }
+
+    @Test("On without its own speed follows a new System Settings speed")
+    func followsSystemSpeed() {
+        let fake = FakePointerAccess()
+        fake.services[7] = Self.system
+        var speed = 3.0
+        let tuner = PointerTuner(journalURL: journal, access: fake, systemSpeed: { speed })
+        tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: .on))])
+        #expect(fake.services[7]?.pointerAcceleration == 196_608)
+        speed = 1
+        tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: .on))])
+        #expect(fake.services[7]?.pointerAcceleration == 65_536)
+        tuner.restoreAll()
+    }
+
+    @Test("A service that doesn't keep the values is left alone after a few tries, until the settings change")
+    func givesUp() {
+        let fake = FakePointerAccess()
+        fake.services[7] = Self.system
+        fake.keeps = false
+        let tuner = make(fake)
+        let off = PointerSettings(acceleration: .off)
+        for _ in 0..<10 { tuner.apply([(senderIDs: [7], settings: off)]) }
+        let writes = fake.writes
+        #expect(writes <= PointerTuner.maxRewrites + 3)
+        #expect(tuner.appliedIDs.isEmpty)
+        for _ in 0..<10 { tuner.apply([(senderIDs: [7], settings: off)]) }
+        #expect(fake.writes == writes)
+        tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: .on))])
+        #expect(fake.writes > writes)
+        tuner.restoreAll()
+    }
+
+    @Test("After a crash, the next launch restores from the journal")
+    func crashRecovery() {
+        let fake = FakePointerAccess()
+        fake.services[7] = Self.system
+        fake.services[8] = Self.system
+        do {
+            let crashed = make(fake)
+            crashed.apply([(senderIDs: [7, 8], settings: PointerSettings(acceleration: .off))])
+            #expect(fake.services[7]?.mouseAcceleration == -65_536)
+        }
+        fake.services[8] = nil   // that one reconnected (new service) meanwhile
+        make(fake).restoreFromJournal()
+        #expect(fake.services[7] == Self.system)
+        #expect(!FileManager.default.fileExists(atPath: journal.path))
+    }
+}
