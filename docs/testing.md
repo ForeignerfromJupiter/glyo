@@ -376,6 +376,7 @@ The first update. It's the real test that updates work for everyone on 1.0.0.
 4. Pick **Off**. The pointer moves in a straight line with your hand. Change "Sensor speed (DPI)" under Logitech hardware to make it faster or slower.
 5. Press ⌃⌥⌘G (emergency off): the pointer goes back to how System Settings has it. Press again: Glyo's setting comes back.
 6. Quit Glyo: System Settings' pointer comes back. Reopen it: Glyo's setting comes back.
-7. With Glyo running and the MX on On, change Tracking speed in System Settings. Within about 3 seconds the MX goes back to Glyo's speed.
-8. Pick **System setting** again: nothing of Glyo's stays.
-9. The G304 keeps its own settings, separate from the MX.
+7. With Glyo running and the MX on On (after you dragged Speed), change Tracking speed in System Settings. Within about 3 seconds the MX goes back to Glyo's speed. If you never dragged Speed, the MX follows the new System Settings speed instead.
+8. Turn the MX off and on again with Glyo's setting on: within about 3 seconds after it reconnects, Glyo's setting is back.
+9. Pick **System setting** again: nothing of Glyo's stays.
+10. The G304 keeps its own settings, separate from the MX.
