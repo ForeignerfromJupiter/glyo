@@ -142,14 +142,17 @@ public struct DeviceScrollSettings: Codable, Equatable, Sendable {
     public var logitech: LogitechSettings?
     /// The user's own name for this mouse (M5). Nil = the name Glyo found.
     public var nickname: String?
+    /// Pointer speed and acceleration (Dec 4). Nil until the user changes them.
+    public var pointer: PointerSettings?
 
     public init(smoothScrolling: Bool = true, reverseVertical: Bool = false, reverseHorizontal: Bool = false,
-                logitech: LogitechSettings? = nil, nickname: String? = nil) {
+                logitech: LogitechSettings? = nil, nickname: String? = nil, pointer: PointerSettings? = nil) {
         self.smoothScrolling = smoothScrolling
         self.reverseVertical = reverseVertical
         self.reverseHorizontal = reverseHorizontal
         self.logitech = logitech
         self.nickname = nickname
+        self.pointer = pointer
     }
 
     public static let `default` = DeviceScrollSettings()
@@ -233,6 +236,11 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
     /// Logitech settings for one mouse (empty if never changed).
     public func logitech(for id: String) -> LogitechSettings {
         devices[id]?.logitech ?? LogitechSettings()
+    }
+
+    /// Pointer settings for one mouse (empty if never changed: System Settings decides).
+    public func pointer(for id: String) -> PointerSettings {
+        devices[id]?.pointer ?? PointerSettings()
     }
 
     public func binding(for button: Int) -> ButtonBinding {

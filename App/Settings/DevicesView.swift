@@ -123,6 +123,9 @@ private struct DeviceDetailView: View {
                             .frame(height: 380)
                     }
                 }
+                if !device.isUntouched {
+                    PointerPanel(device: device, store: store, hasDPI: (logitech?.dpi?.choices.count ?? 0) > 1)
+                }
                 if let logitech, device.isOnline {
                     LogitechPanel(device: device, state: logitech, monitor: monitor, store: store)
                 } else if device.vendorID == HIDPP.logitechVendorID, device.hidpp != nil, !device.isOnline {
@@ -358,6 +361,98 @@ private struct LogitechPanel: View {
     }
 }
 
+/// Pointer speed and acceleration for this mouse (Dec 4). macOS does the moving; Glyo sets this mouse's own
+/// values, and System Settings' come back when Glyo pauses or quits.
+private struct PointerPanel: View {
+    let device: PointingDevice
+    @Bindable var store: SettingsStore
+    /// The mouse has a DPI slider under Logitech hardware, which sets the speed when acceleration is off.
+    let hasDPI: Bool
+    @State private var dragging: Double?
+
+    private enum Choice: Hashable { case system, on, off }
+
+    private var settings: PointerSettings { store.settings.pointer(for: device.id) }
+    private var choice: Choice {
+        switch settings.acceleration {
+        case nil: .system
+        case .on: .on
+        case .off: .off
+        }
+    }
+    private var speed: Double { dragging ?? settings.speed ?? PointerPlan.systemSpeed }
+
+    var body: some View {
+        EditorGroup("Pointer", symbol: "cursorarrow.motionlines") {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Acceleration")
+                PillPicker(selection: Binding(get: { choice }, set: { pick($0) }),
+                           options: [(.system, "System setting"), (.on, "On"), (.off, "Off")])
+            }
+            if choice == .on {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Speed")
+                        Spacer()
+                        Text(speed.formatted(.number.precision(.fractionLength(1))))
+                            .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    // Applied when you let go, so the pointer doesn't change speed under the drag.
+                    Slider(value: Binding(get: { speed }, set: { dragging = $0 }), in: PointerSettings.speedRange) { editing in
+                        if !editing, let dragging {
+                            update { $0.speed = (dragging * 10).rounded() / 10 }
+                            self.dragging = nil
+                        }
+                    }
+                    .accessibilityLabel("Pointer speed")
+                    .accessibilityValue(speed.formatted(.number.precision(.fractionLength(1))) + " of 3")
+                    HStack {
+                        Text("slow")
+                        Spacer()
+                        Text("fast")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            GroupNote(note)
+        }
+    }
+
+    private var note: String {
+        switch choice {
+        case .system:
+            let tracking = PointerPlan.systemSpeed.formatted(.number.precision(.fractionLength(0...2)))
+            return PointerPlan.systemAccelerationOff
+                ? "Follows System Settings, where pointer acceleration is off: the pointer moves \(tracking)× as far as the mouse, so small shakes of your hand move it too. Pick On to steady it for this mouse."
+                : "Follows System Settings → Mouse (tracking speed \(tracking), acceleration on)."
+        case .on:
+            return "Small, slow movements are slowed down so you can aim; quick ones travel further. This mouse keeps it even when acceleration is off in System Settings."
+        case .off:
+            return "No acceleration: the pointer moves exactly as far as the mouse does, so the same movement always lands in the same place. "
+                + (hasDPI ? "Set how fast with DPI under Logitech hardware." : "How fast it goes then depends on the mouse's own DPI.")
+        }
+    }
+
+    private func pick(_ choice: Choice) {
+        store.updateDevice(device.id) { device in
+            switch choice {
+            case .system: device.pointer = nil
+            case .on: device.pointer = PointerSettings(acceleration: .on, speed: device.pointer?.speed)
+            case .off: device.pointer = PointerSettings(acceleration: .off, speed: device.pointer?.speed)
+            }
+        }
+    }
+
+    private func update(_ change: (inout PointerSettings) -> Void) {
+        store.updateDevice(device.id) { device in
+            var pointer = device.pointer ?? PointerSettings(acceleration: .on)
+            change(&pointer)
+            device.pointer = pointer
+        }
+    }
+}
+
 /// A DPI slider that snaps to the values the sensor accepts.
 private struct DPIRow: View {
     let dpi: LogitechDeviceState.DPI
@@ -367,7 +462,7 @@ private struct DPIRow: View {
     var body: some View {
         let index = Double(dpi.choices.firstIndex(of: dpi.current) ?? nearest(dpi.current))
         VStack(alignment: .leading, spacing: 4) {
-            Text("Pointer speed (DPI)")
+            Text("Sensor speed (DPI)")
             HStack {
                 Slider(value: Binding(get: { dragging ?? index }, set: { dragging = $0 }),
                        in: 0...Double(dpi.choices.count - 1), step: 1) { editing in
@@ -376,7 +471,7 @@ private struct DPIRow: View {
                         self.dragging = nil
                     }
                 }
-                .accessibilityLabel("Pointer speed")
+                .accessibilityLabel("Sensor speed")
                 .accessibilityValue("\(shown) DPI")
                 Text("\(shown)").monospacedDigit().frame(width: 52, alignment: .trailing)
             }

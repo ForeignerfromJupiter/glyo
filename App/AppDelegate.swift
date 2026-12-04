@@ -49,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let mediaContext = MediaContext()
     /// On a video site's browse page, the horizontal wheel presses the row's ‹ › arrows (Nov 14).
     let rowPager = RowPager()
+    /// Per-mouse pointer speed and acceleration (Dec 4). Undone on pause, quit, emergency off and after a crash.
+    let pointer = PointerTuner(journalURL: AppPaths.support.appendingPathComponent("pointer-journal.json"))
     private(set) lazy var live = LiveInput(shared: input.shared)
     private(set) lazy var referenceRecorder = ReferenceRecorder(input: input)
     private(set) var pauseReason: PauseReason?
@@ -106,6 +108,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let optionHeld = NSEvent.modifierFlags.contains(.option)
         let decision = LaunchGuard.evaluateLaunch(previous: launchStore.load(), optionKeyHeld: optionHeld)
         launchStore.save(decision.stateToSave)
+        // A crash may have left a mouse with Glyo's pointer settings: put the originals back first.
+        pointer.restoreFromJournal()
         DispatchQueue.main.asyncAfter(deadline: .now() + LaunchGuard.cleanRunSeconds) { [weak self] in
             self?.launchStore.save(LaunchGuard.markClean())
         }
@@ -160,6 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.runtime.logiOptionsRunning = self.optionsDetector.isRunning
             self.devices.setLogitechStandAside(self.optionsDetector.isRunning)
             self.applyLogitech()
+            self.applyPointer()
             self.statusMenu.refresh()
             if self.optionsDetector.isRunning {
                 HUD.show("Logi Options+ is running\nIt and Glyo will fight over your mouse. Quit it to use Glyo.", symbol: "exclamationmark.triangle")
@@ -254,6 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         input.stop()
         // Then hand every Logitech button and wheel back to the mice (PRD: release all diverts on quit).
         devices.releaseLogitechInputAndWait()
+        pointer.restoreAll()
         settings.save()
         hotKey?.unregister()
         launchStore.save(LaunchGuard.markClean())
@@ -287,6 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if rings.contains(where: { $0.slots.contains(.smart(.clipboard)) }) { smartRing.clipboard.start() } else { smartRing.clipboard.stop() }
         statusMenu?.refresh()
         applyLogitech()
+        applyPointer()
         offerSetupIfNeeded()
     }
 
@@ -415,6 +422,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         devices.setLogitechDesired(desired)
     }
 
+    /// Gives each mouse its pointer speed and acceleration. Only while Glyo is active: any pause (including
+    /// emergency off and safe mode) and Logi Options+ running put System Settings' values back.
+    func applyPointer() {
+        guard status == .active, !optionsDetector.isRunning else {
+            pointer.restoreAll()
+            return
+        }
+        let s = settings.settings
+        pointer.apply(devices.configurableDevices.map { (senderIDs: $0.senderIDs, settings: s.pointer(for: $0.id)) })
+    }
+
     /// Wheel mode and battery changes go to the live feed.
     private func logitechChanged(id: String, old: LogitechDeviceState?, new: LogitechDeviceState?) {
         guard let new else { return }
@@ -440,6 +458,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         runtime.isActive = status == .active
         applyLogitech()
+        applyPointer()
         statusMenu?.refresh()
     }
 

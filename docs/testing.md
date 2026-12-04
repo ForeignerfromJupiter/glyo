@@ -365,3 +365,17 @@ The first update. It's the real test that updates work for everyone on 1.0.0.
 ### Lighter in the background
 
 - [ ] Nothing to see. Turning a permission off in System Settings still shows the warning in the menu bar within about 15 seconds.
+
+## 1.0.2 (not released yet)
+
+### Pointer speed and acceleration (Dec 4)
+
+1. Settings → Devices → your MX: there's a new **Pointer** section. It says "System setting" and describes what System Settings does now.
+2. Pick **On**. Move the pointer slowly over small targets, then flick across the screen: slow movements feel steady, fast ones travel far. Do this with acceleration *off* in System Settings → Mouse → Advanced; the MX should still accelerate.
+3. Drag **Speed**. The new speed applies when you let go of the slider. 3.0 matches System Settings' fastest.
+4. Pick **Off**. The pointer moves in a straight line with your hand. Change "Sensor speed (DPI)" under Logitech hardware to make it faster or slower.
+5. Press ⌃⌥⌘G (emergency off): the pointer goes back to how System Settings has it. Press again: Glyo's setting comes back.
+6. Quit Glyo: System Settings' pointer comes back. Reopen it: Glyo's setting comes back.
+7. With Glyo running and the MX on On, change Tracking speed in System Settings. Within about 3 seconds the MX goes back to Glyo's speed.
+8. Pick **System setting** again: nothing of Glyo's stays.
+9. The G304 keeps its own settings, separate from the MX.

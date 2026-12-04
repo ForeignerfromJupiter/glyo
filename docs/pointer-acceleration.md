@@ -1,6 +1,6 @@
 # Pointer speed and acceleration: plan (Dec 4, 2026)
 
-Ashik's ask: handle pointer speed and acceleration in more depth, slowly and steadily. This is the plan. Nothing is built yet.
+Ashik's ask: handle pointer speed and acceleration in more depth, slowly and steadily. **Phases 1 and 2 are done (Dec 4):** see "What we found" and "What's built" below. Custom curves aren't possible for an app (see below).
 
 ## Ground rules
 
@@ -27,6 +27,24 @@ The public SDK (`IOKit/hidsystem/IOHIDEventSystemClient.h`, `IOHIDServiceClient.
 - **Speed is per device.** That means Glyo can give each mouse its own speed. System Settings has one slider for all mice.
 - **Custom curves:** `IOHIDParameter.h` names parametric curve keys (`HIDTrackingAccelCurves` with gain linear/parabolic/cubic/quartic and tangent speeds, `HIDAccelIndex`). None are set on these devices today. Whether macOS accepts curves written by an app is **not verified yet**.
 - **"Pointer acceleration" off:** System Settings → Mouse → Advanced has an on/off switch. Which property or preference it writes (and whether it can be set per device) is **not verified yet**. Next check: toggle it, then read the properties again (needs you, since it's your system setting).
+
+## What we found (Dec 4, with Ashik's acceleration switched off)
+
+- **The System Settings switch** writes `com.apple.mouse.linear = 1` and pushes `HIDUseLinearScalingMouseAcceleration = 1` to the HID system. The mouse's speed (`HIDMouseAcceleration` = 3.0) doesn't change. macOS's pointer filter then uses a plain multiplier: the MX's accelerator became `IOHIDSimpleAccelerator` with multiplier 3.0 (`hidutil dump services`). Every count from the mouse moves the pointer 3 times as far, slow or fast, so hand tremor is tripled too. That's why it felt unstable.
+- **How macOS picks the method** (Apple's open-source `IOHIDPointerScrollFilter.cpp`, APSL, read for facts only): per mouse, the type key `HIDPointerAccelerationType` names which value to read. A negative value means no accelerator (raw 1:1). Linear scaling only applies when the type is `HIDMouseAcceleration` and the linear flag is set. Otherwise it uses user curves (`HIDUserPointerAccelCurves`), then the device's curves (`HIDAccelCurves`), then the acceleration table.
+- **What an app may write.** The public SDK only has the "simple" HID client. It may set `HIDMouseAcceleration`, `HIDPointerAcceleration` and `HIDPointerAccelerationType` on a mouse, but macOS refuses new keys such as `HIDUserPointerAccelCurves` and `HIDUseLinearScalingMouseAcceleration` (the client type that can set them is private). **So custom curves are not possible for Glyo** without private API; we stop at speed + on/off, as phase 4 below allowed.
+- **Checked live on the MX, each undone within a second:**
+  - `HIDMouseAcceleration = -1` → no accelerator at all (1:1).
+  - Type `HIDPointerAcceleration` with value 3.0 → `IOHIDPointerAccelerator` + `IOHIDTableAcceleration` (macOS's normal curve), even with the system switch off.
+  - `HIDMouseAcceleration = 1.0` → linear multiplier 1.0.
+
+## What's built (Dec 4)
+
+- Devices → a mouse → **Pointer**: Acceleration *System setting* (default; Glyo writes nothing) / *On* (macOS's curve for this mouse, with Glyo's speed slider 0–3, even when the system switch is off) / *Off* (1:1; the speed then comes from DPI, which Logitech mice set under Logitech hardware, now labelled "Sensor speed (DPI)").
+- `PointerSettings` (GlyoModel) per mouse, `PointerPlan` + `PointerTuner` (DeviceKit). Main thread only; the RT thread isn't involved.
+- **Undo:** the original values go to `pointer-journal.json` before the first write. They're put back on any pause (including emergency off and safe mode), on quit, while Logi Options+ runs, and at the next launch after a crash.
+- **Re-apply:** every 3 s, only while some mouse has Glyo's values, Glyo reads them back. If System Settings wrote over them, Glyo writes them again and treats the new system values as the ones to restore.
+- Tests: `PointerPlanTests` (fixed point, what each mode writes, drift, journal, old settings files).
 
 ## What libinput does (MIT, a good model)
 
