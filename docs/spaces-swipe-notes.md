@@ -31,6 +31,28 @@ Not used: `oomol-lab/dockswipe` (MIT) says its types come from Mac Mouse Fix's `
 - **Where they ended:** these flicks ended at |progress| 0.13 to 0.46, well under 0.5. If they did switch Spaces (they alternated direction, as switching back and forth would), the Dock finished them because of their speed rather than their distance.
 - **Companion events:** the trackpad also sends a steady stream of bare type-29 events, about every 8 ms, all through the gesture. They aren't one-per-DockControl pairs (none share a timestamp), so InstantSpaceSwitcher's 29+30 pairs are its own choice, not what the trackpad does.
 
+## Measured on Ashik's Mac (Dec 4, second recording)
+
+`docs/recordings/spaces-slow-2026-12-04.jsonl`: 6 sideways swipes, now with each DockControl event's serialized bytes (`raw`).
+
+- **Cancelled exists and ends slow, short swipes.** Two swipes that crept to 0.03 and 0.08 over 0.4–0.8 s ended with phase 8 (Cancelled), velocity 0 or nearly 0. Every quicker swipe ended with phase 4 (Ended). So the sender decides between finishing and springing back, and tells the Dock which. For Glyo that means our own rule (distance or speed past a threshold → Ended; otherwise → Cancelled).
+- Even the "slow" swipes moved at most 0.25 progress, so how much progress one full Space is remains unmeasured. It becomes a tuning constant for the live test.
+
+**The macOS 27 payload (field 4205), decoded from the real trackpad's events.** It's stored in the serialized event as a 2-byte length (68 bytes on Began/Changed, 96 on Ended/Cancelled) followed by field number 0x106D. All little-endian:
+
+| Bytes | Content |
+|---|---|
+| 0–7 | timestamp (same as CGEvent field 169) |
+| 8–15 | sender ID (the trackpad's) |
+| 16–23 | zero |
+| 24–27 | number of IOHID events: 1, or 2 on Ended/Cancelled |
+| first event, 40 bytes | size 40, type 23 (DockSwipe), options with the phase in the top byte (1, 2, 4 or 8 << 24), 0, step X and step Y as 16.16 fixed point **with the opposite sign of the CGEvent fields**, 0, 0, then UInt16 motion (1 sideways) and UInt16 flavor (3), then progress as 16.16, again with the opposite sign |
+| second event, 28 bytes (Ended/Cancelled only) | size 28, type 9 (velocity), 0, 1 (a child event), velocity X and Y as 16.16 with the opposite sign, 0 |
+
+Example (a Changed event with step 0.0019 and progress 0.0308): step X = 0xFFFFFF85 (−123/65536), progress = 0xFFFFF81C (−2020/65536).
+
+So the payload carries the same numbers as the CGEvent fields, in a fixed layout. The two things left for the live test: whether the Dock accepts a payload with Glyo's own sender ID (or none), and how much progress is one Space.
+
 ## What's missing (why it isn't built)
 
 1. ~~Progress units~~ **Partly answered:** progress is cumulative with per-event steps in 125 and velocity is per second (see above). Still open: how much progress a full Space is (probably 1.0, since the trackpad's flicks covered a quarter of that), which a slow full swipe will show.
