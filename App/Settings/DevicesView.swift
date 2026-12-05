@@ -124,7 +124,7 @@ private struct DeviceDetailView: View {
                     }
                 }
                 if !device.isUntouched {
-                    PointerPanel(device: device, store: store, dpi: logitech?.dpi.flatMap { $0.choices.count > 1 ? $0 : nil })
+                    PointerPanel(device: device, store: store, hasDPI: (logitech?.dpi?.choices.count ?? 0) > 1)
                 }
                 if let logitech, device.isOnline {
                     LogitechPanel(device: device, state: logitech, monitor: monitor, store: store)
@@ -366,15 +366,8 @@ private struct LogitechPanel: View {
 private struct PointerPanel: View {
     let device: PointingDevice
     @Bindable var store: SettingsStore
-    /// The mouse's DPI, when it has a DPI slider under Logitech hardware (which sets the speed when
-    /// acceleration is off).
-    let dpi: LogitechDeviceState.DPI?
-    private var hasDPI: Bool { dpi != nil }
-
-    /// Above this the sensor picks up hand tremor: with acceleration on, the pointer shivers and seems to leave a
-    /// trail (Ashik's MX at 2650, Dec 5). Mice ship at 800–1000.
-    static let steadyDPILimit = 1600
-    static let steadyDPI = 1000
+    /// The mouse has a DPI slider under Logitech hardware, which sets the speed when acceleration is off.
+    let hasDPI: Bool
     @State private var dragging: Double?
 
     private enum Choice: Hashable { case system, on, off }
@@ -423,36 +416,7 @@ private struct PointerPanel: View {
                 }
             }
             GroupNote(note)
-            if let dpi, dpi.current > Self.steadyDPILimit, choice != .off {
-                highDPIHint(dpi)
-            }
         }
-    }
-
-    /// A high sensor speed undoes the steadiness acceleration gives: offer the one-click fix.
-    private func highDPIHint(_ dpi: LogitechDeviceState.DPI) -> some View {
-        let target = dpi.choices.min { abs($0 - Self.steadyDPI) < abs($1 - Self.steadyDPI) } ?? Self.steadyDPI
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "hand.raised")
-                .foregroundStyle(.orange)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Sensor speed is \(dpi.current) DPI, so the mouse picks up the small shakes of your hand and the pointer jitters. Around \(target) DPI keeps it steady; set how fast with Speed above.")
-                    .font(.caption)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("Use \(target) DPI") {
-                    store.updateDevice(device.id) { device in
-                        var logitech = device.logitech ?? LogitechSettings()
-                        logitech.dpi = target
-                        device.logitech = logitech
-                    }
-                }
-                .controlSize(.small)
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var note: String {
