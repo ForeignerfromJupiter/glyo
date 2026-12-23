@@ -7,7 +7,7 @@ Notes for Ashik before posting:
 
 ---
 
-**Title:** I made Glyo, a free and open-source app that makes any mouse scroll like a trackpad (plus Logitech buttons without Options+)
+**Title:** I made Glyo, a free and open-source app that makes any mouse scroll like a trackpad (plus the extra buttons on Logitech mice)
 
 **Body:**
 
@@ -18,7 +18,7 @@ Hi r/macapps! I'm a designer, and I made Glyo because my mouse never felt at hom
 - **Smooth scrolling.** Wheel ticks turn into trackpad-style scrolling with momentum. Pick a preset or tune speed, acceleration and glide.
 - **Buttons with real jobs.** Back/Forward, Mission Control, app switching, media keys, shortcuts, a menu command, Shortcuts. Click, double-click, hold, or hold and drag.
 - **Action ring.** Hold a button and a ring of actions appears around the pointer. Flick toward one and let go. App bubbles show that app's windows and "New…" items.
-- **Logitech without Options+.** Gesture button, SmartShift, thumb wheel, DPI and battery on supported Logitech mice (tested on the MX Master 3S and G304).
+- **More from advanced mice.** Gesture button, SmartShift, thumb wheel, DPI and battery on supported Logitech mice (tested on the MX Master 3S and G304).
 - **Video tricks.** In a browser, the thumb wheel seeks and the wheel over the player changes the volume. On Netflix and YouTube, sideways scrolling pages through rows.
 - **Profiles** per app, per mouse or per display, for example off for games.
 

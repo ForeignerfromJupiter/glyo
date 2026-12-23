@@ -6,7 +6,7 @@
 
 ---
 
-Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad does, gives your extra buttons real jobs, and unlocks the hardware features of Logitech mice without Logi Options+.
+Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad does, gives your extra buttons real jobs, and unlocks the hardware features of advanced Logitech mice.
 
 <p align="center"><img src="docs/images/buttons.png" alt="Glyo's Buttons settings: a drawing of an MX Master 3S with each button labelled by what it does, such as Back opening the action ring" width="800"></p>
 
@@ -15,7 +15,7 @@ Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad d
 - **Scrolling that feels native.** Every wheel tick becomes a smooth, trackpad-style scroll, with momentum and a gentle stop. Fast flicks go further; slow ticks stay precise. Pick a preset (Precise, Natural, Fast, Mos-like) or tune speed, acceleration and glide length yourself. Each mouse can have its own direction.
 - **Buttons that do things.** Give any button a click, double-click or hold action: Back and Forward, Mission Control, app switching, media keys, keyboard shortcuts, a menu command in the app you're using, AppleScript, Shortcuts and more. Hold a button and drag to pan, zoom or switch Spaces. Hold a button and turn the wheel to change volume, zoom or anything else.
 - **The action ring.** Hold a button and a ring of actions opens around the pointer: move toward one and let go. App bubbles fan out that app's windows, tabs and "New…" items.
-- **Logitech features, no Options+.** On supported Logitech mice (tested on the MX Master 3S over Bluetooth and the G304 over Lightspeed): the gesture button, SmartShift, the thumb wheel, DPI, report rate and battery level, over Logitech's HID++ protocol.
+- **More from advanced mice.** On supported Logitech mice (tested on the MX Master 3S over Bluetooth and the G304 over Lightspeed): the gesture button, SmartShift, the thumb wheel, DPI, report rate and battery level, over Logitech's HID++ protocol.
 - **Video tricks.** In a browser playing a video, the thumb wheel (or a sideways scroll) seeks, the wheel over the player changes the volume, and on Netflix, YouTube and similar sites, sideways scrolling pages through rows.
 - **Profiles.** Change settings for one app, one mouse or one display, or turn Glyo off for a game. Everything else follows your global settings. Profiles can be exported and shared.
 - **Any mouse.** Glyo recognises over a hundred mice by name, and a one-minute setup teaches it the buttons of any other.
@@ -80,4 +80,4 @@ Glyo was called Glide during development.
 
 ## License
 
-[MIT](LICENSE). Glyo is not affiliated with or endorsed by Logitech. Logitech, MX Master and Logi Options+ are trademarks of their owners, used here only to say what Glyo supports.
+[MIT](LICENSE). Glyo is not affiliated with or endorsed by Logitech. Logitech and MX Master are trademarks of their owners, used here only to say what Glyo supports.

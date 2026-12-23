@@ -21,7 +21,7 @@ Glyo is a small menu bar app that fixes both:
 - Wheel ticks become smooth, trackpad-style scrolling with momentum. Presets (Precise, Natural, Fast) or your own speed, acceleration and glide.
 - Extra buttons get real jobs: click, double-click, hold, or hold and drag (pan, zoom, switch Spaces). Hold a button and turn the wheel for volume or zoom.
 - An action ring: hold a button, a ring of actions opens around the pointer, flick toward one. App bubbles fan out that app's windows and "New…" items.
-- On Logitech mice, the gesture button, SmartShift, the thumb wheel, DPI and battery work over Logitech's HID++ protocol, without Logi Options+. Tested on an MX Master 3S (Bluetooth) and a G304 (Lightspeed).
+- On Logitech mice, the gesture button, SmartShift, the thumb wheel, DPI and battery work over Logitech's HID++ protocol. Tested on an MX Master 3S (Bluetooth) and a G304 (Lightspeed).
 - Per-app, per-mouse and per-display profiles. For example, turn it off for games.
 
 Some details that might interest people here:
