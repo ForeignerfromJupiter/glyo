@@ -3,6 +3,20 @@
     <channel>
         <title>Glyo</title>
         <item>
+            <title>1.0.3</title>
+            <pubDate>Wed, 23 Dec 2026 23:00:26 +0530</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>1.0.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.3
+
+- **A slow-down like Apple's trackpad.** Scrolling → Feel → Slow-down has a new choice, Trackpad, measured from real trackpad glides. The page settles sooner and travels less far than with Classic. Classic is still the default, so nothing changes unless you pick it. If a glide feels too short, raise Glide length.
+- **Compare the two without knowing which is which.** Scrolling → Playground → Compare lets you try A and B on a long list, then keep the one you like. Nothing is saved until you pick.
+- **Fixed:** choosing a scrolling preset no longer clears your "Hold a key while scrolling" settings.
+]]></description>
+            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.3/Glyo-1.0.3.dmg" length="6591620" type="application/octet-stream" sparkle:edSignature="on4/Ksfshwr3dABKaL+rd4ZpCYkc7JuQPITpIpH9mM5IVujDQ2/EZdkzKZULoOHaJJ0/m4OCsvqydn7U3MhmCA=="/>
+        </item>
+        <item>
             <title>1.0.2</title>
             <pubDate>Sat, 05 Dec 2026 22:43:43 +0530</pubDate>
             <sparkle:version>3</sparkle:version>
@@ -29,26 +43,6 @@
 - **Lighter in the background.** Once both permissions are granted, Glyo checks them every 15 seconds instead of every second.
 ]]></description>
             <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.1/Glyo-1.0.1.dmg" length="6447667" type="application/octet-stream" sparkle:edSignature="mZa7b8QJXLyRo5GFnDG24vyfdWeDrhoRKCnhneRkyzmJ5WCnFc4bvC+mmxL0Ou5xzrkHxWBFIqkhskYubhDxDA=="/>
-        </item>
-        <item>
-            <title>1.0.0</title>
-            <pubDate>Thu, 03 Dec 2026 08:57:19 +0530</pubDate>
-            <sparkle:version>1</sparkle:version>
-            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.0
-
-The first public release.
-
-- Smooth, trackpad-style scrolling for any mouse, with presets and fine tuning.
-- Click, double-click and hold actions for every button, drag gestures, and button + wheel layers.
-- The action ring: hold a button for a ring of actions and app fans around the pointer.
-- Logitech features without Options+: gesture button, SmartShift, thumb wheel, DPI, report rate and battery.
-- Video seek, volume over the player, and row paging in the browser.
-- Profiles per app, mouse and display, with import and export.
-- A one-minute setup for mice Glyo doesn't know yet.
-]]></description>
-            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.0/Glyo-1.0.0.dmg" length="6413687" type="application/octet-stream" sparkle:edSignature="mZ/hMzl36ln91egprH4zx5IxmutElEPF6yC2GymFlhra2L++w2x4jKE/m3Eg+99WNRoBEla1/pgQ9G42iTvpAw=="/>
         </item>
     </channel>
 </rss>
