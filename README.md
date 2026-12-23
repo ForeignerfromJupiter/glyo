@@ -4,6 +4,8 @@
 
 <p align="center">Make any mouse feel at home on a Mac.<br>Free and open source, for macOS 14 Sonoma and later, on Apple Silicon and Intel.</p>
 
+<p align="center"><a href="https://foreignerfromjupiter.github.io/glyo/"><strong>See it in action and download</strong></a></p>
+
 ---
 
 Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad does, gives your extra buttons real jobs, and unlocks the hardware features of advanced Logitech mice.
