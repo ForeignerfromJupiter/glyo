@@ -231,7 +231,8 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             preset = try c.decode(ScrollPreset.self, forKey: .preset)
-            tuning = try c.decode(ScrollTuning.self, forKey: .tuning)
+            // Out-of-range numbers (a hand-edited or damaged file, or a shared profile) would crash the sliders.
+            tuning = try c.decode(ScrollTuning.self, forKey: .tuning).clamped()
             modifiers = try c.decodeIfPresent(ScrollModifiers.self, forKey: .modifiers) ?? ScrollModifiers()
             glideCurve = try c.decodeIfPresent(GlideCurve.self, forKey: .glideCurve) ?? .classic
         }

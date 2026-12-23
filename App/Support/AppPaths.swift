@@ -14,6 +14,10 @@ enum AppPaths {
         }
         #endif
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        // Debug builds are their own app ("Glyo Dev"), so they never write into the installed Glyo's settings.
+        if Bundle.main.bundleIdentifier?.hasSuffix(".dev") == true {
+            return base.appendingPathComponent("Glyo Dev", isDirectory: true)
+        }
         let folder = base.appendingPathComponent("Glyo", isDirectory: true)
         carryOver(from: base.appendingPathComponent("Glide", isDirectory: true), to: folder)
         return folder

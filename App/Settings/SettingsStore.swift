@@ -33,8 +33,10 @@ final class SettingsStore {
     @ObservationIgnored private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "settings")
 
     init() {
-        if let data = try? Data(contentsOf: url), let loaded = try? JSONDecoder().decode(GlyoSettings.self, from: data) {
-            settings = loaded
+        if FileManager.default.fileExists(atPath: url.path) {
+            let loaded = (try? Data(contentsOf: url)).map(GlyoSettings.load) ?? (settings: GlyoSettings(), complete: false)
+            settings = loaded.settings
+            if !loaded.complete { Self.keepCopy(of: url, log: log) }
         } else {
             settings = GlyoSettings()
         }
@@ -168,6 +170,19 @@ final class SettingsStore {
     }
 
     // MARK: Saving
+
+    /// Glyo couldn't read all of the file, and the next save replaces it: keep the original beside it first.
+    private static func keepCopy(of url: URL, log: Logger) {
+        let stamp = Date().formatted(.iso8601.year().month().day().dateSeparator(.dash).time(includingFractionalSeconds: false).timeSeparator(.omitted))
+        let copy = url.deletingLastPathComponent().appendingPathComponent("settings-unreadable-\(stamp).json")
+        do {
+            // An unreadable file can't be copied, but it can still be moved out of the way.
+            do { try FileManager.default.copyItem(at: url, to: copy) } catch { try FileManager.default.moveItem(at: url, to: copy) }
+            log.error("Some settings couldn't be read. The original file is kept as \(copy.lastPathComponent, privacy: .public)")
+        } catch {
+            log.error("Some settings couldn't be read, and keeping a copy failed: \(String(describing: error), privacy: .public)")
+        }
+    }
 
     private func scheduleSave() {
         saveWork?.cancel()

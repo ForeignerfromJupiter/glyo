@@ -186,6 +186,8 @@ public final class DeviceMonitor {
 
     private func directResult(key: String, details: HIDPPDetails?) {
         directProbing.remove(key)
+        // A late answer for a mouse that has left: don't mark it done, or it would be skipped when it returns.
+        guard records.values.contains(where: { DeviceAssembler.groupingKey($0) == key }) else { return }
         directProbed.insert(key)
         if let details { directHIDPP[key] = details }
         rebuild()

@@ -106,7 +106,7 @@ struct RingPageView: View {
                         .buttonStyle(.borderless)
                 }
                 Spacer()
-                Button("Reset to Default") { store.ring = .default }
+                Button("Reset to Default") { store.ring = ActionRingConfig.default.seedingApps(RingApps.suggested()) }
                     .buttonStyle(.borderless)
             }
         }

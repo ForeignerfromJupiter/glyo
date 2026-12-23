@@ -421,6 +421,7 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     // MARK: Actions
 
     func toggleWheelMode(backups: LogitechBackupStore) {
+        readWheel()   // the mouse's own wheel button changes the mode without telling Glyo
         guard let wheel = state.wheel else { return }
         var s = applied?.settings ?? LogitechSettings()
         s.wheelMode = wheel.freeSpinning ? (wheel.autoDisengage >= 0xFF ? .ratchet : .smartShift) : .freeSpin

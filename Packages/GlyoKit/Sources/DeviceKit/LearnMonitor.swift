@@ -34,6 +34,10 @@ public final class LearnMonitor: @unchecked Sendable {
             IOHIDManagerSetDeviceMatching(manager, matching as CFDictionary)
             IOHIDManagerRegisterInputValueCallback(manager, LearnMonitorCallbacks.value, Unmanaged.passUnretained(self).toOpaque())
             IOHIDManagerSetDispatchQueue(manager, queue)
+            // macOS aborts the app if a manager on a dispatch queue is let go before it has finished cancelling.
+            // This reference keeps it (and self, which its callback points to) alive until then.
+            nonisolated(unsafe) let held = Unmanaged.passRetained(manager)
+            IOHIDManagerSetCancelHandler(manager) { [self] in queue.async { held.release() } }
             IOHIDManagerActivate(manager)
             self.manager = manager
 
@@ -61,6 +65,7 @@ public final class LearnMonitor: @unchecked Sendable {
     private func stopOnQueue() {
         if let manager {
             IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+            IOHIDManagerCancel(manager)
         }
         manager = nil
         onInput = nil

@@ -44,7 +44,23 @@ enum Feedback {
         }
         if let about { query.append(URLQueryItem(name: "about", value: about)) }
         parts?.queryItems = query
-        return parts?.url
+        return parts?.urlKeepingPlus
+    }
+
+    /// GitHub refuses addresses much over 8,000 characters. For a longer text the form gets the start, and the
+    /// whole text goes on the clipboard, with a line in the form saying so.
+    static let longestURL = 7000
+    static func gitHubURLFitting(_ kind: Kind, summary: String, details: String, about: String?) -> (url: URL?, shortened: Bool) {
+        let whole = gitHubURL(kind, summary: summary, details: details, about: about)
+        guard let whole, whole.absoluteString.count > longestURL else { return (whole, false) }
+        let note = "\n\n(The rest didn't fit. The whole text is on your clipboard: paste it here.)"
+        var keep = min(details.count, 4000)
+        while keep > 50 {
+            keep = keep * 3 / 4
+            if let url = gitHubURL(kind, summary: String(summary.prefix(200)), details: details.prefix(keep) + note, about: about),
+               url.absoluteString.count <= longestURL { return (url, true) }
+        }
+        return (gitHubURL(kind, summary: String(summary.prefix(120)), details: note, about: nil), true)
     }
 
     /// A filled-in email in the person's own Mail app.
@@ -57,7 +73,7 @@ enum Feedback {
         parts.scheme = "mailto"
         parts.path = email
         parts.queryItems = [URLQueryItem(name: "subject", value: subject), URLQueryItem(name: "body", value: body)]
-        return parts.url
+        return parts.urlKeepingPlus
     }
 
     /// What's useful for fixing a problem, and nothing personal: versions, the Mac's model and chip,
@@ -98,5 +114,14 @@ enum Feedback {
         guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
               !value.trimmingCharacters(in: .whitespaces).isEmpty, !value.hasPrefix("$(") else { return nil }
         return value
+    }
+}
+
+private extension URLComponents {
+    /// `URLComponents` leaves "+" as it is, and websites read that as a space ("⌘+C" became "⌘ C").
+    var urlKeepingPlus: URL? {
+        var parts = self
+        parts.percentEncodedQuery = percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return parts.url
     }
 }

@@ -111,6 +111,12 @@ public struct ButtonRecognizer: Sendable {
         }
     }
 
+    /// True while Glyo has taken this button's press, so its drags and release belong here whatever changed since.
+    @inlinable public func owns(_ button: UInt8) -> Bool {
+        if chordPartner != 0, chordPartner == button { return true }
+        return !modeIs(.idle) && active == button
+    }
+
     /// When `deadline(at:)` must be called next, if at all.
     @inlinable public var nextDeadline: Double? {
         var next = Double.infinity
@@ -134,6 +140,26 @@ public struct ButtonRecognizer: Sendable {
         }
         guard buttonTriggers.isBound else { return Output(.pass) }
 
+        // A pan, a wheel layer or a fired hold still owes its end. A new press must not simply replace it, or the
+        // pointer stays frozen (pan) or the ring never hears its release (hold).
+        var owed: Effect?
+        switch mode {
+        case .panning: owed = .panEnd
+        case .wheelLayer: owed = .wheelLayerEnd(layer: triggers.wheelLayer)
+        case .consumed:
+            if holdFired {
+                if button != active {
+                    // The hold (for example the open ring) goes on until its own button is released.
+                    chordPartner = button
+                    return Output(.swallow)
+                }
+                owed = .holdEnd   // its release got lost
+            }
+        case .idle, .pressed, .passthrough: break
+        }
+        // The new button takes over; the app never saw the old press, so its release is swallowed.
+        if owed != nil, button != active { chordPartner = active }
+
         var flushed: Effect?
         if hasPending {
             if pendingButton == button {
@@ -153,6 +179,7 @@ public struct ButtonRecognizer: Sendable {
         holdFired = false
         dx = 0
         dy = 0
+        if let owed { return Output(.swallow, owed, flushed) }
         return Output(.swallow, flushed)
     }
 

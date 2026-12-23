@@ -58,10 +58,13 @@ enum BrowserTabs {
         let isSafari = safari.contains(bundleID)
         let title = isSafari ? "name" : "title"
         let active = isSafari ? "index of current tab of every window" : "active tab index of every window"
+        // A browser that hangs must not hang Glyo (the default wait is two minutes).
         let source = """
-        tell application id "\(bundleID)"
-            return {id of every window, \(active), URL of every tab of every window, \(title) of every tab of every window}
-        end tell
+        with timeout of 1 second
+            tell application id "\(bundleID)"
+                return {id of every window, \(active), URL of every tab of every window, \(title) of every tab of every window}
+            end tell
+        end timeout
         """
         var error: NSDictionary?
         guard let result = NSAppleScript(source: source)?.executeAndReturnError(&error), result.numberOfItems == 4 else { return nil }
@@ -106,11 +109,13 @@ enum BrowserTabs {
             ? "set current tab of window id \(tab.windowID) to tab \(tab.index) of window id \(tab.windowID)"
             : "set active tab index of window id \(tab.windowID) to \(tab.index)"
         let source = """
-        tell application id "\(bundleID)"
-            \(pick)
-            set index of window id \(tab.windowID) to 1
-            activate
-        end tell
+        with timeout of 1 second
+            tell application id "\(bundleID)"
+                \(pick)
+                set index of window id \(tab.windowID) to 1
+                activate
+            end tell
+        end timeout
         """
         var error: NSDictionary?
         NSAppleScript(source: source)?.executeAndReturnError(&error)

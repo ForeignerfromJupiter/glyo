@@ -155,7 +155,30 @@ struct PointerTunerTests {
         tuner.restoreAll()
         #expect(fake.services[7]?.type == "HIDMouseAcceleration")
         #expect(fake.services[7]?.pointerAcceleration == 131_072)
-        #expect(fake.services[7]?.mouseAcceleration == 196_608)  // Glyo never wrote it in this mode
+        #expect(fake.services[7]?.mouseAcceleration == 131_072)  // Glyo never wrote it, so System Settings' value stays
+    }
+
+    @Test("A tracking speed changed in System Settings while acceleration is On stays after Glyo lets go")
+    func newTrackingSpeedSurvives() {
+        let fake = FakePointerAccess()
+        fake.services[7] = Self.system
+        let tuner = make(fake)
+        tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: .on, speed: 1))])
+        fake.services[7]?.mouseAcceleration = 65_536   // only this key: Glyo doesn't use it in this mode
+        tuner.restoreAll()
+        #expect(fake.services[7] == PointerProperties(type: Self.system.type, mouseAcceleration: 65_536, pointerAcceleration: Self.system.pointerAcceleration))
+    }
+
+    @Test("Switching from On to Off and back still restores everything")
+    func onThenOff() {
+        let fake = FakePointerAccess()
+        fake.services[7] = Self.system
+        let tuner = make(fake)
+        for mode in [PointerSettings.Acceleration.on, .off, .on] {
+            tuner.apply([(senderIDs: [7], settings: PointerSettings(acceleration: mode, speed: 1))])
+        }
+        tuner.restoreAll()
+        #expect(fake.services[7] == Self.system)
     }
 
     @Test("On without its own speed follows a new System Settings speed")

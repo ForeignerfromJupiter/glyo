@@ -106,6 +106,11 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     struct State {
         var secondsPerTick = 0.0
         var generation: UInt64 = 0
+        /// The snapshot the current press, and a click still waiting for a second one, took their actions from.
+        var pressGeneration: UInt64 = 0
+        var pendingGeneration: UInt64 = 0
+        /// The mouse whose key-button was pressed last (its release may come after its settings are gone).
+        var keySender: UInt64 = 0
         var location = CGPoint.zero
         var workHead = 0
         var workTail = 0
@@ -186,7 +191,8 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     // tests and by the callback benchmark, which includes button events.
 
     @inline(__always)
-    func noteKeyCode(_ code: UInt16, forButton button: UInt8) {
+    func noteKeyCode(_ code: UInt16, sender: UInt64, forButton button: UInt8) {
+        state.pointee.keySender = sender
         switch button {
         case 27: state.pointee.keyCodes.0 = code
         case 28: state.pointee.keyCodes.1 = code
@@ -195,6 +201,36 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         case 31: state.pointee.keyCodes.4 = code
         default: break
         }
+    }
+
+    /// The key-button Glyo is holding for this key and mouse, or 0.
+    @inline(__always)
+    func ownedKeyButton(_ code: UInt16, sender: UInt64) -> UInt8 {
+        if state.pointee.keySender != sender { return 0 }
+        let codes = state.pointee.keyCodes
+        if codes.0 == code, owns(27) { return 27 }
+        if codes.1 == code, owns(28) { return 28 }
+        if codes.2 == code, owns(29) { return 29 }
+        if codes.3 == code, owns(30) { return 30 }
+        if codes.4 == code, owns(31) { return 31 }
+        return 0
+    }
+
+    /// A key-button is held right now (any of 27...31).
+    @inline(__always)
+    var holdsKeyButton: Bool {
+        if owns(27) { return true }
+        if owns(28) { return true }
+        if owns(29) { return true }
+        if owns(30) { return true }
+        return owns(31)
+    }
+
+    /// True while the recognizer has taken this button's press (see `ButtonRecognizer.owns`).
+    @inline(__always)
+    func owns(_ button: UInt8) -> Bool {
+        let recognizer = self.recognizer
+        return _unsafePerformance { recognizer.pointee.owns(button) }
     }
 
     @inline(__always)
@@ -210,8 +246,13 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         let time = seconds(ticks), recognizer = self.recognizer
         let result = _unsafePerformance { (recognizer.pointee.down(button: button, triggers: triggers, chordAction: chordAction, at: time), recognizer.pointee.heldButton()) }
         let output = result.0
+        // A chord's action belongs to this press; anything else fired here is an earlier click that was waiting.
+        // (Plain ifs: an && here would retain self, which the no-lock check rejects.)
+        var from = state.pointee.pendingGeneration
+        if chordAction != 0, state.pointee.heldButton != 0 { from = state.pointee.generation }
         state.pointee.heldButton = result.1
-        apply(output, ticks: ticks)
+        apply(output, ticks: ticks, generation: from)
+        if result.1 == button { state.pointee.pressGeneration = state.pointee.generation }
         return output.decision
     }
 
@@ -222,7 +263,7 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         let result = _unsafePerformance { (recognizer.pointee.drag(deltaX: deltaX, deltaY: deltaY, at: time), recognizer.pointee.heldButton()) }
         let output = result.0
         state.pointee.heldButton = result.1
-        apply(output, ticks: ticks)
+        apply(output, ticks: ticks, generation: state.pointee.pressGeneration)
         return output.decision
     }
 
@@ -233,7 +274,8 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         let result = _unsafePerformance { (recognizer.pointee.up(button: button, at: time), recognizer.pointee.heldButton()) }
         let output = result.0
         state.pointee.heldButton = result.1
-        apply(output, ticks: ticks)
+        state.pointee.pendingGeneration = state.pointee.pressGeneration
+        apply(output, ticks: ticks, generation: state.pointee.pressGeneration)
         return output.decision
     }
 
@@ -241,7 +283,7 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     /// release to end it, so it ends after a short pause instead.
     @inline(__always)
     func thumbWheelStep(layer: UInt8, lines: Double, ticks: UInt64) {
-        perform(.wheel(layer: layer, lines: lines), ticks: ticks)
+        perform(.wheel(layer: layer, lines: lines), ticks: ticks, generation: state.pointee.generation)
         if layer == WheelLayerCode.zoom, let timer = state.pointee.idleTimer {
             _unsafePerformance {
                 CFRunLoopTimerSetNextFireDate(Unmanaged<CFRunLoopTimer>.fromOpaque(timer).takeUnretainedValue(), CFAbsoluteTimeGetCurrent() + 0.25)
@@ -254,7 +296,7 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     func wheel(lines: Double, ticks: UInt64) -> Bool {
         let time = seconds(ticks), recognizer = self.recognizer
         guard let output = _unsafePerformance({ recognizer.pointee.wheel(lines: lines, at: time) }) else { return false }
-        apply(output, ticks: ticks)
+        apply(output, ticks: ticks, generation: state.pointee.pressGeneration)
         return true
     }
 
@@ -262,18 +304,18 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     private func seconds(_ ticks: UInt64) -> Double { Double(ticks) * state.pointee.secondsPerTick }
 
     @inline(__always)
-    private func apply(_ output: ButtonRecognizer.Output, ticks: UInt64) {
-        if let effect = output.first { perform(effect, ticks: ticks) }
-        if let effect = output.second { perform(effect, ticks: ticks) }
+    private func apply(_ output: ButtonRecognizer.Output, ticks: UInt64, generation: UInt64) {
+        if let effect = output.first { perform(effect, ticks: ticks, generation: generation) }
+        if let effect = output.second { perform(effect, ticks: ticks, generation: generation) }
         scheduleDeadline(ticks: ticks)
     }
 
     @inline(__always)
-    private func perform(_ effect: ButtonRecognizer.Effect, ticks: UInt64) {
+    private func perform(_ effect: ButtonRecognizer.Effect, ticks: UInt64, generation: UInt64) {
         switch effect {
         case let .fire(action):
             guard action != 0 else { return }
-            shared.actions.push(ActionMessage(generation: state.pointee.generation, action: action, layer: 0, direction: 0).packed)
+            shared.actions.push(ActionMessage(generation: generation, action: action, layer: 0, direction: 0).packed)
         case let .replayClick(button):
             enqueue(.click(button: button, location: state.pointee.location))
         case .panBegin:
@@ -338,9 +380,11 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
 
     private func deadlineFired() {
         let now = MachClock.now()
+        // Still pressed: this is its hold. Otherwise it's a click that waited for a second one.
+        let generation = state.pointee.heldButton != 0 ? state.pointee.pressGeneration : state.pointee.pendingGeneration
         let output = recognizer.pointee.deadline(at: seconds(now))
         state.pointee.heldButton = recognizer.pointee.heldButton()
-        apply(output, ticks: now)
+        apply(output, ticks: now, generation: generation)
     }
 
     private func thumbZoomIdle() {
@@ -402,7 +446,7 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
 
     /// Pause, emergency off, quit: forget everything and make sure the pointer is free (PRD safety).
     func cancel() {
-        if let effect = recognizer.pointee.cancel() { perform(effect, ticks: MachClock.now()) }
+        if let effect = recognizer.pointee.cancel() { perform(effect, ticks: MachClock.now(), generation: state.pointee.generation) }
         state.pointee.heldButton = 0
         drainWork()
         if state.pointee.zoomActive { run(.zoomEnd) }

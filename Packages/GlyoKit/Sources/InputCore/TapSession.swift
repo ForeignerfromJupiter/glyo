@@ -458,9 +458,15 @@ public final class TapSession: @unchecked Sendable {
     @inline(__always)
     private func handleKey(down: Bool, event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
         let passed = Unmanaged.passUnretained(event)
-        guard !passThrough, let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
+        if passThrough, down { return passed }
+        guard let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
         let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
-        guard snapshot._withUnsafeGuaranteedRef({ $0.keyButtonCount }) > 0 else { return passed }
+        let known = snapshot._withUnsafeGuaranteedRef { $0.keyButtonCount } > 0
+        // With no key-buttons set for this app, only the release of one that's still held matters.
+        if !known {
+            if down { return passed }
+            guard let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.holdsKeyButton }) else { return passed }
+        }
         let eventBits = passed.toOpaque()
         let fields: (keyCode: Int64, userData: Int64, repeating: Int64, location: CGPoint) = _unsafePerformance {
             let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
@@ -469,14 +475,16 @@ public final class TapSession: @unchecked Sendable {
         }
         if fields.userData == ScrollGestureEvents.glyoEventSourceUserData { return passed }
         let sender: UInt64 = _unsafePerformance { glyo_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()) }
-        let button = snapshot._withUnsafeGuaranteedRef { $0.keyButton(sender: sender, keyCode: UInt16(truncatingIfNeeded: fields.keyCode)) }
+        let code = UInt16(truncatingIfNeeded: fields.keyCode)
+        var button: UInt8 = 0
+        if !down, let buttonsRef { button = buttonsRef._withUnsafeGuaranteedRef { $0.ownedKeyButton(code, sender: sender) } }
+        if button == 0, !passThrough { button = snapshot._withUnsafeGuaranteedRef { $0.keyButton(sender: sender, keyCode: code) } }
         guard button != 0 else { return passed }
         shared.eventsSeen.increment()
         if fields.repeating != 0 { return nil }   // held key-button: the recognizer times holds itself
         notePress(button: Int64(button), down: down)
         if let buttonsRef, down {
-            let code = UInt16(truncatingIfNeeded: fields.keyCode)
-            buttonsRef._withUnsafeGuaranteedRef { $0.noteKeyCode(code, forButton: button) }
+            buttonsRef._withUnsafeGuaranteedRef { $0.noteKeyCode(code, sender: sender, forButton: button) }
         }
         return routeButton(type: down ? .otherMouseDown : .otherMouseUp, button: button, dx: 0, dy: 0,
                            location: fields.location, ticks: ticks, untouched: passed, eventBits: eventBits, canReplace: false)
@@ -487,11 +495,16 @@ public final class TapSession: @unchecked Sendable {
     private func routeButton(type: CGEventType, button: UInt8, dx: Int64, dy: Int64, location: CGPoint, ticks: UInt64,
                              untouched: Unmanaged<CGEvent>?, eventBits: UnsafeMutableRawPointer, canReplace: Bool,
                              knownSender: UInt64? = nil) -> Unmanaged<CGEvent>? {
-        guard !passThrough, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }),
+        guard let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }),
               let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return untouched }
+        // The rest of a press Glyo took (its drags and release) goes to the recognizer even if the app in front has
+        // changed to one where Glyo is off or has no buttons. The app never saw the press.
+        var owned = false
+        if type != .otherMouseDown { owned = buttonsRef._withUnsafeGuaranteedRef { $0.owns(button) } }
+        if passThrough, !owned { return untouched }
         var snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
         let hasVariants = snapshot._withUnsafeGuaranteedRef { $0.hasVariants }
-        if !hasVariants {
+        if !hasVariants, !owned {
             guard snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) else { return untouched }
         }
         let fields = (button: Int64(button), dx: dx, dy: dy, location: location)

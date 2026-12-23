@@ -155,7 +155,8 @@ final class SessionInputRouter: @unchecked Sendable {
         }
         if index == c.wirelessIndex, event == 0 {
             // The mouse reconnected (or woke) and forgot every temporary divert.
-            lock.withLock { held = []; touching = false; accumulator = 0 }
+            // Buttons that were down never send their release now, so Glyo ends those presses itself.
+            releaseAll()
             onReconnect?()
             return true
         }

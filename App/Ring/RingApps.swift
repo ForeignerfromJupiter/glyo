@@ -8,7 +8,10 @@ enum RingApps {
     static func suggested(limit: Int = ActionRingConfig.appSlots.count) -> [String] {
         var paths: [String] = []
         func add(_ url: URL?) {
-            guard let path = url?.standardizedFileURL.path.trimmingTrailingSlash, path.hasPrefix("/Applications/"),
+            guard var path = url?.standardizedFileURL.path.trimmingTrailingSlash else { return }
+            // Safari lives in a protected system folder; Applications only has a link to it.
+            if path.hasSuffix("/System/Applications/Safari.app") { path = "/Applications/Safari.app" }
+            guard path.hasPrefix("/Applications/"),
                   path.hasSuffix(".app"), !paths.contains(path), path != Bundle.main.bundleURL.standardizedFileURL.path,
                   FileManager.default.fileExists(atPath: path) else { return }
             paths.append(path)

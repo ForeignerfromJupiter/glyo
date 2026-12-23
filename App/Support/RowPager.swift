@@ -86,6 +86,15 @@ final class RowPager: @unchecked Sendable {
     private func click(_ button: AXUIElement) {
         guard let frame = Self.frame(button), frame.width > 0, frame.height > 0 else { return }
         let target = CGPoint(x: frame.midX, y: frame.midY)
+        // Only if the browser is still what's there: after switching apps, the click would land in another one.
+        var here: AXUIElement?
+        var owner: pid_t = 0, browser: pid_t = 0
+        AXUIElementGetPid(button, &browser)
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(target.x), Float(target.y), &here) == .success,
+              let here, AXUIElementGetPid(here, &owner) == .success, owner == browser else {
+            log.notice("Row paging: something else covers the arrow, no click")
+            return
+        }
         let home = CGEvent(source: nil)?.location ?? target
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
             guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: target, mouseButton: .left) else { continue }

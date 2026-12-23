@@ -125,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if state == .unstable {
                 self.steppedAside = true
                 HUD.show("Glyo stepped aside. macOS kept interrupting it.", symbol: "exclamationmark.triangle")
+                // Give back the Logitech buttons and pointer speed too, or they'd do nothing until a resume.
+                self.reconcile()
             }
             self.statusMenu.refresh()
         }
@@ -141,7 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // The action ring (M6): the frontmost app's ring, or the global one.
         ring.perform = { [weak self] action in
-            self?.log.notice("Ring runs \(action.title, privacy: .public)")
+            // Not public: a title can hold a web address, a file name or a script.
+            self?.log.notice("Ring runs \(action.title, privacy: .private)")
             self?.actions.perform(action)
         }
         ring.smart = smartRing
@@ -235,9 +238,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showFeedback(kind == "problem" ? .problem : .feature)
         }
         DevSnapshot.scheduleIfAsked()
-        // `-GlyoDemoRing "…"` plays the ring for a recording, paused so nothing reaches the mouse.
+        // `-GlyoDemoRing "…"` plays the ring for a recording, in safe mode so nothing reaches the mouse.
         if DevDemo.script != nil {
-            pauseReason = .user
+            pauseReason = .safeMode(.optionKeyHeld)
             DevDemo.runIfAsked(ring)
         }
         #endif
@@ -252,13 +255,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         // Screenshot runs have no permissions and don't need any: never ask the person at the Mac for them.
         let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil && DevDemo.script == nil
+        let wantsSafeModeAlert = DevDemo.script == nil
         #else
-        let wantsGuide = true
+        let wantsGuide = true, wantsSafeModeAlert = true
         #endif
         if !permissions.allGranted, wantsGuide {
             permissionGuide.show()
         }
-        if case .safeMode(let reason) = pauseReason {
+        if case .safeMode(let reason) = pauseReason, wantsSafeModeAlert {
             showSafeModeAlert(reason: reason)
         }
         PerformanceSampler.noteLaunchFinished()
@@ -294,7 +298,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Profiles (M6): the frontmost app's settings, with variants for mice and displays that have their own.
         let app = runtime.frontmostApp
-        mediaContext.volumeEnabled = settings.settings.mediaVolume
+        updateMediaContext()
         input.apply(ProfileCompiler.compile(settings.effective, app: app, devices: connected,
                                             displays: DisplayList.current().map(\.info), passThrough: learning,
                                             mediaContext: mediaContext.isMedia, browseRows: mediaContext.isBrowse,
@@ -308,6 +312,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyLogitech()
         applyPointer()
         offerSetupIfNeeded()
+    }
+
+    /// Pages are looked at only while something uses the answer: Glyo is active and a video setting is on.
+    private func updateMediaContext() {
+        let s = settings.settings
+        mediaContext.volumeEnabled = s.mediaVolume
+        mediaContext.isEnabled = status == .active && (s.mediaSeek || s.mediaVolume)
     }
 
     // MARK: Profiles (M6)
@@ -331,7 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func openRing(at point: NSPoint = NSEvent.mouseLocation, revealNow: Bool = false) {
         let config = ProfileResolver.resolve(settings.settings, ProfileContext(app: runtime.frontmostApp)).ring
-        log.notice("Ring opens over \(self.runtime.frontmostApp ?? "?", privacy: .public)")
+        log.notice("Ring opens over \(self.runtime.frontmostApp ?? "?", privacy: .private)")
         ring.open(config, at: point, revealNow: revealNow)
     }
 
@@ -405,20 +416,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var safeMode = false
         if case .safeMode = pauseReason { safeMode = true }
         let previewing = live.isWatching
+        let app = runtime.frontmostApp
+        let displays = DisplayList.current().map(\.id)
         var desired: [String: LogitechDesired] = [:]
         for device in devices.configurableDevices where device.vendorID == 0x046D {
+            // From the profile in use, not just the global settings: a button set only for one app counts there.
+            let needs = LogitechNeeds.resolve(s, app: app, device: device.id, displays: displays)
             var divert: [UInt16: Bool] = [:]
             for number in [VirtualButton.gesture, VirtualButton.modeShift] {
                 guard let cid = VirtualButton.controlID(for: number) else { continue }
-                let binding = s.binding(for: number)
-                let inChord = s.chords.contains { $0.buttons.contains(number) }
                 // The SmartShift button keeps its own job during preview unless it has an action.
                 let preview = previewing && number == VirtualButton.gesture
-                if !binding.isEmpty || inChord || preview {
-                    divert[cid] = binding.hasGestures || binding.dragToPan
-                }
+                if let movement = needs.buttons[number] ?? (preview ? false : nil) { divert[cid] = movement }
             }
-            let thumb = !s.binding(for: VirtualButton.thumbTouch).isEmpty || s.thumbWheel != nil || previewing
+            let thumb = needs.thumbWheel || previewing
             let logitech = s.logitech(for: device.id)
             // Finer wheel steps only while Glyo smooths this mouse: the steps are fractions only Glyo understands.
             let finerWheel = logitech.hiResWheel == true && s.deviceSettings(for: device.id).smoothScrolling
@@ -470,6 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             input.stop()
         }
         runtime.isActive = status == .active
+        updateMediaContext()
         applyLogitech()
         applyPointer()
         statusMenu?.refresh()
@@ -486,7 +498,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         } else {
-            // A permission was turned off while running: leave the event path and ask again.
+            // A permission was turned off while running: leave the event path and ask again. macOS cut Glyo off
+            // because of that, so granting it again is enough to go on.
+            steppedAside = false
             reconcile()
             permissionGuide.show()
         }

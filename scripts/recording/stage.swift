@@ -2,7 +2,7 @@
 import AppKit
 import ScreenCaptureKit
 import WebKit
-// Usage: stage <page.html> <out.mov> <seconds> <other bundle ids, comma separated>
+// Usage: stage <page.html, or - for an empty stage> <out.mov> <seconds> <other bundle ids, comma separated>
 let args = CommandLine.arguments
 final class Rec: NSObject, SCRecordingOutputDelegate, SCStreamDelegate, NSApplicationDelegate {
     var windows: [NSWindow] = []; var stream: SCStream?; var output: SCRecordingOutput?
@@ -13,6 +13,13 @@ final class Rec: NSObject, SCRecordingOutputDelegate, SCStreamDelegate, NSApplic
         let v = NSView(frame: NSRect(origin: .zero, size: f.size)); v.wantsLayer = true
         v.layer!.backgroundColor = NSColor(srgbRed: 0.545, green: 0.518, blue: 0.93, alpha: 1).cgColor
         back.contentView = v; back.orderFrontRegardless()
+        windows = [back]
+        if args[1] == "-" {
+            // Empty stage, for Glyo's settings window: let Glyo come to the front.
+            NSApp.activate(ignoringOtherApps: true)
+            for id in args[4].split(separator: ",") { NSApp.yieldActivation(toApplicationWithBundleIdentifier: String(id)) }
+            record(); return
+        }
         let w: CGFloat = 900, h: CGFloat = 640
         final class Key: NSWindow { override var canBecomeKey: Bool { true } }
         let win = Key(contentRect: NSRect(x: 2843 - w/2, y: 445 - h/2, width: w, height: h), styleMask: .borderless, backing: .buffered, defer: false)
@@ -21,6 +28,9 @@ final class Rec: NSObject, SCRecordingOutputDelegate, SCStreamDelegate, NSApplic
         web.wantsLayer = true; web.layer!.cornerRadius = 14; web.layer!.masksToBounds = true; win.contentView = web; win.makeKeyAndOrderFront(nil); windows = [back, win]
         NSApp.activate(ignoringOtherApps: true)
         CGWarpMouseCursorPosition(CGPoint(x: 2843, y: 537 + 92))
+        record()
+    }
+    func record() {
         Task { @MainActor in
             try await Task.sleep(for: .seconds(1.2))
             do { try await start() } catch { print("record error", error); exit(1) }

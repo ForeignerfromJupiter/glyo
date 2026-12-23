@@ -93,7 +93,8 @@ final class MediaContext {
         var onMediaSite = false
         var onOtherPage = false
         var how = ""
-        if let id = bundleID {
+        if !isEnabled { scannedURL = nil }   // look again once it's back on
+        if isEnabled, let id = bundleID {
             if MediaSites.playerApps.contains(id) {
                 found = NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.localizedName ?? "Player"
             } else if let app = appElement, let window = Self.focusedWindow(app) {
@@ -126,10 +127,7 @@ final class MediaContext {
                     // has a video player on it (Ashik, Nov 14). Looked for once per address, off the main thread.
                     onOtherPage = true
                     how = "a video on the page"
-                    if url != scannedURL {
-                        log.notice("Page in front: \(url.host() ?? "?", privacy: .public)")
-                        scan(window, url)
-                    }
+                    if url != scannedURL { scan(window, url) }
                     if videoOnPage { found = url.host()?.replacingOccurrences(of: "www.", with: "") ?? "Video" }
                 }
             }
@@ -154,11 +152,9 @@ final class MediaContext {
         isMedia = found != nil
         isBrowse = found == nil && browse != nil
         browserPID = isBrowse ? pid : nil
-        if let browse, found == nil {
-            log.notice("Video site rows in front: \(browse, privacy: .public) (address by \(how, privacy: .public))")
-        } else {
-            log.notice("Video in front: \(found ?? "none", privacy: .public) (address by \(how, privacy: .public))")
-        }
+        // Never which site: the system log can be read by other apps, and private windows count too.
+        let what = found != nil ? "video" : browse != nil ? "video site rows" : "no video"
+        log.notice("In front: \(what, privacy: .public) (address by \(how, privacy: .public))")
         onChange?()
     }
 
@@ -175,14 +171,14 @@ final class MediaContext {
         videoOnPage = false
         player = nil
         let box = UncheckedWindow(element: window)
-        let host = url.host() ?? "?"
         for delay in [0.0, 3.0, 8.0] {
-            scanQueue.asyncAfter(deadline: .now() + delay) { [weak self] in
-                let (found, nodes) = Self.hasVideo(in: box.element)
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                MainActor.assumeIsolated {
+                    // Still the same page, still wanted (no pause since), nothing found yet.
+                    guard let self, self.scannedURL == url, !self.videoOnPage else { return }
+                    Self.look(in: box, on: self.scanQueue) { [weak self] found, nodes in
                         guard let self, self.scannedURL == url, !self.videoOnPage else { return }
-                        self.log.notice("Video scan of \(host, privacy: .public) after \(Int(delay))s: \(found != nil ? "player found" : "no player", privacy: .public) (\(nodes) nodes)")
+                        self.log.notice("Video scan after \(Int(delay))s: \(found != nil ? "player found" : "no player", privacy: .public) (\(nodes) nodes)")
                         guard let found else { return }
                         self.videoOnPage = true
                         self.player = found
@@ -191,6 +187,15 @@ final class MediaContext {
                     }
                 }
             }
+        }
+    }
+
+    /// Reads the page on `queue`, then answers on the main thread. Outside the main actor on purpose (see `frameReader`).
+    nonisolated private static func look(in window: UncheckedWindow, on queue: DispatchQueue,
+                                         then done: @escaping @MainActor @Sendable (Player?, Int) -> Void) {
+        queue.async {
+            let (found, nodes) = hasVideo(in: window.element)
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(found, nodes) } }
         }
     }
 
@@ -205,6 +210,8 @@ final class MediaContext {
 
     // MARK: Volume over the player (Nov 17, Ashik's ask)
 
+    /// Off while Glyo is paused or both video settings are off: then no page or address is read at all.
+    var isEnabled = false { didSet { if oldValue != isEnabled { evaluate() } } }
     /// Off when the setting is off. Set by the app delegate.
     var volumeEnabled = true { didSet { if oldValue != volumeEnabled { evaluate() } } }
     /// Called with the player's frame on screen (top-left origin), or nil. Called on a background queue.
@@ -222,7 +229,8 @@ final class MediaContext {
                 tracker?.cancel()
                 tracker = nil
                 trackedPlayer = nil
-                onPlayerFrame?(nil)
+                // On the tracking queue, after any reading still under way: that one would switch the area back on.
+                if let report = onPlayerFrame { Self.clear(report, on: trackQueue) }
                 log.notice("Volume over the player: off")
             }
             return
@@ -239,6 +247,10 @@ final class MediaContext {
         tracker = timer
         timer.resume()
         log.notice("Volume over the player: on")
+    }
+
+    nonisolated private static func clear(_ report: @escaping @Sendable (CGRect?) -> Void, on queue: DispatchQueue) {
+        queue.async { report(nil) }
     }
 
     /// Reads where the player is, for the tracking queue (not the main thread).

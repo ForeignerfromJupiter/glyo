@@ -232,7 +232,11 @@ final class SmartRing {
     func appFanItems(path: String) -> [RingItem] {
         let target = URL(fileURLWithPath: path).standardizedFileURL.path
         let name = RingItem.appName(path)
-        guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.standardizedFileURL.path == target }) else {
+        // Safari's own path isn't the one in Applications (that's a link), so its bundle ID counts too.
+        let id = Bundle(path: target)?.bundleIdentifier
+        guard let app = NSWorkspace.shared.runningApplications.first(where: {
+            $0.bundleURL?.standardizedFileURL.path == target || (id != nil && $0.bundleIdentifier == id && target == "/Applications/Safari.app")
+        }) else {
             return [RingItem(title: "Open \(name)", icon: .symbol("arrow.up.forward.app.fill"), tint: .app, kind: .action(.openApp(path: path)))]
         }
         let bundleID = app.bundleIdentifier ?? ""
@@ -373,14 +377,22 @@ final class SmartRing {
     }
 
     /// The track playing in Music or Spotify, asked over AppleScript (only if one of them is running, so it never
-    /// launches them). macOS asks once for permission.
+    /// launches them). macOS asks once for permission, off the main thread, so the ring keeps working meanwhile; the
+    /// title shows from the next time on.
     static func nowPlaying() -> (name: String, artist: String)? {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-        for (bundle, app) in [("com.spotify.client", "Spotify"), ("com.apple.Music", "Music")] where running.contains(bundle) {
+        for bundle in ["com.spotify.client", "com.apple.Music"] where running.contains(bundle) {
+            switch BrowserTabs.permission(bundle) {
+            case .granted: break
+            case .notAsked: BrowserTabs.requestPermission(bundle) { _ in }; continue
+            case .denied: continue
+            }
             let source = """
-            tell application "\(app)"
-                if player state is playing then return (name of current track) & "\\n" & (artist of current track)
-            end tell
+            with timeout of 1 second
+                tell application id "\(bundle)"
+                    if player state is playing then return (name of current track) & "\\n" & (artist of current track)
+                end tell
+            end timeout
             """
             var error: NSDictionary?
             if let out = NSAppleScript(source: source)?.executeAndReturnError(&error).stringValue {

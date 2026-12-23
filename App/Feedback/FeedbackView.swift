@@ -73,7 +73,12 @@ struct FeedbackView: View {
                     .disabled(!canSend)
                 }
                 Button("Send on GitHub") {
-                    open(Feedback.gitHubURL(kind, summary: summary, details: details, about: about))
+                    let form = Feedback.gitHubURLFitting(kind, summary: summary, details: details, about: about)
+                    if form.shortened {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(summary + "\n\n" + details, forType: .string)
+                    }
+                    open(form.url)
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canSend)
@@ -90,8 +95,8 @@ struct FeedbackView: View {
     }
 
     private func open(_ url: URL?) {
-        guard let url else { return }
-        NSWorkspace.shared.open(url)
+        // Keep the window (and what was typed) if nothing could open it.
+        guard let url, NSWorkspace.shared.open(url) else { return }
         close()
     }
 }

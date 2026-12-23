@@ -67,6 +67,22 @@ public enum PointerPlan {
         return o
     }
 
+    /// The keys these properties set.
+    static func keys(_ p: PointerProperties) -> Set<String> {
+        var keys: Set<String> = []
+        if p.type != nil { keys.insert(typeKey) }
+        if p.mouseAcceleration != nil { keys.insert(mouseKey) }
+        if p.pointerAcceleration != nil { keys.insert(pointerKey) }
+        return keys
+    }
+
+    /// Only these keys of `p`.
+    static func only(_ keys: Set<String>, of p: PointerProperties) -> PointerProperties {
+        PointerProperties(type: keys.contains(typeKey) ? p.type : nil,
+                          mouseAcceleration: keys.contains(mouseKey) ? p.mouseAcceleration : nil,
+                          pointerAcceleration: keys.contains(pointerKey) ? p.pointerAcceleration : nil)
+    }
+
     /// System Settings → Mouse → Tracking speed (0...3), from the global `com.apple.mouse.scaling` preference.
     public static var systemSpeed: Double {
         let value = CFPreferencesCopyValue("com.apple.mouse.scaling" as CFString, kCFPreferencesAnyApplication,
@@ -150,6 +166,7 @@ public final class HIDPointerServiceAccess: PointerServiceAccess {
 @MainActor
 public final class PointerTuner {
     private struct Applied {
+        /// The values to put back, only for keys Glyo has written: the others stay whatever System Settings makes them.
         var original: PointerProperties
         /// What Glyo wrote last.
         var wanted: PointerProperties
@@ -227,7 +244,7 @@ public final class PointerTuner {
                   let current = access.read(id) else { continue }
             guard var entry = applied[id] else {
                 // First change to this mouse: journal its values before writing.
-                applied[id] = Applied(original: current, wanted: wanted)
+                applied[id] = Applied(original: PointerPlan.only(PointerPlan.keys(wanted), of: current), wanted: wanted)
                 saveJournal()
                 write(wanted, to: id)
                 continue
@@ -249,6 +266,13 @@ public final class PointerTuner {
                 applied[id] = nil
                 _ = access.write(entry.original, to: id)
                 continue
+            }
+            // On ↔ Off writes another key: note its value first, as for the first change.
+            let added = PointerPlan.keys(wanted).subtracting(PointerPlan.keys(entry.original))
+            if !added.isEmpty {
+                entry.original = PointerPlan.updatingOriginal(entry.original, current: current, drifted: added)
+                applied[id] = entry
+                saveJournal()
             }
             if !PointerPlan.drifted(current: current, wanted: wanted).isEmpty {
                 write(wanted, to: id)
