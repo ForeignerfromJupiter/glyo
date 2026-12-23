@@ -158,6 +158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         devices.onChange = { [weak self] in self?.applySettings() }
         devices.onLogitechChange = { [weak self] id, old, new in self?.logitechChanged(id: id, old: old, new: new) }
         settings.onChange = { [weak self] in self?.applySettings() }
+        // However the window closes, a glide being compared stops there.
+        settingsWindow.onClose = { [weak self] in self?.settings.trialGlideCurve = nil }
         live.onWatchingChange = { [weak self] in self?.applyLogitech() }
         optionsDetector.onChange = { [weak self] in
             guard let self else { return }
@@ -242,7 +244,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reconcile()
         Updater.start()
 
-        if !permissions.allGranted {
+        #if DEBUG
+        // Screenshot runs have no permissions and don't need any: never ask the person at the Mac for them.
+        let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil
+        #else
+        let wantsGuide = true
+        #endif
+        if !permissions.allGranted, wantsGuide {
             permissionGuide.show()
         }
         if case .safeMode(let reason) = pauseReason {
@@ -282,7 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Profiles (M6): the frontmost app's settings, with variants for mice and displays that have their own.
         let app = runtime.frontmostApp
         mediaContext.volumeEnabled = settings.settings.mediaVolume
-        input.apply(ProfileCompiler.compile(settings.settings, app: app, devices: connected,
+        input.apply(ProfileCompiler.compile(settings.effective, app: app, devices: connected,
                                             displays: DisplayList.current().map(\.info), passThrough: learning,
                                             mediaContext: mediaContext.isMedia, browseRows: mediaContext.isBrowse,
                                             keyButtons: keyButtons))

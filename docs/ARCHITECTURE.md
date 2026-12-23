@@ -179,7 +179,7 @@ These go into CLAUDE.md once approved.
    - MX Master: slow ratcheted scrolling and a free-spin flick.
    - G304: slow and fast scrolling.
 
-   These are saved into `Packages/GlyoKit/Tests/Fixtures/feel/`.
+   The trackpad glides live as plain numbers in `TrackpadGlideTests.swift` (the raw recordings stay on Ashik's Mac).
 3. **Comparison tests:** the ScrollEngine replays each wheel recording, and the tests check:
    - total distance;
    - how long it takes to stop;

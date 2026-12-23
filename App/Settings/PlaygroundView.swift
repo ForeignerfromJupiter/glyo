@@ -12,11 +12,17 @@ struct PlaygroundView: View {
     enum Surface: String, CaseIterable, Identifiable {
         case list = "Long list"
         case canvas = "Canvas"
+        case compare = "Compare"
         case record = "Record reference"
         var id: Self { self }
     }
 
-    @State private var surface: Surface = .list
+    @State private var surface: Surface = {
+        #if DEBUG
+        if let name = UserDefaults.standard.string(forKey: "GlyoOpenPlayground"), let surface = Surface(rawValue: name) { return surface }
+        #endif
+        return .list
+    }()
 
     var body: some View {
         VStack(spacing: 8) {
@@ -26,7 +32,7 @@ struct PlaygroundView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: 380)
+                .fixedSize()
                 Spacer()
                 Picker("Preset", selection: Binding(get: { store.scrolling.preset }, set: { store.choose($0) })) {
                     ForEach(ScrollPreset.allCases) { Text($0.displayName).tag($0) }
@@ -38,9 +44,106 @@ struct PlaygroundView: View {
             switch surface {
             case .list: LongList()
             case .canvas: PanCanvas()
+            case .compare: CompareView(store: store)
             case .record: ReferenceRecordingView(recorder: recorder)
             }
         }
+    }
+}
+
+/// Try both slow-downs without knowing which is which, then keep the better one.
+///
+/// The version you're on is live (it's the real scroll engine) but only as a trial: nothing is saved until you pick,
+/// and leaving goes back to what you had.
+private struct CompareView: View {
+    let store: SettingsStore
+
+    enum Side: String, CaseIterable { case a = "A", b = "B" }
+
+    @State private var side: Side = .a
+    /// Shuffled each round, so neither the order nor the name gives it away.
+    @State private var curves: [Side: GlideCurve] = CompareView.shuffled()
+    @State private var tried: Set<Side> = [.a]
+    @State private var original: GlideCurve?
+    @State private var picked: GlideCurve?
+
+    private static func shuffled() -> [Side: GlideCurve] {
+        Bool.random() ? [.a: .classic, .b: .trackpad] : [.a: .trackpad, .b: .classic]
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group {
+                if !store.settings.scrolling.tuning.momentum {
+                    Text("This compares how glides slow down. Turn on Feel → Glide after scrolling first.")
+                        .foregroundStyle(.secondary)
+                } else if let picked {
+                    result(picked)
+                } else {
+                    question
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            Divider()
+            LongList()
+        }
+        .onAppear(perform: start)
+        .onDisappear { store.trialGlideCurve = nil }
+        .onChange(of: side) {
+            tried.insert(side)
+            if picked == nil { store.trialGlideCurve = curves[side] }
+        }
+    }
+
+    private var question: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Spin the wheel, let the page glide, then switch.").font(.headline)
+                Text(tried.count < 2 ? "Try A a few times, then B." : "Switch as often as you like. Keep the one that feels better.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            PillPicker(selection: $side, options: Side.allCases.map { ($0, $0.rawValue) })
+                .frame(width: 120)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Version to try")
+            Button("Keep \(side.rawValue)") {
+                guard let curve = curves[side] else { return }
+                store.settings = store.settings.withGlideCurve(curve)
+                store.trialGlideCurve = nil
+                withAnimation(motion(.snappy(duration: 0.25))) { picked = curve }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(tried.count < 2)
+            .help(tried.count < 2 ? "Try both first" : "Use this one everywhere")
+        }
+    }
+
+    private func result(_ curve: GlideCurve) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.title2).foregroundStyle(.green).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("You picked \(curve.displayName)\(curve == original ? ", the one you already had" : "").").font(.headline)
+                Text("It's now used everywhere. You can change it in Feel → Slow-down.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Compare Again") {
+                withAnimation(motion(.snappy(duration: 0.25))) { start() }
+            }
+        }
+    }
+
+    private func start() {
+        original = store.settings.scrolling.glideCurve
+        picked = nil
+        curves = Self.shuffled()
+        side = .a
+        tried = [.a]
+        store.trialGlideCurve = curves[.a]
     }
 }
 

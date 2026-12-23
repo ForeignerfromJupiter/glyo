@@ -39,7 +39,7 @@ Waiting on you (each is short):
 | 1 | Homebrew: `brew install --cask` through a tap | done (b81d347) |
 | 2 | Per-mouse settings reach Logitech extra buttons (today they ignore device profiles: sender 0) | done, needs your test (see report) |
 | 3 | Hi-res wheel mode, normalised per device so it doesn't scroll ~15× too fast (off by default) | done, needs your test |
-| 4 | "Natural" feels like the trackpad: calibration tool, ready for Ashik's trackpad recording | done, needs your recording |
+| 4 | "Natural" feels like the trackpad: calibration tool, ready for Ashik's trackpad recording | done Dec 23: recordings measured, built as Scrolling → Slow-down → Trackpad |
 | 5 | Spaces swipe that follows the hand (dock-swipe emulation, off by default, ⌃←/⌃→ fallback stays) | blocked on facts, needs your recording (docs/spaces-swipe-notes.md) |
 | 6 | Launch post drafts (Show HN, r/macapps), not posted | done, for your review |
 | 7 | Pointer speed and acceleration curves, in depth (Ashik, Dec 4 01:50) | plan written (docs/pointer-acceleration.md), needs your 5-minute check |

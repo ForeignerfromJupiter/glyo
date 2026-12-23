@@ -38,6 +38,39 @@ import Testing
         #expect(decoded == settings)
         #expect(decoded.scrolling.matchesPreset == false)
     }
+
+    @Test func glideCurveIsClassicUntilChosenAndReachesTheEngine() throws {
+        // A 1.0.2 file has no glide curve: nothing changes for people who update.
+        let old = #"{"preset":"natural","tuning":{"speed":1,"acceleration":1,"glide":1,"momentum":true}}"#
+        var scrolling = try JSONDecoder().decode(GlyoSettings.Scrolling.self, from: Data(old.utf8))
+        #expect(scrolling.glideCurve == .classic)
+        #expect(scrolling.parameters == .natural)
+        scrolling.glideCurve = .trackpad
+        #expect(GlyoSettings(scrolling: scrolling).runtimeConfig(devices: []).scroll.momentumGrowth > 0)
+        let decoded = try JSONDecoder().decode(GlyoSettings.Scrolling.self, from: JSONEncoder().encode(scrolling))
+        #expect(decoded == scrolling)
+    }
+
+    @Test func pickingAGlideCurveReachesProfilesWithTheirOwnScrolling() {
+        var settings = GlyoSettings()
+        settings.profiles = [Profile(name: "Figma", match: ProfileMatch(kind: .app, ids: ["x"]), overrides: ProfileOverrides(scrolling: .init(preset: .precise))),
+                             Profile(name: "Mail", match: ProfileMatch(kind: .app, ids: ["x"]), overrides: ProfileOverrides())]
+        let picked = settings.withGlideCurve(.trackpad)
+        #expect(picked.scrolling.glideCurve == .trackpad)
+        #expect(picked.profiles[0].overrides.scrolling?.glideCurve == .trackpad)
+        #expect(picked.profiles[0].overrides.scrolling?.preset == .precise)
+        #expect(picked.profiles[1].overrides.scrolling == nil, "a profile without its own scrolling still follows global")
+    }
+
+    @Test func choosingAPresetKeepsTheHeldKeysAndGlideCurve() {
+        var scrolling = GlyoSettings.Scrolling(modifiers: ScrollModifiers(precision: .option, turbo: nil, horizontal: .shift),
+                                               glideCurve: .trackpad)
+        scrolling.choose(.fast)
+        #expect(scrolling.tuning == ScrollPreset.fast.defaults)
+        #expect(scrolling.modifiers.precision == .option)
+        #expect(scrolling.glideCurve == .trackpad)
+        #expect(scrolling.matchesPreset, "the glide curve is a choice of its own, not a tuned preset")
+    }
 }
 
 @Suite struct ButtonConfigTests {

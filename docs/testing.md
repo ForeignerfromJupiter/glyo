@@ -366,7 +366,19 @@ The first update. It's the real test that updates work for everyone on 1.0.0.
 
 - [ ] Nothing to see. Turning a permission off in System Settings still shows the warning in the menu bar within about 15 seconds.
 
-## 1.0.2 (not released yet)
+## 1.0.3 (not released yet)
+
+### Trackpad slow-down (Dec 23)
+
+1. Settings → Scrolling → Playground → **Compare**. Spin the wheel on A a few times and let the page glide, then switch to B. Try gentle and hard spins, and a free spin.
+2. Switch as often as you like, then press **Keep A** or **Keep B**. It tells you which one you picked.
+3. Scroll in Brave and Figma: the pick is used there too.
+4. If the page stops too early with Trackpad, raise **Glide length** in Feel.
+5. Press Compare Again, switch to B, then close Settings without picking: scrolling goes back to what you had.
+6. Feel → **Slow-down** shows your pick, and Classic is one click away.
+7. Set a key under "Hold a key while scrolling", then pick another preset: the key stays set.
+
+## 1.0.2
 
 ### Pointer speed and acceleration (Dec 4)
 

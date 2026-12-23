@@ -69,6 +69,30 @@ public struct ScrollTuning: Codable, Equatable, Sendable {
     }
 }
 
+/// How a glide slows down after you stop turning the wheel. Applies to every preset that glides.
+public enum GlideCurve: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// Glyo's original: loses speed at one steady rate, with a long, soft tail.
+    case classic
+    /// Measured from Apple's trackpad (Dec 23): a fast glide holds its speed, a slow one settles quickly.
+    case trackpad
+
+    public var id: Self { self }
+
+    public var displayName: String {
+        switch self {
+        case .classic: "Classic"
+        case .trackpad: "Trackpad"
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .classic: "A long, soft slow-down that drifts to a stop."
+        case .trackpad: "Slows down like Apple's trackpad: carries on when fast, settles quickly when slow."
+        }
+    }
+}
+
 /// The physics numbers the RT thread uses. It's a plain value type, so reading it never allocates.
 public struct ScrollParameters: Equatable, Sendable {
     /// Points moved by one slow tick.
@@ -80,8 +104,12 @@ public struct ScrollParameters: Equatable, Sendable {
     public var maxDistanceMultiple: Double
     /// How quickly a tick's distance is played out while the wheel is turning (seconds, exponential).
     public var easingTime: Double
-    /// Momentum decay time constant (seconds). Distance glided = start velocity × this.
+    /// Momentum decay time constant (seconds). Distance glided = start velocity × this (more with `momentumGrowth`).
     public var momentumTime: Double
+    /// Added to `momentumTime` for every point/second above `momentumGrowthStart`: a faster glide loses its speed
+    /// more slowly. 0 = the same time constant at every speed (the classic curve).
+    public var momentumGrowth = 0.0
+    public var momentumGrowthStart = 0.0
     /// Momentum only starts above this speed (points/second). Slow, precise scrolling never glides.
     public var momentumMinimumVelocity: Double
     /// Momentum ends below this speed.
@@ -97,9 +125,8 @@ public struct ScrollParameters: Equatable, Sendable {
     public var freeSpinTicks: Int
     public var momentumEnabled: Bool
 
-    /// Natural: the reference preset. Momentum timing follows Apple's normal scroll deceleration
-    /// (about 0.998 per millisecond, so roughly a 0.5 s time constant), scaled to feel right for
-    /// wheel input. Calibrated against Ashik's trackpad recordings during M2.
+    /// Natural: the reference preset, with the classic glide (one time constant, chosen by feel in M2).
+    /// `useTrackpadGlide` swaps in the curve measured from a real trackpad.
     public static let natural = ScrollParameters(
         baseDistance: 38, accelerationPerTickRate: 0.045, accelerationStartRate: 8, maxDistanceMultiple: 7,
         easingTime: 0.07, momentumTime: 0.42, momentumMinimumVelocity: 450, momentumStopVelocity: 12,
@@ -107,19 +134,44 @@ public struct ScrollParameters: Equatable, Sendable {
     )
 
     /// Applies the user's tuning to the Natural base.
-    public static func from(_ tuning: ScrollTuning) -> ScrollParameters {
+    public static func from(_ tuning: ScrollTuning, glideCurve: GlideCurve = .classic) -> ScrollParameters {
         let t = tuning.clamped()
         var p = natural
+        if glideCurve == .trackpad { p.useTrackpadGlide() }
         p.baseDistance = natural.baseDistance * t.speed
         p.maxVelocity = natural.maxVelocity * t.speed
         p.accelerationPerTickRate = natural.accelerationPerTickRate * t.acceleration
-        p.momentumTime = natural.momentumTime * t.glide
+        p.momentumTime *= t.glide
+        p.momentumGrowth *= t.glide
         p.momentumEnabled = t.momentum && t.glide > 0.05
         if !p.momentumEnabled {
             // Mos-like: a slightly longer ease so steps still feel smooth without a glide.
             p.easingTime = 0.11
         }
         return p
+    }
+
+    /// Apple's trackpad glide, measured from ten glides Ashik recorded on Dec 4 (`TrackpadGlideTests`). Gentle and
+    /// hard flicks all follow this one curve; the strength of the flick only decides where on it the glide starts.
+    /// It matches the recordings to about 1 point per event; the classic curve is about 11 points off.
+    mutating func useTrackpadGlide() {
+        momentumTime = 0.19
+        momentumGrowthStart = 2500
+        momentumGrowth = 2.6e-5
+        momentumStopVelocity = 200
+    }
+
+    /// The decay time constant at `speed` (points/second).
+    @inlinable
+    public func glideTime(atSpeed speed: Double) -> Double {
+        momentumTime + momentumGrowth * max(0, speed - momentumGrowthStart)
+    }
+
+    /// Distance covered while a glide slows from `speed` to a standstill: the exact integral of `glideTime`.
+    @inlinable
+    public func glideDistance(fromSpeed speed: Double) -> Double {
+        let above = max(0, speed - momentumGrowthStart)
+        return momentumTime * speed + momentumGrowth * above * above / 2
     }
 
     /// Distance for one tick at the given tick rate (ticks per second): the acceleration curve.
@@ -165,11 +217,15 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
         public var preset: ScrollPreset
         public var tuning: ScrollTuning
         public var modifiers: ScrollModifiers
+        /// How glides slow down. Kept when the preset changes.
+        public var glideCurve: GlideCurve
 
-        public init(preset: ScrollPreset = .natural, tuning: ScrollTuning? = nil, modifiers: ScrollModifiers = ScrollModifiers()) {
+        public init(preset: ScrollPreset = .natural, tuning: ScrollTuning? = nil, modifiers: ScrollModifiers = ScrollModifiers(),
+                    glideCurve: GlideCurve = .classic) {
             self.preset = preset
             self.tuning = tuning ?? preset.defaults
             self.modifiers = modifiers
+            self.glideCurve = glideCurve
         }
 
         public init(from decoder: Decoder) throws {
@@ -177,6 +233,16 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
             preset = try c.decode(ScrollPreset.self, forKey: .preset)
             tuning = try c.decode(ScrollTuning.self, forKey: .tuning)
             modifiers = try c.decodeIfPresent(ScrollModifiers.self, forKey: .modifiers) ?? ScrollModifiers()
+            glideCurve = try c.decodeIfPresent(GlideCurve.self, forKey: .glideCurve) ?? .classic
+        }
+
+        /// What the scroll engine runs with.
+        public var parameters: ScrollParameters { .from(tuning, glideCurve: glideCurve) }
+
+        /// Picks a preset: its own speed, acceleration and glide length. The held keys and glide curve stay as they are.
+        public mutating func choose(_ preset: ScrollPreset) {
+            self.preset = preset
+            tuning = preset.defaults
         }
 
         /// True when the sliders still match the preset's own values.
@@ -231,6 +297,14 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
         ring = try c.decodeIfPresent(ActionRingConfig.self, forKey: .ring)?.upgradingEarlierDefault ?? .default
         mediaSeek = try c.decodeIfPresent(Bool.self, forKey: .mediaSeek) ?? true
         mediaVolume = try c.decodeIfPresent(Bool.self, forKey: .mediaVolume) ?? true
+    }
+
+    /// These settings with one glide curve everywhere: in the global scrolling and in every profile that has its own.
+    public func withGlideCurve(_ curve: GlideCurve) -> GlyoSettings {
+        var s = self
+        s.scrolling.glideCurve = curve
+        for i in s.profiles.indices { s.profiles[i].overrides.scrolling?.glideCurve = curve }
+        return s
     }
 
     /// Logitech settings for one mouse (empty if never changed).
@@ -309,7 +383,7 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
         }
         return RuntimeConfig(
             passThrough: passThrough,
-            scroll: ScrollParameters.from(scrolling.tuning),
+            scroll: scrolling.parameters,
             defaultFlags: defaultFlags,
             deviceRules: rules,
             buttons: table,

@@ -14,7 +14,13 @@ struct ScrollingView: View {
         var id: Self { self }
     }
 
-    @State private var tab: Tab = .feel
+    @State private var tab: Tab = {
+        #if DEBUG
+        // Developer shortcut: `-GlyoOpenPlayground Compare` (or another surface) opens straight on it.
+        if UserDefaults.standard.string(forKey: "GlyoOpenPlayground") != nil { return .playground }
+        #endif
+        return .feel
+    }()
 
     private var tabPicker: some View {
         PillPicker(selection: $tab, options: Tab.allCases.map { ($0, $0.rawValue) })
@@ -94,6 +100,14 @@ private struct FeelSettings: View {
                 slider("Glide length", value: \.glide, range: ScrollTuning.glideRange,
                        help: "How long the page keeps moving after a quick scroll.")
                     .transition(.opacity.combined(with: .move(edge: .top)))
+                EditorRow("Slow-down") {
+                    PillPicker(selection: Binding(get: { store.scrolling.glideCurve }, set: { store.scrolling.glideCurve = $0 }),
+                               options: GlideCurve.allCases.map { ($0, $0.displayName) })
+                        .frame(width: 200)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Slow-down")
+                }
+                GroupNote("\(store.scrolling.glideCurve.summary) Not sure? Playground → Compare lets you try both without knowing which is which.")
             }
             if !store.scrolling.matchesPreset {
                 Button {

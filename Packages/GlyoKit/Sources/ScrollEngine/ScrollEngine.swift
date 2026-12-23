@@ -8,7 +8,7 @@ import GlyoModel
 ///   from the acceleration curve at the current tick rate. Each display frame plays out part of that
 ///   pool on an exponential ease, so one tick becomes one smooth movement of an exact total distance.
 /// - **Momentum phase** ("finger lifted"): when ticks stop after a quick scroll, the wheel's recent
-///   speed carries on and decays exponentially. Rapid tick bursts (a free-spinning MagSpeed wheel)
+///   speed carries on and decays, at one rate (classic) or slower while fast (trackpad). Rapid tick bursts (a free-spinning MagSpeed wheel)
 ///   glide longer.
 /// - Turning the wheel the other way cancels any glide immediately.
 ///
@@ -252,9 +252,10 @@ public struct ScrollEngine: Sendable {
             if glides {
                 // Hand the remaining distance and the wheel's speed over to momentum.
                 // Free-spin flicks glide longer, not faster.
-                momentumTime = parameters.momentumTime * (isFlick ? parameters.flickBoost : 1)
-                velocityX = tickVelocityX + pendingX / momentumTime
-                velocityY = tickVelocityY + pendingY / momentumTime
+                glideScale = isFlick ? parameters.flickBoost : 1
+                let time = parameters.glideTime(atSpeed: speed) * glideScale
+                velocityX = tickVelocityX + pendingX / time
+                velocityY = tickVelocityY + pendingY / time
                 let startSpeed = (velocityX * velocityX + velocityY * velocityY).squareRoot()
                 if startSpeed > parameters.maxVelocity {
                     velocityX *= parameters.maxVelocity / startSpeed
@@ -276,10 +277,15 @@ public struct ScrollEngine: Sendable {
             return output
 
         case .momentum:
-            let decay = exp(-dt / momentumTime)
-            // Exact integral of v·e^(-t/τ) over this frame.
-            let dx = velocityX * momentumTime * (1 - decay)
-            let dy = velocityY * momentumTime * (1 - decay)
+            // The time constant may depend on the speed, so read it half a frame ahead (exact when it doesn't).
+            let before = (velocityX * velocityX + velocityY * velocityY).squareRoot()
+            let halfway = before * exp(-dt / 2 / (parameters.glideTime(atSpeed: before) * glideScale))
+            let decay = exp(-dt / (parameters.glideTime(atSpeed: halfway) * glideScale))
+            // The distance between the two speeds is exact, so a glide's length never depends on the refresh rate.
+            let distance = (parameters.glideDistance(fromSpeed: before)
+                - parameters.glideDistance(fromSpeed: before * decay)) * glideScale
+            let dx = before > 0 ? velocityX / before * distance : 0
+            let dy = before > 0 ? velocityY / before * distance : 0
             velocityX *= decay
             velocityY *= decay
             let begin = needsMomentumBegin
@@ -297,8 +303,8 @@ public struct ScrollEngine: Sendable {
     }
 
     @usableFromInline var needsMomentumBegin = false
-    /// Decay time of the current glide (longer for free-spin flicks).
-    @usableFromInline var momentumTime = 0.42
+    /// Stretches the current glide's slow-down (more than 1 for free-spin flicks).
+    @usableFromInline var glideScale = 1.0
 
     /// How long without a tick before the "finger" lifts. Slow scrolling ends quickly, and steady
     /// scrolling keeps one gesture going between ticks.

@@ -18,6 +18,15 @@ final class SettingsStore {
         }
     }
 
+    /// The glide being tried in Playground → Compare. Only the scroll engine sees it: it's never saved, so quitting
+    /// or crashing halfway through a comparison can't change the user's own setting.
+    var trialGlideCurve: GlideCurve? {
+        didSet { if trialGlideCurve != oldValue { onChange?() } }
+    }
+
+    /// What the scroll engine runs: the saved settings, plus the glide being tried.
+    var effective: GlyoSettings { trialGlideCurve.map(settings.withGlideCurve) ?? settings }
+
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private let url = AppPaths.support.appendingPathComponent("settings.json")
@@ -116,7 +125,7 @@ final class SettingsStore {
     // MARK: Scrolling
 
     func choose(_ preset: ScrollPreset) {
-        scrolling = GlyoSettings.Scrolling(preset: preset)
+        scrolling.choose(preset)
     }
 
     func update(_ change: (inout ScrollTuning) -> Void) {
