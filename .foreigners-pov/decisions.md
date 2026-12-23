@@ -21,3 +21,12 @@ Newest first. One entry per meaningful decision. Include calls made against Fore
 - Why: one continuous outward motion, no page swap (the swap caused the More misfire). Ashik's idea, approved with my default picks.
 - Alternatives considered: page swap (old), user-pinned menu commands per app (later, via the existing menu-command picker).
 - Revisit if: fan bubbles prove hard to hit with a mouse, or apps' File menus give useless items.
+
+## 2026-12-24: The download page (site/)
+- Read: a download page for Mac users whose mouse feels wrong, often arriving from a video; calm and playful; the first screen's one job is Download. Mode: persuade.
+- Rut avoided: a dark or white app page with a purple gradient, a floating window screenshot and three icon cards.
+- The memorable thing: Glyo's icon at the size of the page. One click of the mouse sends one dot jumping and one gliding along the arc, using the measured trackpad curve.
+- System: indigo #4b3fd9 (first screen and accent), mist #e4e2f2, paper #f6f5fc, ink #1a1340, deep #1d1560. SF Pro Rounded for headings, system text for the rest, so nothing loads from outside. Radius 20, round buttons.
+- Real recordings only, on a MacBook we drew; it says plainly that Glyo is only for the Mac.
+- Ashik, Dec 24: never name Logitech's own app anywhere public. "Logitech" is used only to name a supported mouse, with the not-affiliated line. The video says "advanced mice like the MX Master 3S".
+- Revisit if: people click "Click me" less than Download works, or testers don't understand the arc.

@@ -5,7 +5,7 @@ Two videos from one set of recordings.
 | | Short | Introduction |
 |---|---|---|
 | Shape | Vertical, 1080 × 1920 | Wide, 1920 × 1080 |
-| Length | 25 seconds | 95 seconds |
+| Length | 25 seconds | 92 seconds |
 | For | YouTube Shorts, Reels, X | YouTube, README, launch posts |
 | Job | Make someone feel the difference | Show what Glyo does and why to trust it |
 | Sound | Music, big captions, no voice | Voice, light music, captions |
@@ -25,7 +25,7 @@ Two videos from one set of recordings.
 | 0:18–0:21 | Four differently shaped mice, one after another | Works with most mice. |
 | 0:21–0:25 | Icon, name and address | Glyo. Download it free. |
 
-## Introduction (95 seconds)
+## Introduction (92 seconds)
 
 | Time | On screen | Voice |
 |---|---|---|
@@ -35,15 +35,15 @@ Two videos from one set of recordings.
 | 0:31–0:43 | The drawn mouse with its labels. A button opens Mission Control | Your extra buttons get real jobs too. Click, double-click, hold, or hold and drag. Open Mission Control, switch apps, or run a shortcut. |
 | 0:43–0:58 | The ring opens. An app is picked. Then an app's windows fan out | This is the action ring. Hold a button, and your apps and actions open around the pointer. Move toward one, and let go. Rest on an app, and its windows fan out. |
 | 0:58–1:07 | Pointer over a video: volume, then skipping | Watching something in your browser? The wheel over the player changes the volume. A side wheel skips back and forward. |
-| 1:07–1:19 | Devices page with the MX Master 3S | On Logitech mice like the MX Master 3S, Glyo goes even further, with the gesture button, the wheel and the sensor speed. No Logi Options+ needed. |
-| 1:19–1:30 | Four differently shaped mice line up, then three words: free, open source, no tracking | But it isn't only for Logitech. Glyo works with most mice, whatever the brand. It's free, it's open source, and it never tracks you. |
-| 1:30–1:35 | Icon, name, Download, address | Download Glyo, and enjoy your mouse again. |
+| 1:07–1:18 | Devices page with the MX Master 3S | On advanced mice like the MX Master 3S, Glyo goes even further, with the gesture button, the wheel and the sensor speed. |
+| 1:18–1:27 | Four differently shaped mice line up, then three words: free, open source, no tracking | And Glyo works with most mice, whatever the brand. It's free, it's open source, and it never tracks you. |
+| 1:27–1:32 | Icon, name, Download, address | Download Glyo, and enjoy your mouse again. |
 
-End card: `github.com/ForeignerfromJupiter/glyo`, macOS 14 or later.
+End card: `foreignerfromjupiter.github.io/glyo`, macOS 14 or later.
 
 ### Voice
 
-Ashik chose an AI voice (Dec 24): ElevenLabs, "Angelica", model `eleven_v4`. The script spells the name "Gly-oh" so it's said that way. It's joined from two takes and fits every shot. Ashik loves this voice, so keep it. The draft and its word timings are in `build/video/` (not in git).
+Ashik chose an AI voice (Dec 24): ElevenLabs, "Angelica", model `eleven_v4`. The script spells the name "Gly-oh" so it's said that way. It's joined from three takes and fits every shot. Ashik loves this voice, so keep it. The draft and its word timings are in `build/video/` (not in git).
 
 **The draft is for private use only.** It was made on ElevenLabs' free plan, which has [no commercial licence and requires a credit when shared](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform). Audio made before upgrading isn't covered either, so for a commercial licence the final voice has to be generated again on a paid plan.
 
@@ -76,5 +76,10 @@ Settings screens don't need recording: Glyo can save its own window as an image.
 - Say "side wheel", not "thumb wheel": skipping works with any mouse that has a sideways wheel.
 - Draw the four mice as plain shapes, not real brands.
 - Don't say "exactly like a trackpad". The Trackpad slow-down is a choice in 1.0.3; Classic is the default.
-- Don't show or name other mouse apps. Logi Options+ is named only to say it isn't needed.
+- Don't show or name other mouse apps, including Logitech's own (Ashik, Dec 24). The video doesn't say "Logitech" either: it says "advanced mice like the MX Master 3S".
 - No Logitech logo or product photo. Use Glyo's own drawing.
+
+## Clips already recorded (Dec 24)
+
+- **Action ring:** `build/video/ring-master.mov` (5K, 12 s): ring opens, More fans out, Dictionary is picked and opens. Made with `scripts/recording/take.sh`; the ring is Glyo's own, the pointer is moved by a script. This can stand in for the ring clip on the list above.
+- Scrolling, buttons, videos and the Devices page still need a real mouse in a real hand.

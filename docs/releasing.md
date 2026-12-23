@@ -47,3 +47,9 @@ These involve your Apple ID, passwords and keys, so only you do them. Nobody els
 - The Apple events entitlement is present (Now Playing, browser tabs, video seek).
 - The version in the app matches `Config/Glyo.xcconfig`, and the update key is set.
 - Apple notarized the app, the ticket is stapled, and Gatekeeper accepts it (and the DMG too, when the optional `glyo-notary` profile exists).
+
+## The website
+
+`site/` is the download page. It shares the `gh-pages` branch with the update feed, so copy the contents of `site/` next to `appcast.xml` and `.nojekyll`, and never delete or change those two: every installed Glyo reads `appcast.xml`. The page reads the newest version and its download link from that same feed, so a release needs no change to the page.
+
+The ring recording is made with `scripts/recording/take.sh`.

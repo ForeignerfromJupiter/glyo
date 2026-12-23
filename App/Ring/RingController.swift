@@ -134,6 +134,11 @@ final class RingController {
         model.visible = true
     }
 
+    #if DEBUG
+    /// `DevDemo` lets go of the button.
+    func pickForDemo() { release() }
+    #endif
+
     private func release() {
         // A click right after a page change was aimed at the old page (usually the group just opened).
         if pagePin != nil { return }

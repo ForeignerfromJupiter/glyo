@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glyo: make any mouse feel at home on your Mac</title>
+<meta name="description" content="A free, open-source Mac app for your mouse. Smooth scrolling, buttons with real jobs, and your apps around the pointer.">
+<link rel="canonical" href="https://foreignerfromjupiter.github.io/glyo/">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<meta name="theme-color" content="#4b3fd9">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Glyo: make any mouse feel at home on your Mac">
+<meta property="og:description" content="Smooth scrolling, buttons with real jobs, and your apps around the pointer. Free and open source.">
+<meta property="og:url" content="https://foreignerfromjupiter.github.io/glyo/">
+<meta property="og:image" content="https://foreignerfromjupiter.github.io/glyo/img/share.png">
+<meta property="og:image:alt" content="A white mouse under a wide arc on indigo, with the words: Make any mouse feel at home on your Mac.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+/* Everything comes from the app icon: its indigo, its white, its arc. System fonts, so nothing loads from anyone else. */
+:root {
+  --indigo: #4b3fd9; --deep: #1d1560; --ink: #1a1340; --soft: #564f78;
+  --mat: #e4e2f2; --paper: #f6f5fc; --white: #fff;
+  --round: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --edge: clamp(20px, 5vw, 72px); --gap: clamp(72px, 10vw, 136px); --radius: 20px;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+body { font: 400 1.0625rem/1.6 var(--text); color: var(--ink); background: var(--paper); }
+img, svg, video { display: block; max-width: 100%; }
+img, video { height: auto; }
+h1, h2, h3 { font-family: var(--round); font-weight: 800; letter-spacing: -.025em; line-height: 1.06; text-wrap: balance; }
+h2 { font-size: clamp(2rem, 4.4vw, 3.375rem); }
+h3 { font-size: 1.3125rem; letter-spacing: -.01em; line-height: 1.25; }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 8px; }
+.wrap { max-width: 1200px; margin-inline: auto; padding-inline: var(--edge); }
+.lead { font-size: 1.1875rem; color: var(--soft); max-width: 34em; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 16px; top: 16px; z-index: 2; background: #fff; color: var(--ink); padding: 8px 16px; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 32px; border: 0; border-radius: 28px;
+  font: 700 1.125rem/1 var(--round); white-space: nowrap; text-decoration: none; cursor: pointer; background: var(--white); color: #3a2fc0; transition: transform .15s; }
+.button:hover { transform: translateY(-2px); }
+.button:active { transform: none; }
+.button.small { min-height: 44px; padding: 0 20px; font-size: 1rem; }
+
+/* First screen: the icon, at the size of the page */
+.hero { background: var(--indigo); color: var(--white); overflow: hidden; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 72px; }
+.name { display: inline-flex; align-items: center; min-height: 44px; font: 800 1.5rem/1 var(--round); letter-spacing: -.02em; text-decoration: none; }
+.bar nav { display: flex; align-items: center; gap: 20px; }
+.bar nav > a:first-child { display: inline-flex; align-items: center; min-height: 44px; }
+.scene { width: 100%; height: clamp(316px, 43vh, 388px); }
+.scene text { font: 600 15px var(--text); fill: #fff; }
+.wheel { cursor: pointer; outline: none; }
+.wheel:focus-visible .halo { stroke: #fff; }
+.pitch { text-align: center; padding-bottom: clamp(48px, 6vw, 72px); }
+.pitch h1 { font-size: clamp(2.375rem, 5.6vw, 4.25rem); max-width: 13em; margin-inline: auto; }
+.pitch .sub { font-size: clamp(1.0625rem, 1.6vw, 1.25rem); max-width: 32em; margin: 16px auto 28px; }
+.get { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.fine { font-size: .9375rem; margin-top: 14px; }
+
+/* Most mice */
+.mice { background: var(--mat); padding-block: var(--gap) 0; overflow: hidden; }
+.mice .wrap { display: grid; gap: 16px; }
+.lineup { display: flex; justify-content: center; max-width: 1344px; margin-inline: auto; align-items: flex-end; gap: clamp(16px, 2.6vw, 40px); margin-top: clamp(40px, 6vw, 72px); padding-inline: var(--edge); }
+.lineup img { height: clamp(120px, 15.5vw, 214px); width: auto; max-width: none; margin-bottom: -18px; }
+
+/* The recording, on a MacBook we drew ourselves */
+.ring { padding-block: var(--gap); overflow: hidden; }
+.ring .lead { margin-top: 20px; }
+.ring h2 span { background: linear-gradient(var(--indigo), var(--indigo)) 0 100% / 0 5px no-repeat; padding-bottom: 6px; transition: background-size .25s; }
+.ring h2 .on { background-size: 100% 5px; }
+.desk { position: relative; margin-top: clamp(32px, 5vw, 56px); padding-right: 21%; }
+.screen { background: #14102e; padding: 1.6% 1.6% 1.9%; border-radius: 2.2% / 3.3%; border-radius: clamp(10px, 1.8vw, 22px) clamp(10px, 1.8vw, 22px) 0 0; margin-inline: 6.5%; }
+.screen video { width: 100%; aspect-ratio: 1440 / 936; border-radius: 6px; }
+.base { height: clamp(9px, 1.7vw, 20px); background: #c9c5de; border-radius: 3px 3px 14px 14px; position: relative; }
+.base::before { content: ""; position: absolute; left: 50%; top: 0; width: 13%; height: 38%; transform: translateX(-50%); background: #a9a3c6; border-radius: 0 0 6px 6px; }
+.hand { position: absolute; right: 0; bottom: 0; width: 17.5%; }
+.hand .back { fill: #fff; transition: fill .12s; }
+.hand.held .back { fill: var(--indigo); }
+.play { display: flex; align-items: center; gap: 16px; margin-top: 28px; color: var(--soft); font-size: .9375rem; }
+.play button { font: 700 1rem/1 var(--round); min-height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid var(--ink); background: none; color: var(--ink); cursor: pointer; }
+.jobs { padding-top: var(--gap); }
+.jobs h2 { margin-bottom: 20px; }
+
+.jobs { padding-bottom: var(--gap); }
+.jobs .lead { margin-bottom: 40px; }
+.jobs figure { background: #fafafb; border-radius: var(--radius); overflow: hidden; }
+.jobs img { width: 100%; }
+
+.more { background: var(--mat); padding-block: var(--gap); }
+.more ul { list-style: none; padding: 0; margin-top: 48px; columns: 2; column-gap: clamp(40px, 8vw, 120px); }
+.more li { break-inside: avoid; padding-bottom: 36px; }
+.more li p { color: var(--soft); margin-top: 6px; }
+
+.trust { background: var(--deep); color: var(--white); padding-block: var(--gap); }
+.trust .wrap { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(40px, 7vw, 104px); align-items: start; }
+.trust .lead, .trust dd { color: #d5d0f5; }
+.trust .lead { margin: 20px 0 32px; }
+.trust .get { justify-content: flex-start; }
+.trust dl { display: grid; gap: 8px; }
+.trust dt { font: 700 1.1875rem/1.3 var(--round); }
+.trust dd { margin-bottom: 20px; }
+.brew { margin-top: 28px; }
+.brew code { display: block; margin-top: 8px; padding: 14px 16px; border-radius: 12px; background: #120c44; color: #fff; font: .9375rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
+
+footer { background: var(--deep); color: #d5d0f5; padding-bottom: 48px; font-size: .9375rem; }
+footer .wrap > div { border-top: 1px solid #453b91; padding-top: 24px; display: grid; gap: 12px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 28px; }
+footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 760px) {
+  .scene { height: 290px; }
+  .bar { min-height: 64px; }
+  .trust .wrap { grid-template-columns: 1fr; }
+  .desk { padding-right: 0; padding-bottom: 27%; margin-inline: calc(var(--edge) * -.6); }
+  .screen { margin-inline: 4%; }
+  .hand { width: 24%; right: 6%; }
+  .more ul { columns: 1; }
+  .lineup img { height: 116px; }
+  .lineup img:nth-child(n+5) { display: none; }
+  .jobs figure { overflow-x: auto; }
+  .jobs img { width: 720px; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .button { transition: none; } .button:hover { transform: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="hero">
+  <div class="wrap bar">
+    <a class="name" href="./">Glyo</a>
+    <nav aria-label="Main">
+      <a href="https://github.com/ForeignerfromJupiter/glyo">GitHub</a>
+      <a class="button small" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download</a>
+    </nav>
+  </div>
+
+  <svg class="scene" id="scene" role="group" aria-label="One turn of a mouse wheel, without Glyo and with Glyo">
+    <path id="smooth" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <path id="steps" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <text id="label-smooth">With Glyo</text>
+    <text id="label-steps">Without</text>
+    <circle id="dot-smooth" r="15" fill="#fff" stroke="#4b3fd9" stroke-width="6"/>
+    <circle id="dot-steps" r="11" fill="#4b3fd9" stroke="#fff" stroke-width="5"/>
+    <g id="wheel" class="wheel" role="button" tabindex="0" aria-label="Turn the wheel">
+      <path class="halo" id="halo" fill="none" stroke="transparent" stroke-width="3"/>
+      <path id="body" fill="#fff"/>
+      <clipPath id="slot"><rect id="slot-shape"/></clipPath>
+      <rect id="slot-fill" fill="#4b3fd9"/>
+      <g clip-path="url(#slot)"><path id="ridges" stroke="#fff" stroke-opacity=".75" stroke-width="3"/></g>
+    </g>
+    <text id="hint" text-anchor="middle" style="fill:#3a2fc0;pointer-events:none">Click me</text>
+  </svg>
+
+  <div class="wrap pitch">
+    <h1>Make any mouse feel at home on your Mac</h1>
+    <p class="sub">A free Mac app for smooth scrolling, buttons with real jobs, and your apps around the pointer.</p>
+    <div class="get">
+      <button class="button" id="send" type="button" hidden>Send this to my Mac</button>
+      <a class="button" id="main-download" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download for Mac</a>
+    </div>
+    <p class="fine"><span data-version></span>macOS 14 or later, Apple Silicon and Intel</p>
+  </div>
+</header>
+
+<main id="main">
+  <section class="ring">
+    <div class="wrap">
+      <h2><span data-step="hold">Hold a button.</span> <span data-step="move">Move.</span> <span data-step="go">Let go.</span></h2>
+      <p class="lead">The action ring opens your apps and favourite actions around the pointer. Rest on an app you have open, and its windows fan out.</p>
+      <div class="desk">
+        <figure class="laptop">
+          <div class="screen"><video id="demo" src="img/ring.mp4" poster="img/ring.jpg" width="1440" height="936" muted loop playsinline preload="none" aria-label="Screen recording on a Mac. A ring of apps and actions opens around the pointer. The pointer moves to More, which fans out, then to Dictionary, and Dictionary opens."></video></div>
+          <div class="base"></div>
+        </figure>
+        <svg class="hand" viewBox="172 229 638 789" aria-hidden="true"><path d="M397 239 L438 239 L466 242 L494 248 L522 257 L536 263 L550 270 L571 283 L596 303 L616 323 L629 338 L646 361 L665 389 L685 423 L702 457 L723 507 L748 572 L767 628 L781 676 L790 713 L795 741 L799 776 L800 803 L798 832 L793 860 L788 878 L784 890 L773 913 L767 923 L759 935 L752 943 L738 957 L729 965 L719 972 L701 983 L685 990 L675 994 L647 1002 L619 1007 L608 1008 L597 1008 L571 1008 L540 1004 L511 996 L489 989 L471 981 L455 973 L439 964 L421 952 L407 942 L392 930 L380 919 L369 908 L351 886 L340 870 L331 855 L324 841 L315 820 L304 787 L287 719 L276 682 L262 645 L235 585 L208 519 L196 486 L192 471 L187 450 L183 422 L182 405 L183 388 L187 372 L193 354 L202 339 L216 322 L226 312 L249 294 L276 276 L298 265 L321 256 L342 249 L366 243 L374 243 L386 240 Z" fill="#fff" stroke="#1a1340" stroke-width="9" stroke-linejoin="round"/><g fill="none" stroke="#1a1340" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M189 390 L191 392 L193 400 L198 410 L206 423 L218 439 L254 479 L255 482 L253 483"/><path d="M257 483 L268 494 L284 512 L311 546 L327 570 L346 602 L350 611 L358 630 L364 651 L365 659 L365 670 L362 678 L360 679 L358 678 L357 672 L354 665 L337 630 L323 603 L311 582 L309 581 L306 581 L303 585 L298 595 L297 599 L297 604 L300 610 L316 641 L334 677 L339 686 L344 689 L351 690 L355 688 L358 682"/><path d="M228 493 L230 490 L232 489 L234 489 L236 490 L238 492 L255 512 L272 532 L289 553 L291 555 L292 558 L293 561 L292 564 L291 568 L290 569 L290 571 L289 572 L287 575 L285 576 L283 577 L281 576 L279 574 L262 553 L245 533 L228 513 L226 510 L225 507 L224 504 L225 501 L226 498 L227 496 L228 494 Z"/><path d="M493 414 L489 416 L484 417 L480 417 L475 416 L471 414 L468 410 L411 332 L409 327 L408 323 L408 318 L409 314 L412 310 L415 306 L418 304 L423 302 L427 301 L432 301 L436 302 L440 305 L444 308 L500 387 L502 391 L503 395 L503 400 L502 405 L500 409 L496 412 Z"/></g><path class="back" d="M356 672 L357 676 L358 679 L357 681 L356 684 L353 687 L352 688 L351 688 L350 689 L348 691 L345 692 L343 691 L341 690 L340 687 L326 659 L312 631 L299 603 L298 600 L297 597 L298 594 L299 592 L301 589 L302 588 L303 587 L304 586 L307 584 L309 584 L311 584 L313 586 L315 588 L329 616 L342 644 Z" stroke="#1a1340" stroke-width="5"/></svg>
+      </div>
+      <p class="play"><button id="play" type="button">Pause</button><span>Recorded in Glyo on a Mac.</span></p>
+    </div>
+  </section>
+
+  <section class="mice">
+    <div class="wrap">
+      <h2>Works with most mice</h2>
+      <p class="lead">Glyo knows over a hundred mice by name. If yours isn't one of them, a one&#8209;minute setup learns its buttons.</p>
+    </div>
+    <div class="lineup" aria-hidden="true">
+      <img src="img/mouse-basic.svg" alt=""><img src="img/mouse-gaming.svg" alt=""><img src="img/mouse-vertical.svg" alt=""><img src="img/mouse-everyday.svg" alt=""><img src="img/mouse-trackball.svg" alt="">
+    </div>
+  </section>
+
+  <section class="jobs">
+    <div class="wrap">
+      <h2>Give every extra button a job</h2>
+      <p class="lead">Click, double-click, hold, or hold and drag. Open Mission Control, switch apps, run a shortcut, or press a menu command in the app you're using.</p>
+      <figure tabindex="0" aria-label="Glyo's Buttons page"><img src="img/buttons.jpg" width="1180" height="560" loading="lazy" alt="Glyo's Buttons page: a drawing of a mouse with a label for each button. The Back button opens the action ring."></figure>
+    </div>
+  </section>
+
+  <section class="more">
+    <div class="wrap">
+      <h2>It fits how you work</h2>
+      <ul>
+        <li><h3>Scrolling you can tune</h3><p>Start with one of four feels, then set the speed, acceleration and glide yourself.</p></li>
+        <li><h3>Volume over videos</h3><p>Point at a video in your browser and the wheel turns the volume. A side wheel skips back and forward.</p></li>
+        <li><h3>More from the wheel</h3><p>Hold a key to scroll sideways, or faster or slower. Hold a mouse button, and the wheel can zoom instead.</p></li>
+        <li><h3>More from advanced mice</h3><p>On mice like the Logitech MX Master 3S, Glyo also handles the gesture button, wheel modes, sensor speed and battery level.</p></li>
+        <li><h3>Made only for the Mac</h3><p>A small native app that lives in your menu bar. It works with your apps, your shortcuts and Mission Control.</p></li>
+        <li><h3>Different for each app</h3><p>Change the settings for one app, one mouse or one display. Or switch Glyo off for a game.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="trust">
+    <div class="wrap">
+      <div>
+        <h2>Free, open source and private</h2>
+        <p class="lead">No account and no tracking. Glyo goes online only to check for updates, and you can turn that off.</p>
+        <div class="get"><a class="button" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download for Mac</a></div>
+        <div class="brew"><p>Or with Homebrew:</p><code>brew install --cask foreignerfromjupiter/glyo/glyo</code></div>
+      </div>
+      <div>
+        <h3 style="margin-bottom:20px">The first time you open it, Glyo asks for two permissions</h3>
+        <dl>
+          <dt>Accessibility</dt><dd>So it can change how scrolling and clicks behave.</dd>
+          <dt>Input Monitoring</dt><dd>So it can tell which mouse you're using and read its extra buttons. Nothing you type is ever saved.</dd>
+        </dl>
+        <p>Something feels off? Press <strong>Control Option Command G</strong> and Glyo pauses at once.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap"><div>
+    <nav aria-label="More about Glyo">
+      <a href="https://github.com/ForeignerfromJupiter/glyo">Source code</a>
+      <a href="https://github.com/ForeignerfromJupiter/glyo/releases">What's new</a>
+      <a href="https://github.com/ForeignerfromJupiter/glyo/issues/new/choose">Report a problem</a>
+      <a href="https://github.com/ForeignerfromJupiter/glyo/blob/main/LICENSE">MIT licence</a>
+    </nav>
+    <p>Made by Ashik. Glyo is not affiliated with or endorsed by Logitech. Logitech and MX Master are trademarks of their owner. Mac and macOS are trademarks of Apple Inc.</p>
+  </div></div>
+</footer>
+
+<script>
+(() => {
+  // The newest version comes from the same feed Glyo's own updates use. If it can't be read, the links go to GitHub's latest release.
+  fetch("appcast.xml").then(r => r.ok ? r.text() : Promise.reject()).then(text => {
+    const ns = "http://www.andymatuschak.org/xml-namespaces/sparkle";
+    const newest = [...new DOMParser().parseFromString(text, "text/xml").querySelectorAll("item")]
+      .map(i => ({ build: +i.getElementsByTagNameNS(ns, "version")[0]?.textContent, name: i.querySelector("title")?.textContent, url: i.querySelector("enclosure")?.getAttribute("url") }))
+      .filter(i => i.build && /^https:\/\/github\.com\/foreignerfromjupiter\/glyo\/releases\/download\/[\w./-]+\.dmg$/i.test(i.url))
+      .sort((a, b) => b.build - a.build)[0];
+    if (!newest) return;
+    document.querySelectorAll("[data-download]").forEach(a => a.href = newest.url);
+    document.querySelector("[data-version]").textContent = `Version ${newest.name}. `;
+  }).catch(() => {});
+
+  // On a phone, offer to pass the page on: Glyo can't be installed there.
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    const send = document.getElementById("send");
+    send.hidden = false;
+    document.getElementById("main-download").hidden = true;
+    send.onclick = () => navigator.share({ title: "Glyo for Mac", url: "https://foreignerfromjupiter.github.io/glyo/" }).catch(() => {});
+  }
+
+  // The recording: plays while it's on screen, and the drawn mouse holds its back button in time with it.
+  const demo = document.getElementById("demo"), play = document.getElementById("play"), hand = document.querySelector(".hand");
+  const steps = [...document.querySelectorAll("[data-step]")];
+  let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const say = () => { play.textContent = demo.paused ? "Play" : "Pause"; };
+  const follow = () => {
+    const t = demo.currentTime, step = t < 0.85 || demo.paused && !t ? "" : t < 1.7 ? "hold" : t < 4.8 ? "move" : t < 7 ? "go" : "";
+    hand.classList.toggle("held", step === "hold" || step === "move");
+    steps.forEach(e => e.classList.toggle("on", e.dataset.step === step));
+    if (!demo.paused) requestAnimationFrame(follow);
+  };
+  demo.onplay = () => { say(); follow(); };
+  demo.onpause = say;
+  play.onclick = () => { wanted = demo.paused; wanted ? demo.play() : demo.pause(); };
+  say();
+  new IntersectionObserver(([e]) => { if (e.isIntersecting && wanted) demo.play().catch(() => {}); else demo.pause(); }, { threshold: 0.35 }).observe(demo);
+
+  // The arc. One turn of the wheel moves both dots: one jumps per click, one follows Glyo's Trackpad slow-down.
+  const $ = id => document.getElementById(id), scene = $("scene"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  const CLICKS = 8, EVERY = 0.1;
+  let g, at = 0, from = 0, running = 0;
+
+  function layout() {
+    const w = scene.clientWidth, h = scene.clientHeight, small = w < 760;
+    const R = small ? w * 0.56 : Math.min(w * 0.46, 620), half = small ? 0.86 : 0.98, gap = small ? 34 : 46;
+    g = { cx: w / 2, cy: 30 + R, R, r: R - gap, half };
+    scene.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const p = (r, t) => { const a = -Math.PI / 2 + (t * 2 - 1) * half; return [g.cx + r * Math.cos(a), g.cy + r * Math.sin(a)]; };
+    g.p = p;
+    const [ax, ay] = p(R, 0), [bx, by] = p(R, 1);
+    $("smooth").setAttribute("d", `M${ax} ${ay}A${R} ${R} 0 0 1 ${bx} ${by}`);
+    // Without Glyo there's no path between clicks, only places to land.
+    let d = ""; for (let i = 0; i <= CLICKS; i++) { const [x, y] = p(g.r - 7, i / CLICKS), [u, v] = p(g.r + 7, i / CLICKS); d += `M${x} ${y}L${u} ${v}`; }
+    $("steps").setAttribute("d", d);
+    const label = (id, r, dy, anchor) => { const [x, y] = p(r, 0); const e = $(id); e.setAttribute("x", x + (anchor === "end" ? -26 : 8)); e.setAttribute("y", y + dy); e.setAttribute("text-anchor", anchor); };
+    if (small) { label("label-smooth", R, 0, "start"); $("label-smooth").setAttribute("x", 16); $("label-smooth").setAttribute("y", p(R, 0)[1] - 62); $("label-steps").setAttribute("text-anchor", "start"); $("label-steps").setAttribute("x", 16); $("label-steps").setAttribute("y", p(g.r, 0)[1] + 34); }
+    else { label("label-smooth", R, 6, "end"); label("label-steps", g.r, 14, "start"); $("label-steps").setAttribute("x", p(g.r, 0)[0] + 20); }
+    const m = small ? 170 : Math.min(238, h - 138), mw = m * 0.66, top = 30 + gap + (small ? 34 : 46), cx = g.cx, cy = top + m / 2;
+    const shape = (H, W) => `M${cx} ${cy - H / 2}C${cx + W * .4} ${cy - H / 2} ${cx + W / 2} ${cy - H * .27} ${cx + W / 2} ${cy + H * .04}C${cx + W / 2} ${cy + H * .34} ${cx + W * .33} ${cy + H / 2} ${cx} ${cy + H / 2}C${cx - W * .33} ${cy + H / 2} ${cx - W / 2} ${cy + H * .34} ${cx - W / 2} ${cy + H * .04}C${cx - W / 2} ${cy - H * .27} ${cx - W * .4} ${cy - H / 2} ${cx} ${cy - H / 2}Z`;
+    $("body").setAttribute("d", shape(m, mw)); $("halo").setAttribute("d", shape(m + 18, mw + 18));
+    const s = { x: cx - m * .05, y: cy - m * .36, width: m * .1, height: m * .24, rx: m * .05 };
+    for (const id of ["slot-shape", "slot-fill"]) for (const k in s) $(id).setAttribute(k, s[k]);
+    let r = ""; for (let y = s.y - 80; y < s.y + s.height + 80; y += 10) r += `M${s.x} ${y}h${s.width}`;
+    $("ridges").setAttribute("d", r);
+    $("hint").setAttribute("x", cx); $("hint").setAttribute("y", cy + m * .22);
+    place(at, at);
+  }
+
+  function place(steps, smooth) {
+    for (const [id, r, t] of [["dot-steps", g.r, steps], ["dot-smooth", g.R, smooth]]) { const [x, y] = g.p(r, t); $(id).setAttribute("cx", x); $(id).setAttribute("cy", y); }
+  }
+
+  // Speed after each moment, in points per second: clicks add speed, and the glide loses it on the measured curve.
+  const track = (() => {
+    const dt = 1 / 240, out = [0]; let v = 0, x = 0, push = 0;
+    for (let t = 0, n = 0; t < 4; t += dt) {
+      if (n < CLICKS && t >= n * EVERY) { push += 420; n++; }
+      const give = push * Math.min(1, dt / 0.05); push -= give; v += give;
+      v *= Math.exp(-dt / (0.19 + 2.6e-5 * Math.max(0, v - 2500)));
+      x += v * dt; out.push(x);
+      if (n === CLICKS && push < 1 && v < 60) break;
+    }
+    return { at: s => out[Math.min(out.length - 1, Math.floor(s / dt))] / x, length: out.length * dt };
+  })();
+
+  function turn() {
+    const to = at > 0.5 ? 0 : 1, dir = to - at, id = ++running; from = at; at = to;
+    $("hint").style.display = "none";
+    if (still.matches) return place(to, to);
+    let start;
+    const frame = now => {
+      if (id !== running) return;
+      start ??= now; const s = (now - start) / 1000, clicks = Math.min(CLICKS, Math.floor(s / EVERY) + 1);
+      place(from + dir * clicks / CLICKS, from + dir * track.at(s));
+      $("ridges").setAttribute("transform", `translate(0 ${dir * Math.min(s, CLICKS * EVERY) * 100 % 10})`);
+      if (s < track.length) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  $("wheel").addEventListener("click", turn);
+  $("wheel").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); turn(); } });
+  addEventListener("resize", layout);
+  layout();
+  if (!still.matches) setTimeout(() => { if (!running) { turn(); $("hint").style.display = ""; } }, 700);
+})();
+</script>
+</body>
+</html>

@@ -235,6 +235,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showFeedback(kind == "problem" ? .problem : .feature)
         }
         DevSnapshot.scheduleIfAsked()
+        // `-GlyoDemoRing "…"` plays the ring for a recording, paused so nothing reaches the mouse.
+        if DevDemo.script != nil {
+            pauseReason = .user
+            DevDemo.runIfAsked(ring)
+        }
         #endif
 
         if let reason = decision.safeModeReason {
@@ -246,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         #if DEBUG
         // Screenshot runs have no permissions and don't need any: never ask the person at the Mac for them.
-        let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil
+        let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil && DevDemo.script == nil
         #else
         let wantsGuide = true
         #endif
