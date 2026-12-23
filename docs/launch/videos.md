@@ -41,6 +41,12 @@ Two videos from one set of recordings.
 
 End card: `github.com/ForeignerfromJupiter/glyo`, macOS 14 or later.
 
+### Voice
+
+Ashik chose an AI voice (Dec 24): ElevenLabs, "Angelica", model `eleven_v4`. The script spells the name "Gly-oh" so it's said that way. The take is 71 seconds and fits every shot. The draft and its word timings are in `build/video/` (not in git).
+
+**The draft is for private use only.** It was made on ElevenLabs' free plan, which has [no commercial licence and requires a credit when shared](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform). Audio made before upgrading isn't covered either, so for a commercial licence the final voice has to be generated again on a paid plan.
+
 ## What Ashik records (Screen Studio)
 
 Record the whole display, not one window, or the ring may be missing. Turn off automatic zoom, and turn on Do Not Disturb. Leave 2 still seconds at the start and end of each clip.
