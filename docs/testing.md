@@ -366,7 +366,7 @@ The first update. It's the real test that updates work for everyone on 1.0.0.
 
 - [ ] Nothing to see. Turning a permission off in System Settings still shows the warning in the menu bar within about 15 seconds.
 
-## 1.0.3 (not released yet)
+## 1.0.3 (released Dec 23, 2026)
 
 ### Trackpad slow-down (Dec 23)
 
