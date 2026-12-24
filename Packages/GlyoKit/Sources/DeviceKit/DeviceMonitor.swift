@@ -82,6 +82,34 @@ public final class DeviceMonitor {
     /// Mice you can configure, without Apple devices.
     public var configurableDevices: [PointingDevice] { devices.filter { !$0.isUntouched } }
 
+    #if DEBUG
+    /// The stand-in mouse of a recording takes on the sensor speed that's chosen, like a real one.
+    public func setDemoDPI(_ dpi: Int?) {
+        if let dpi { logitech["demo"]?.dpi?.current = dpi }
+    }
+
+    /// For screen recordings only (`-GlyoDemoRing`): a stand-in MX Master 3S from its real device file, instead of the
+    /// mice connected to this Mac. Nothing is opened or written.
+    public func startWithDemoMouse() {
+        let entry = database.entries.first { $0.id == "logitech-mx-master-3s" }
+        let features: [HIDPPFeature] = [.unifiedBattery, .reprogControlsV4, .smartShiftEnhanced, .hiResWheel, .thumbWheel, .adjustableDPI]
+        var state = LogitechDeviceState()
+        state.battery = .init(percent: 80, level: nil, charging: false)
+        state.wheel = .init(freeSpinning: false, autoDisengage: 16, autoDisengageDefault: 16)
+        state.hiRes = .init(enabled: false, multiplier: 15)
+        state.dpi = .init(current: 1000, defaultValue: 1000, choices: Array(stride(from: 200, through: 8000, by: 50)))
+        state.thumbWheelTouch = true
+        state.controls = [0x52, 0x53, 0x56, 0xC3, 0xC4].map { .init(cid: $0, divertable: true, rawXY: true, diverted: false) }
+        devices = [PointingDevice(id: "demo", name: "MX Master 3S", brand: "Logitech", connection: .bluetooth,
+                                  identification: .known(entryID: "logitech-mx-master-3s", reason: .productID), batteryPercent: 80,
+                                  isOnline: true, vendorID: HIDPP.logitechVendorID, productID: 0xB034,
+                                  hidpp: HIDPPDetails(name: "MX Master 3S", protocolVersion: "4.5", features: features.map(\.rawValue)),
+                                  entry: entry)]
+        logitech = ["demo": state]
+        onChange?()
+    }
+    #endif
+
     public func start() {
         prober.onDirectResult = { [weak self] key, details in
             Task { @MainActor in self?.directResult(key: key, details: details) }

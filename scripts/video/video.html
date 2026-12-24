@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8">
+<style>
+:root{--indigo:#4b3fd9;--deep:#1d1560;--ink:#1a1340;--stage:#8f8ae4;--paper:#f6f5fc;--round:ui-rounded,"SF Pro Rounded",system-ui}
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;background:var(--stage);font-family:var(--round);color:var(--ink);position:relative}
+body.tall{width:1080px;height:1920px}
+.scene{position:absolute;inset:0;opacity:0;background:var(--stage)}
+.full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card{position:absolute;border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 30px 80px rgba(29,21,96,.35)}
+.card>img{width:100%;height:100%;object-fit:cover;display:block}
+.tag{position:absolute;font-weight:700;font-size:38px;color:#fff;text-align:center}
+#cap{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);background:rgba(26,19,64,.9);color:#fff;font-weight:650;font-size:40px;line-height:1.2;padding:16px 34px;border-radius:22px;white-space:nowrap}
+.tall #cap{display:none}
+.big{position:absolute;left:70px;right:70px;top:210px;height:300px;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-weight:800;font-size:92px;line-height:1.08;letter-spacing:-.02em;color:#fff;text-wrap:balance}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff}
+.name{font-weight:800;letter-spacing:-.03em;line-height:1}
+.mice{position:absolute;display:flex;align-items:flex-end;justify-content:center;left:0;right:0}
+.mouse img{height:100%;display:block}
+.words{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:90px;font-weight:800;font-size:64px;color:#fff}
+</style><body>
+<div id="scenes"></div><div id="cap"></div>
+<script>
+const q=new URLSearchParams(location.search),tall=q.get("v")==="short";if(tall)document.body.classList.add("tall");
+const FR=q.get("frames"),IMG=q.get("img"),CAPS=JSON.parse(q.get("caps")||"[]");
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x)},out=x=>1-Math.pow(1-clamp(x),3);
+const el=(h)=>{const d=document.createElement("div");d.innerHTML=h;return d.firstElementChild};
+const frame=(clip,t,n)=>`${FR}/${clip}/${String(clamp(Math.round(t*30)+1,1,n)).padStart(4,"0")}.jpg`;
+const N={raw:510,glyo:510,ring:360,ringv:360,buttons:450,devices:450,scrolling:450};
+const scenes=[];const add=(a,b,html,fn)=>{const d=document.createElement("div");d.className="scene";d.innerHTML=html;document.getElementById("scenes").append(d);scenes.push({a,b,d,fn,$:s=>d.querySelector(s)})};
+
+const pointer=`<svg viewBox="0 0 24 34" style="position:absolute;width:44px;filter:drop-shadow(0 3px 5px #0006)"><path d="M2 2v25l6-5 4 10 5-2-4-10h8z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`;
+// A drawn film (Jupiter and a moon), with the wheel changing the volume and a side wheel skipping. An illustration, not a recording.
+const player=(w,h)=>`<div class="card pl" style="width:${w}px;height:${h}px;background:#120d33"><svg class="film" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
+<defs><clipPath id="c"><circle cx="760" cy="430" r="300"/></clipPath></defs>
+${Array.from({length:60},(_,i)=>`<circle cx="${i*271%1600}" cy="${i*157%900}" r="${1+i%3}" fill="#fff" opacity="${.25+(i%5)*.12}"/>`).join("")}
+<g clip-path="url(#c)"><rect x="440" y="110" width="640" height="640" fill="#f0c9a0"/><g class="bands">${[[150,40,"#d79a6c"],[240,64,"#c67f58"],[340,30,"#fae3c8"],[410,72,"#cf8c62"],[520,36,"#f7dcbc"],[590,60,"#b9704d"],[690,40,"#d79a6c"]].map(b=>`<rect x="0" y="${b[0]}" width="2400" height="${b[1]}" fill="${b[2]}"/>`).join("")}<ellipse cx="700" cy="470" rx="80" ry="38" fill="#a9563b"/><ellipse cx="1500" cy="470" rx="80" ry="38" fill="#a9563b"/></g></g>
+<circle class="moon" r="36" fill="#e9e4ff"/></svg>
+<div style="position:absolute;left:5%;right:5%;bottom:6%;height:10px;border-radius:9px;background:#fff4"><div class="prog" style="height:100%;border-radius:9px;background:#fff"></div></div>
+<div class="vol" style="position:absolute;top:7%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;background:#1a1340e6;padding:18px 26px;border-radius:99px"><svg width="40" height="40" viewBox="0 0 24 24" fill="#fff"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 8a5 5 0 010 8M18.500 5a9 9 0 010 14" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg><div style="width:300px;height:12px;border-radius:9px;background:#fff4"><div class="lv" style="height:100%;border-radius:9px;background:#fff"></div></div></div>
+<div class="skip" style="position:absolute;top:40%;left:0;right:0;text-align:center;color:#fff;font-weight:800;font-size:110px;text-shadow:0 6px 30px #000a"></div><div class="ptr" style="position:absolute;left:58%;top:62%">${pointer}</div></div>`;
+const wheelMouse=`<svg class="wm" viewBox="0 0 220 340"><rect x="8" y="8" width="204" height="324" rx="102" fill="#fff"/><path d="M110 8v120M8 130h204" stroke="#d9d5f3" stroke-width="5"/><rect x="88" y="52" width="44" height="86" rx="22" fill="#1d1560"/><g clip-path="inset(0)"><g class="ticks"></g></g><g class="side"><rect x="-6" y="150" width="24" height="70" rx="12" fill="#1d1560"/></g></svg>`;
+function film(s,u,seek){ // u: seconds into the scene; seek: when skipping starts
+  s.$(".bands").setAttribute("transform",`translate(${-(u*28%800)} 0)`);
+  const m=u*.35+2.6;s.$(".moon").setAttribute("cx",760+Math.cos(m)*620);s.$(".moon").setAttribute("cy",430+Math.sin(m)*120);
+  const lv=.3+.5*ease((u-1)/1.8)-.3*ease((u-3.1)/1.4);s.$(".lv").style.width=lv*100+"%";
+  s.$(".vol").style.opacity=ease((u-.7)/.25)*(1-ease((u-seek+.3)/.3));
+  let jump=0,txt="",op=0;[[0,-1],[1,1],[1.7,1]].forEach(([d,k])=>{const x=u-seek-d;if(x>0){jump+=.07*k*out(x/.2);if(x<.75){txt=k>0?"+5 s":"−5 s";op=1-ease((x-.45)/.3)}}});
+  s.$(".skip").textContent=txt;s.$(".skip").style.opacity=op;s.$(".prog").style.width=(34+u*.4+jump*100)+"%";
+  const roll=((lv*400)%18+18)%18;s.$(".ticks").innerHTML=[0,1,2,3,4].map(i=>`<rect x="94" y="${56+i*18+roll*.8>124?124:56+i*18+roll*.8}" width="32" height="4" rx="2" fill="#8c8ee7"/>`).join("");
+  s.$(".side").setAttribute("transform",`translate(0 ${op?(txt[0]=="+"?-10:10)*op:0})`);
+}
+const mice=["basic","everyday","vertical","trackball"].map(m=>`<div class="mouse"><img src="${IMG}/mouse-${m}.svg"></div>`).join("");
+const lineup=(s,u,step=.28)=>s.d.querySelectorAll(".mouse").forEach((m,i)=>{const p=out((u-.25-i*step)/.6);m.style.opacity=p;m.style.transform=`translateY(${(1-p)*80}px)`});
+const set=(s,sel,src)=>{const i=s.$(sel);if(i.getAttribute("src")!==src)i.setAttribute("src",src)};
+const endCard=(k)=>`<div class="center"><img class="ic" src="${IMG}/icon.png" style="width:${260*k}px"><div class="name" style="font-size:${150*k}px;margin-top:${10*k}px">Glyo</div><div class="dl" style="margin-top:${44*k}px;background:#fff;color:var(--indigo);font-weight:800;font-size:${50*k}px;padding:${20*k}px ${46*k}px;border-radius:99px">Download it free</div><div class="url" style="margin-top:${36*k}px;font-weight:700;font-size:${38*k}px">foreignerfromjupiter.github.io/glyo</div><div class="url" style="margin-top:${12*k}px;font-weight:500;font-size:${30*k}px">For macOS 14 or later</div></div>`;
+const endFn=(s,u)=>{const p=out(u/.6);s.$(".ic").style.transform=`scale(${.7+.3*p})`;s.$(".dl").style.opacity=ease((u-.5)/.4);s.d.querySelectorAll(".url").forEach(x=>x.style.opacity=ease((u-.8)/.4))};
+
+if(!tall){
+  const pane=`<div class="card" style="left:260px;top:70px;width:1400px;height:830px"><img></div>`;
+  add(0,4.3,pane,(s,u)=>set(s,"img",frame("glyo",u+1,N.glyo)));
+  add(4.3,9.4,pane,(s,u)=>set(s,"img",frame("raw",u+1,N.raw)));
+  add(9.4,16.4,`<div class="center"><img class="ic" src="${IMG}/icon.png" style="width:330px"><div class="name nm" style="font-size:190px;margin-top:16px">Glyo</div></div>`,(s,u)=>{const p=out((u-.1)/.7);s.$(".ic").style.transform=`scale(${.6+.4*p})`;s.$(".ic").style.opacity=p;const n=out((u-.7)/.5);s.$(".nm").style.opacity=n;s.$(".nm").style.transform=`translateY(${(1-n)*30}px)`});
+  add(16.4,27,`<div class="tag" style="left:80px;width:860px;top:96px">Without Glyo</div><div class="tag" style="left:980px;width:860px;top:96px">With Glyo</div><div class="card" style="left:80px;top:170px;width:860px;height:680px"><img class="r"></div><div class="card" style="left:980px;top:170px;width:860px;height:680px"><img class="g"></div>`,(s,u)=>{set(s,".r",frame("raw",u+1,N.raw));set(s,".g",frame("glyo",u+1,N.glyo))});
+  add(27,31.1,`<img class="full">`,(s,u)=>set(s,"img",frame("scrolling",u+4.6,N.scrolling)));
+  add(31.1,43.9,`<img class="full">`,(s,u)=>set(s,"img",frame("buttons",u+2.1,N.buttons)));
+  add(43.9,51.95,`<img class="full">`,(s,u)=>set(s,"img",frame("ring",u-.45,N.ring)));
+  add(51.95,58.4,`<img class="full">`,(s,u)=>{set(s,"img",frame("ring",3.2+Math.min(u*.55,1.35),N.ring));s.$("img").style.transformOrigin="45% 55%";s.$("img").style.transform=`scale(${1+.3*ease(u/2.5)})`});
+  add(58.4,67.2,`<div style="position:absolute;left:210px;top:80px">${player(1240,800)}</div><div style="position:absolute;left:1540px;top:300px;width:240px">${wheelMouse}</div>`,(s,u)=>film(s,u,5.3));
+  add(67.2,78.2,`<img class="full">`,(s,u)=>set(s,"img",frame("devices",u+3.4,N.devices)));
+  add(78.2,87.3,`<div class="mice" style="top:170px;height:430px;gap:110px">${mice.replaceAll('class="mouse"','class="mouse" style="height:430px"')}</div><div class="words" style="top:700px"><span>Free</span><span>Open source</span><span>No tracking</span></div>`,(s,u)=>{lineup(s,u);[4,5,6.1].forEach((a,i)=>{const p=out((u-a+.3)/.4);const w=s.d.querySelectorAll(".words span")[i];w.style.opacity=p;w.style.transform=`translateY(${(1-p)*24}px)`})});
+  add(87.3,92,endCard(1),endFn);
+}else{
+  const cap=t=>`<div class="big">${t}</div>`,card=`<div class="card" style="left:50px;top:600px;width:980px;height:980px"><img></div>`;
+  add(0,3,cap("A mouse on a Mac scrolls like this.")+card,(s,u)=>set(s,"img",frame("raw",u+1.2,N.raw)));
+  add(3,7,cap("With Glyo, it scrolls like this.")+card,(s,u)=>set(s,"img",frame("glyo",u+1.2,N.glyo)));
+  add(7,14,cap("Hold a button. Move. Let go.")+card,(s,u)=>set(s,"img",frame("ringv",u+2.2,N.ringv)));
+  add(14,18,cap("The wheel is your volume.")+`<div style="position:absolute;left:50px;top:600px">${player(980,640)}</div><div style="position:absolute;left:430px;top:1310px;width:220px">${wheelMouse}</div>`,(s,u)=>film(s,u,99));
+  add(18,21,cap("Works with most mice.")+`<div class="mice" style="top:700px;gap:70px 110px;flex-wrap:wrap;padding:0 120px">${mice.replaceAll('class="mouse"','class="mouse" style="height:400px"')}</div>`,(s,u)=>lineup(s,u,.18));
+  add(21,25,endCard(1.15),endFn);
+}
+window.duration=tall?25:92;
+window.render=async t=>{
+  for(const s of scenes){const last=s===scenes[scenes.length-1],o=ease((t-s.a+(s.a?.15:-9))/.3);const on=t>=s.a-.15&&t<s.b+.2||last&&t>=s.a-.15;s.d.style.display=on?"":"none";if(on){s.d.style.opacity=s.a?o:1;s.fn(s,Math.max(0,t-s.a))}}
+  const c=CAPS.find(c=>t>=c.start&&t<c.end),k=document.getElementById("cap");k.style.display=c&&t<87.2?"":"none";if(c)k.textContent=c.text;
+  await Promise.all([...document.images].filter(i=>i.getAttribute("src")&&i.closest(".scene").style.display!=="none").map(i=>i.decode().catch(()=>{window.missing=(window.missing||0)+1})));
+};
+</script>

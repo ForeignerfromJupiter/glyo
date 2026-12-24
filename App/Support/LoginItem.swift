@@ -10,9 +10,9 @@ enum LoginItem {
     static func setEnabled(_ on: Bool) {
         do {
             if on {
+                // Turned off in System Settings before: macOS wants the person to allow it there. `register` can throw then.
+                defer { if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() } }
                 try SMAppService.mainApp.register()
-                // Turned off in System Settings before: macOS wants the person to allow it there.
-                if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
             } else { try SMAppService.mainApp.unregister() }
         } catch {
             Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "app")

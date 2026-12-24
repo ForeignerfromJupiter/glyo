@@ -182,7 +182,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !devices.leftoverDiverts.isEmpty {
             log.notice("A previous run left Logitech controls taken over; they're released as each mouse connects")
         }
+        #if DEBUG
+        if DevDemo.script != nil { devices.startWithDemoMouse() } else { devices.start() }
+        #else
         devices.start()
+        #endif
         watchFrontmostApp()
         applySettings()
 
@@ -444,6 +448,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         devices.setLogitechDesired(desired)
+        #if DEBUG
+        if DevDemo.script != nil { devices.setDemoDPI(s.logitech(for: "demo").dpi) }
+        #endif
     }
 
     /// Gives each mouse its pointer speed and acceleration. Only while Glyo is active: any pause (including

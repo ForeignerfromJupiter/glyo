@@ -1,4 +1,4 @@
-# Glyo videos: scripts and shot list (draft, nothing made yet)
+# Glyo videos: scripts and shot list
 
 Two videos from one set of recordings.
 
@@ -52,23 +52,12 @@ Ashik chose an AI voice (Dec 24): ElevenLabs, "Angelica", model `eleven_v4`. The
 - **Introduction:** the download link goes in the description and a pinned comment, where links are normally clickable.
 - **Short:** links in a Short's description and comments [aren't clickable](https://support.google.com/youtube/answer/13748639), so the address is on screen, and the Short points to the introduction as its related video.
 
-## What Ashik records (Screen Studio)
+## What Ashik still records (Screen Studio)
 
-Record the whole display, not one window, or the ring may be missing. Turn off automatic zoom, and turn on Do Not Disturb. Leave 2 still seconds at the start and end of each clip.
+Everything else is filmed. These two need a real mouse and real apps, and can replace their stand-ins in the drafts. Record the whole display, automatic zoom off, Do Not Disturb on, 2 still seconds at each end.
 
-1. **Jerky scroll, 10 s.** Press ⌃⌥⌘G to pause Glyo. Scroll a long page slowly, then fast.
-2. **Glyo scroll, 15 s.** Press ⌃⌥⌘G again. Same page, same place: slowly, then one hard spin, and let it glide to a full stop.
-3. **Ring, 15 s.** Open the ring and pick an app. Do it twice.
-4. **App fan, 10 s.** Open the ring, rest on an app until its windows fan out, and pick one.
-5. **Video, 15 s.** In a browser, wheel over the player for volume, then the thumb wheel to skip.
-6. **Button, 5 s.** Press the button that opens Mission Control, then close it.
-
-**Before recording:**
-- Use a page and apps with nothing private on screen: no Slack messages, client files, email or bookmarks bar. The fan shows real window titles, so check those too.
-- For the video clip, use your own video or an openly licensed one such as Big Buck Bunny (CC BY, needs a credit). Not Netflix or someone's YouTube video.
-- Record clip 2 with the glide you picked in Compare.
-
-Settings screens don't need recording: Glyo can save its own window as an image.
+1. **App fan, 10 s.** Open the ring, rest on an app until its windows fan out, and pick one. The fan shows real window titles, so use windows with nothing private.
+2. **Video, 15 s.** In a browser, the wheel over the player for volume, then the side wheel to skip. Use your own video or an openly licensed one such as Big Buck Bunny (CC BY, needs a credit). Not Netflix or someone's YouTube video. No bookmarks bar.
 
 ## Claims to keep honest
 
@@ -79,7 +68,16 @@ Settings screens don't need recording: Glyo can save its own window as an image.
 - Don't show or name other mouse apps, including Logitech's own (Ashik, Dec 24). The video doesn't say "Logitech" either: it says "advanced mice like the MX Master 3S".
 - No Logitech logo or product photo. Use Glyo's own drawing.
 
+- One scrolling preset is called "Mos-like", after another mouse app. Keep the preset cards out of the picture (the draft shows the curve and sliders below them).
+
 ## Clips already recorded (Dec 24)
 
-- **Action ring:** `build/video/ring-master.mov` (5K, 12 s): ring opens, More fans out, Dictionary is picked and opens. Made with `scripts/recording/take.sh`; the ring is Glyo's own, the pointer is moved by a script. This can stand in for the ring clip on the list above.
-- Scrolling, buttons, videos and the Devices page still need a real mouse in a real hand.
+All in `build/video/`, 5K, not in git. The pointer is moved by a script; everything on screen is Glyo itself.
+
+- `ring-master.mov`: the ring opens, More fans out, Dictionary is picked and opens.
+- `recording/scroll.mov`: the same real wheel clicks as macOS sends them and through Glyo's scroll engine, side by side.
+- `recording/buttons.mov`, `recording/devices.mov`, `recording/scrolling.mov`: Settings, with a stand-in MX Master 3S made from its real device file (`-GlyoDemoRing` in a debug build), so nothing is sent to a mouse.
+
+## Drafts (Dec 24)
+
+`glyo-intro-draft-1.mp4` and `glyo-short-draft-1.mp4`, made with `scripts/video/`. Still missing: music, the final voice from a paid plan, and the two clips above. Until then the video player is a drawing, and "its windows fan out" shows the More group.

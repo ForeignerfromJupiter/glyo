@@ -9,7 +9,7 @@ import GlyoModel
 /// Steps: `wait SECONDS`, `open` (over the pointer), `to SLOT RADIUS SECONDS` (glide to that bubble; radius 1 is the
 /// bubble itself, 0 the middle), `pick` (let go), `quit`. `-GlyoDemoApps` lists the app paths in the ring, split by `:`.
 /// For the settings window (with `-GlyoOpenSettings <Page>`): `window X Y` puts its top-left corner there, then
-/// `at X Y SECONDS` glides to a point in it, `click` presses it, and `drag DX DY SECONDS` drags from there.
+/// `at X Y SECONDS` glides to a point in it, `scroll DY SECONDS` scrolls the page (down is positive), `click` presses it, and `drag DX DY SECONDS` drags from there.
 @MainActor
 enum DevDemo {
     static var script: String? { UserDefaults.standard.string(forKey: "GlyoDemoRing") }
@@ -41,6 +41,7 @@ enum DevDemo {
                     settings?.setFrameTopLeftPoint(NSPoint(x: x, y: top - y))
                     NSApp.activate(ignoringOtherApps: true)
                     settings?.makeKeyAndOrderFront(nil)
+                    if let window = settings { drawAsActive(window) }
                 case "at":
                     let f = settings?.frame ?? .zero, x = number(), y = number()
                     await glide(to: NSPoint(x: f.minX + x, y: f.maxY - y), seconds: number())
@@ -48,6 +49,7 @@ enum DevDemo {
                     mouse(.leftMouseDown)
                     try? await Task.sleep(for: .milliseconds(90))
                     mouse(.leftMouseUp)
+                case "scroll": let dy = number(); await scroll(dy, seconds: number())
                 case "drag":
                     let from = NSEvent.mouseLocation, dx = number(), dy = number(), seconds = number()
                     mouse(.leftMouseDown)
@@ -56,6 +58,33 @@ enum DevDemo {
                 default: break
                 }
             }
+        }
+    }
+
+    /// Another app may take the focus during a take, and while the Mac is locked no app can come to the front. The window
+    /// stays above the recording's own backdrop and keeps drawing itself the way it looks in use.
+    private static func drawAsActive(_ window: NSWindow) {
+        window.level = .floating
+        window.orderFrontRegardless()
+        object_setClass(window, ActiveLookingWindow.self)
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification] {
+            NotificationCenter.default.post(name: name, object: window)
+        }
+        window.contentView?.superview?.needsDisplay = true
+    }
+
+    /// Scrolls the page in the settings window (its biggest scroll view).
+    private static func scroll(_ dy: Double, seconds: Double) async {
+        func all(_ v: NSView) -> [NSScrollView] { (v as? NSScrollView).map { [$0] } ?? v.subviews.flatMap(all) }
+        guard let view = settings?.contentView.map(all)?.max(by: { $0.frame.width < $1.frame.width }), let page = view.documentView else { return }
+        let clip = view.contentView, start = clip.bounds.origin, began = CACurrentMediaTime()
+        let end = min(max(start.y + (page.isFlipped ? dy : -dy), 0), page.frame.height - clip.bounds.height)
+        while true {
+            let t = min(1, (CACurrentMediaTime() - began) / max(seconds, 0.01)), e = t * t * (3 - 2 * t)
+            clip.scroll(to: NSPoint(x: start.x, y: start.y + (end - start.y) * e))
+            view.reflectScrolledClipView(clip)
+            if t >= 1 { return }
+            try? await Task.sleep(for: .milliseconds(8))
         }
     }
 
@@ -84,5 +113,10 @@ enum DevDemo {
             try? await Task.sleep(for: .milliseconds(8))
         }
     }
+}
+
+private final class ActiveLookingWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
 }
 #endif

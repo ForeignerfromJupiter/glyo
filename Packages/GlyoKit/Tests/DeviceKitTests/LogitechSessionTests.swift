@@ -57,6 +57,13 @@ final class ReplayDevice: HIDPPDeviceIO, @unchecked Sendable {
     }
 }
 
+private final class PostedButtons: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [String] = []
+    func add(_ s: String) { lock.withLock { list.append(s) } }
+    var all: [String] { lock.withLock { list } }
+}
+
 private func tempDirectory() -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("glyo-tests-\(UUID().uuidString)")
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -117,6 +124,29 @@ struct LogitechSessionTests {
         #expect(containsRequest(device.sent, [0xFF, 0x09, 0x3A, 0x00, 0xC3, 0x22]))
         #expect(journal.entry(for: "mx") == nil)
         #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("diverts-active.json").path))
+    }
+
+    /// Per-app settings give a button back when the app in front changes. If it's held right then, the mouse never
+    /// reports its release to Glyo, so Glyo must end the press itself, even with other buttons still taken over.
+    @Test func aHeldButtonThatIsGivenBackIsReleased() throws {
+        let (_, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir), backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        let posted = PostedButtons()
+        session.router.postButton = { number, down, _ in posted.add("\(number) \(down ? "down" : "up")") }
+        session.apply(LogitechDesired(divert: [0x00C3: true, 0x00C4: false]), journal: journal, backups: backups)
+
+        let press = HIDPPReport(bytes: ReplayDevice.bytes("11 FF 09 00 00 C3 00 00 00 00 00 00 00 00 00 00 00 00 00 00"))!
+        #expect(session.router.handle(press))
+        session.apply(LogitechDesired(divert: [0x00C4: false]), journal: journal, backups: backups)
+        #expect(posted.all == ["24 down", "24 up"])
+
+        // Taken over again later, its next press counts as a new one.
+        session.apply(LogitechDesired(divert: [0x00C3: true, 0x00C4: false]), journal: journal, backups: backups)
+        _ = session.router.handle(press)
+        #expect(posted.all == ["24 down", "24 up", "24 down"])
     }
 
     @Test func leftoverDivertsFromACrashAreReleasedOnAttach() throws {

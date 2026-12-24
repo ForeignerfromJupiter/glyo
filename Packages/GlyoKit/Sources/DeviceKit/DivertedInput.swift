@@ -79,6 +79,8 @@ final class SessionInputRouter: @unchecked Sendable {
     private var touching = false
     private var accumulator = 0
 
+    /// Posts a virtual button's press or release (number, down, sender). Tests replace it.
+    var postButton: @Sendable (Int, Bool, UInt64) -> Void = { DivertedEventPoster.button($0, down: $1, sender: $2) }
     var onBattery: (@Sendable (BatteryReading) -> Void)?
     var onReconnect: (@Sendable () -> Void)?
     var onWheelModeChanged: (@Sendable () -> Void)?
@@ -94,8 +96,28 @@ final class SessionInputRouter: @unchecked Sendable {
             defer { held = []; touching = false; accumulator = 0 }
             return (held, touching, config.senderID)
         }
-        for cid in buttons { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: false, sender: sender) } }
-        if wasTouching { DivertedEventPoster.button(VirtualButton.thumbTouch, down: false, sender: sender) }
+        for cid in buttons { if let n = VirtualButton.number(forControlID: cid) { postButton(n, false, sender) } }
+        if wasTouching { postButton(VirtualButton.thumbTouch, false, sender) }
+    }
+
+    /// Glyo gave this button back to the mouse, for example because the app in front changed. From now on the mouse
+    /// reports it some other way, so a press that's still held ends here.
+    func release(control cid: UInt16) {
+        let (wasHeld, sender): (Bool, UInt64) = lock.withLock {
+            let was = held.contains(cid)
+            held.removeAll { $0 == cid }
+            return (was, config.senderID)
+        }
+        if wasHeld, let n = VirtualButton.number(forControlID: cid) { postButton(n, false, sender) }
+    }
+
+    /// The same for the thumb wheel's touch.
+    func releaseThumbTouch() {
+        let (was, sender): (Bool, UInt64) = lock.withLock {
+            defer { touching = false; accumulator = 0 }
+            return (touching, config.senderID)
+        }
+        if was { postButton(VirtualButton.thumbTouch, false, sender) }
     }
 
     /// Returns true when the report was a notification this device handles.
@@ -114,8 +136,8 @@ final class SessionInputRouter: @unchecked Sendable {
                     defer { held = now }
                     return (now.filter { !held.contains($0) }, held.filter { !now.contains($0) })
                 }
-                for cid in released { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: false, sender: c.senderID) } }
-                for cid in pressed { if let n = VirtualButton.number(forControlID: cid) { DivertedEventPoster.button(n, down: true, sender: c.senderID) } }
+                for cid in released { if let n = VirtualButton.number(forControlID: cid) { postButton(n, false, c.senderID) } }
+                for cid in pressed { if let n = VirtualButton.number(forControlID: cid) { postButton(n, true, c.senderID) } }
                 onActivity?()
                 return true
             }
@@ -137,7 +159,7 @@ final class SessionInputRouter: @unchecked Sendable {
                 if e.phase == .stop || e.phase == .inactive { accumulator = 0 }
                 return (changed, whole)
             }
-            if let down = touchChanged { DivertedEventPoster.button(VirtualButton.thumbTouch, down: down, sender: c.senderID) }
+            if let down = touchChanged { postButton(VirtualButton.thumbTouch, down, c.senderID) }
             if steps != 0 {
                 let direction: Int32 = steps > 0 ? c.thumbSign : -c.thumbSign
                 for _ in 0..<min(abs(steps), 8) { DivertedEventPoster.thumbWheelStep(direction) }

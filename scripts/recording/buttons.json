@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "buttons": [
+    { "button": 2, "click": { "system": { "_0": "spotlight" } }, "dragToPan": true },
+    { "button": 3, "click": { "actionRing": {} }, "dragToPan": false },
+    { "button": 4, "click": { "system": { "_0": "missionControl" } }, "doubleClick": { "system": { "_0": "lastApp" } }, "hold": { "system": { "_0": "showDesktop" } }, "dragToPan": false },
+    { "button": 24, "click": { "system": { "_0": "missionControl" } }, "dragUp": { "system": { "_0": "missionControl" } }, "dragDown": { "system": { "_0": "appExpose" } }, "dragLeft": { "system": { "_0": "spaceLeft" } }, "dragRight": { "system": { "_0": "spaceRight" } }, "dragToPan": false }
+  ]
+}

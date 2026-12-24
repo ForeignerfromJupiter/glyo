@@ -43,7 +43,7 @@ import Testing
         var r = ButtonRecognizer()
         _ = r.down(button: 4, triggers: triggers(hold: 9), chordAction: 0, at: 0)
         #expect(r.deadline(at: 0.5).first == .fire(9))
-        #expect(r.down(button: 3, triggers: triggers(click: 7), chordAction: 0, at: 0.6) .decision == .swallow)
+        #expect(r.down(button: 3, triggers: triggers(click: 7), chordAction: 0, holdIsOpen: true, at: 0.6).decision == .swallow)
         #expect(r.up(button: 3, at: 0.7) .decision == .swallow)
         #expect(r.up(button: 4, at: 0.8).first == .holdEnd)
     }
@@ -55,7 +55,93 @@ import Testing
         #expect(r.down(button: 2, triggers: triggers(dragToPan: true), chordAction: 0, at: 5).first == .panEnd)
     }
 
+    /// The hold's release got lost and nothing is open any more: other buttons must not stay dead.
+    @Test func aLostReleaseAfterAHoldDoesNotBlockOtherButtons() {
+        var r = ButtonRecognizer()
+        _ = r.down(button: 4, triggers: triggers(hold: 9), chordAction: 0, at: 0)
+        _ = r.deadline(at: 0.5)
+        #expect(r.down(button: 3, triggers: triggers(click: 7), chordAction: 0, at: 5).first == .holdEnd)
+        #expect(r.up(button: 3, at: 5.1).first == .fire(7))
+    }
+
+    /// However many buttons are down at once, the app gets no release of a press it never saw.
+    @Test func everySwallowedPressSwallowsItsRelease() {
+        var r = ButtonRecognizer()
+        for b in [UInt8(3), 4, 5] { #expect(r.down(button: b, triggers: triggers(click: 7), chordAction: 0, at: 0).decision == .swallow) }
+        for b in [UInt8(4), 3, 5] { #expect(r.up(button: b, at: 0.1).decision == .swallow, "button \(b)") }
+        #expect(r.isIdle)
+
+        _ = r.down(button: 3, triggers: triggers(hold: 9), chordAction: 0, at: 1)
+        _ = r.deadline(at: 1.5)
+        for b in [UInt8(4), 5] { _ = r.down(button: b, triggers: triggers(click: 7), chordAction: 0, holdIsOpen: true, at: 1.6) }
+        for b in [UInt8(4), 5] { #expect(r.up(button: b, at: 1.7).decision == .swallow, "button \(b)") }
+        #expect(r.up(button: 3, at: 1.8).first == .holdEnd)
+    }
+
+    /// An ordinary drag belongs to the app, which saw its press: its release must still arrive.
+    @Test func anotherButtonDuringAnOrdinaryDragLeavesItsReleaseToTheApp() {
+        var r = ButtonRecognizer()
+        _ = r.down(button: 2, triggers: triggers(click: 7), chordAction: 0, at: 0)
+        #expect(r.drag(deltaX: 30, deltaY: 0, at: 0.1).decision == .replaceWithDown(button: 2))
+        _ = r.down(button: 3, triggers: triggers(click: 8), chordAction: 0, at: 0.2)
+        #expect(r.up(button: 2, at: 0.3).decision == .pass)
+        #expect(r.up(button: 3, at: 0.4).first == .fire(8))
+    }
+
     // MARK: Through the tap
+
+    /// The release got lost, and the next press happens where Glyo leaves the button alone: press and release both
+    /// belong to the app then.
+    @MainActor @Test(arguments: [true, false])
+    func aPressAfterALostReleaseBelongsToTheApp(glyoOff: Bool) {
+        let (session, _, buttons, publisher) = make(settings(ButtonBinding(button: 3, click: .system(.missionControl))))
+        _ = session.handle(type: .otherMouseDown, event: mouse(.otherMouseDown, 3))
+        publisher.publish(GlyoSettings().runtimeConfig(devices: [], passThrough: glyoOff))
+        for type in [CGEventType.otherMouseDown, .otherMouseUp] {
+            let event = mouse(type, 3)
+            #expect(session.handle(type: type, event: event)?.takeUnretainedValue() === event)
+        }
+        #expect(buttons.activeButton == 0)
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// With two buttons held, macOS may put the other one's number on the drag that becomes the press.
+    @MainActor @Test func anOrdinaryDragPressesTheRightButton() {
+        var s = GlyoSettings()
+        s.buttons = [ButtonBinding(button: 3, click: .system(.missionControl)), ButtonBinding(button: 2, click: .system(.missionControl))]
+        let (session, _, _, publisher) = make(s.runtimeConfig(devices: []))
+        _ = session.handle(type: .otherMouseDown, event: mouse(.otherMouseDown, 3))
+        _ = session.handle(type: .otherMouseDown, event: mouse(.otherMouseDown, 2))
+        let drag = mouse(.otherMouseDragged, 3, dx: 40)
+        #expect(session.handle(type: .otherMouseDragged, event: drag)?.takeUnretainedValue() === drag)
+        #expect(drag.type == .otherMouseDown)
+        #expect(drag.getIntegerValueField(.mouseEventButtonNumber) == 2)
+        withExtendedLifetime(publisher) {}
+    }
+
+    /// The app that came to the front must not see the held key's repeats: it would never see the key go up.
+    @MainActor @Test(arguments: [true, false])
+    func repeatsOfAHeldKeyButtonDoNotReachTheNextApp(glyoOff: Bool) {
+        var s = GlyoSettings()
+        s.buttons = [ButtonBinding(button: 27, click: .system(.missionControl))]
+        let (session, _, buttons, publisher) = make(s.runtimeConfig(devices: [], keyButtons: [(senderIDs: [0], keyCode: 0x69, button: 27)]))
+        func key(down: Bool, repeating: Bool = false) -> CGEvent {
+            let e = CGEvent(keyboardEventSource: nil, virtualKey: 0x69, keyDown: down)!
+            e.setIntegerValueField(.keyboardEventAutorepeat, value: repeating ? 1 : 0)
+            return e
+        }
+        _ = session.handle(type: .keyDown, event: key(down: true))
+        publisher.publish(GlyoSettings().runtimeConfig(devices: [], passThrough: glyoOff))
+        #expect(session.handle(type: .keyDown, event: key(down: true, repeating: true)) == nil)
+        #expect(session.handle(type: .keyUp, event: key(down: false)) == nil)
+        #expect(buttons.activeButton == 0)
+        for down in [true, false] {
+            let later = key(down: down)
+            #expect(session.handle(type: down ? .keyDown : .keyUp, event: later)?.takeUnretainedValue() === later)
+        }
+        withExtendedLifetime(publisher) {}
+    }
+
 
     private func mouse(_ type: CGEventType, _ button: Int64, dx: Int64 = 0) -> CGEvent {
         let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: 100, y: 100),

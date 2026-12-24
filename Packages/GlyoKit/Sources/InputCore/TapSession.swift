@@ -458,13 +458,14 @@ public final class TapSession: @unchecked Sendable {
     @inline(__always)
     private func handleKey(down: Bool, event: CGEvent, ticks: UInt64) -> Unmanaged<CGEvent>? {
         let passed = Unmanaged.passUnretained(event)
-        if passThrough, down { return passed }
         guard let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return passed }
         let snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
         let known = snapshot._withUnsafeGuaranteedRef { $0.keyButtonCount } > 0
-        // With no key-buttons set for this app, only the release of one that's still held matters.
-        if !known {
-            if down { return passed }
+        // With Glyo off or no key-buttons set for this app, only one that's still held matters: the app never saw
+        // its press, so it gets neither the key's repeats nor its release.
+        var onlyHeld = passThrough
+        if !known { onlyHeld = true }
+        if onlyHeld {
             guard let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.holdsKeyButton }) else { return passed }
         }
         let eventBits = passed.toOpaque()
@@ -476,10 +477,16 @@ public final class TapSession: @unchecked Sendable {
         if fields.userData == ScrollGestureEvents.glyoEventSourceUserData { return passed }
         let sender: UInt64 = _unsafePerformance { glyo_event_sender_id(Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()) }
         let code = UInt16(truncatingIfNeeded: fields.keyCode)
-        var button: UInt8 = 0
-        if !down, let buttonsRef { button = buttonsRef._withUnsafeGuaranteedRef { $0.ownedKeyButton(code, sender: sender) } }
+        var held: UInt8 = 0
+        if let buttonsRef { held = buttonsRef._withUnsafeGuaranteedRef { $0.ownedKeyButton(code, sender: sender) } }
+        var freshPress = down
+        if fields.repeating != 0 { freshPress = false }
+        var button: UInt8 = freshPress ? 0 : held
         if button == 0, !passThrough { button = snapshot._withUnsafeGuaranteedRef { $0.keyButton(sender: sender, keyCode: code) } }
-        guard button != 0 else { return passed }
+        guard button != 0 else {
+            if freshPress, held != 0, let buttonsRef { buttonsRef._withUnsafeGuaranteedRef { $0.forget(held, ticks: ticks) } }
+            return passed
+        }
         shared.eventsSeen.increment()
         if fields.repeating != 0 { return nil }   // held key-button: the recognizer times holds itself
         notePress(button: Int64(button), down: down)
@@ -499,13 +506,24 @@ public final class TapSession: @unchecked Sendable {
               let raw = UnsafeRawPointer(bitPattern: UInt(adoptedSnapshotBits)) else { return untouched }
         // The rest of a press Glyo took (its drags and release) goes to the recognizer even if the app in front has
         // changed to one where Glyo is off or has no buttons. The app never saw the press.
-        var owned = false
-        if type != .otherMouseDown { owned = buttonsRef._withUnsafeGuaranteedRef { $0.owns(button) } }
-        if passThrough, !owned { return untouched }
+        // A new press of a button Glyo still thinks is held means its release got lost.
+        let owned = buttonsRef._withUnsafeGuaranteedRef { $0.owns(button) }
+        let isDown = type == .otherMouseDown
+        if passThrough {
+            if isDown {
+                if owned { buttonsRef._withUnsafeGuaranteedRef { $0.forget(button, ticks: ticks) } }
+                return untouched
+            }
+            if !owned { return untouched }
+        }
         var snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(raw)
         let hasVariants = snapshot._withUnsafeGuaranteedRef { $0.hasVariants }
-        if !hasVariants, !owned {
-            guard snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) else { return untouched }
+        if !hasVariants, !snapshot._withUnsafeGuaranteedRef({ $0.hasButtonBindings }) {
+            if isDown {
+                if owned { buttonsRef._withUnsafeGuaranteedRef { $0.forget(button, ticks: ticks) } }
+                return untouched
+            }
+            if !owned { return untouched }
         }
         let fields = (button: Int64(button), dx: dx, dy: dy, location: location)
 
@@ -528,13 +546,18 @@ public final class TapSession: @unchecked Sendable {
                 if let child = snapshot._withUnsafeGuaranteedRef({ $0.variant(sender: sender, x: x, y: y) }) {
                     snapshot = Unmanaged<RuntimeSnapshot>.fromOpaque(child)
                 }
-                if snapshot._withUnsafeGuaranteedRef({ $0.passThrough }) { return untouched }
+                if snapshot._withUnsafeGuaranteedRef({ $0.passThrough }) {
+                    if owned { buttonsRef._withUnsafeGuaranteedRef { $0.forget(button, ticks: ticks) } }
+                    return untouched
+                }
             }
+            let ringOpen = shared.ringCapturesWheel.load() != 0
             let triggers = snapshot._withUnsafeGuaranteedRef { $0.triggers(forButton: fields.button) }
             let held = buttonsRef._withUnsafeGuaranteedRef { $0.activeButton }
             let chord = held != 0 ? snapshot._withUnsafeGuaranteedRef { $0.chordAction(held, button) } : 0
             decision = buttonsRef._withUnsafeGuaranteedRef {
-                $0.down(button: button, triggers: triggers, chordAction: chord, ticks: ticks, location: fields.location)
+                $0.down(button: button, triggers: triggers, chordAction: chord, holdIsOpen: ringOpen, ticks: ticks,
+                        location: fields.location)
             }
         case .otherMouseUp:
             decision = buttonsRef._withUnsafeGuaranteedRef { $0.up(button: button, ticks: ticks, location: fields.location) }
@@ -548,10 +571,15 @@ public final class TapSession: @unchecked Sendable {
             return untouched
         case .swallow:
             return nil
-        case .replaceWithDown:
+        case .replaceWithDown(let pressed):
             if !canReplace { return untouched }
-            // This drag event becomes the button's press, so the app sees press, drags, release.
-            _unsafePerformance { Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue().type = .otherMouseDown }
+            // This drag event becomes the button's press, so the app sees press, drags, release. With two buttons held,
+            // the drag may carry the other one's number.
+            _unsafePerformance {
+                let e = Unmanaged<CGEvent>.fromOpaque(eventBits).takeUnretainedValue()
+                e.type = .otherMouseDown
+                e.setIntegerValueField(.mouseEventButtonNumber, value: Int64(pressed))
+            }
             return untouched
         }
     }

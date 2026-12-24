@@ -233,6 +233,15 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
         return _unsafePerformance { recognizer.pointee.owns(button) }
     }
 
+    /// A press Glyo won't handle, of a button whose last release got lost (see `ButtonRecognizer.forget`).
+    @inline(__always)
+    func forget(_ button: UInt8, ticks: UInt64) {
+        let recognizer = self.recognizer
+        let result = _unsafePerformance { (recognizer.pointee.forget(button), recognizer.pointee.heldButton()) }
+        state.pointee.heldButton = result.1
+        if let effect = result.0 { perform(effect, ticks: ticks, generation: state.pointee.pressGeneration) }
+    }
+
     @inline(__always)
     func setGeneration(_ generation: UInt64) { state.pointee.generation = generation }
 
@@ -241,10 +250,11 @@ public final class ButtonDriver: NSObject, @unchecked Sendable {
     var activeButton: UInt8 { state.pointee.heldButton }
 
     @inline(__always)
-    func down(button: UInt8, triggers: ButtonTriggers, chordAction: UInt16, ticks: UInt64, location: CGPoint) -> ButtonRecognizer.Decision {
+    func down(button: UInt8, triggers: ButtonTriggers, chordAction: UInt16, holdIsOpen: Bool, ticks: UInt64,
+              location: CGPoint) -> ButtonRecognizer.Decision {
         state.pointee.location = location
         let time = seconds(ticks), recognizer = self.recognizer
-        let result = _unsafePerformance { (recognizer.pointee.down(button: button, triggers: triggers, chordAction: chordAction, at: time), recognizer.pointee.heldButton()) }
+        let result = _unsafePerformance { (recognizer.pointee.down(button: button, triggers: triggers, chordAction: chordAction, holdIsOpen: holdIsOpen, at: time), recognizer.pointee.heldButton()) }
         let output = result.0
         // A chord's action belongs to this press; anything else fired here is an earlier click that was waiting.
         // (Plain ifs: an && here would retain self, which the no-lock check rejects.)

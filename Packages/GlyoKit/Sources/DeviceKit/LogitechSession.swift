@@ -362,6 +362,7 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
                 do {
                     try endpoint.setControlReporting(index: reprog, cid: cid, divert: false, rawXY: rawXY ? false : nil)
                     diverted[cid] = nil
+                    router.release(control: cid)
                 } catch {
                     log.error("\(self.id, privacy: .public): release \(cid) failed: \(String(describing: error), privacy: .public)")
                 }
@@ -379,6 +380,7 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
             do {
                 try endpoint.setThumbWheelReporting(index: thumbIndex, divert: wantThumb, invert: thumbInverted)
                 thumbDiverted = wantThumb
+                if !wantThumb { router.releaseThumbTouch() }
             } catch {
                 state.problem = "Couldn't take over the thumb wheel (\(error))."
             }

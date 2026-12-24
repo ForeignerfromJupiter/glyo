@@ -392,3 +392,27 @@ The first update. It's the real test that updates work for everyone on 1.0.0.
 8. Turn the MX off and on again with Glyo's setting on: within about 3 seconds after it reconnects, Glyo's setting is back.
 9. Pick **System setting** again: nothing of Glyo's stays.
 10. The G304 keeps its own settings, separate from the MX.
+
+---
+
+## 1.0.4
+
+A bug-fix version. About 10 minutes with the MX Master 3S. The automatic checks pass; these need a real mouse in a real hand.
+
+**Buttons across apps**
+- [ ] Settings → Buttons, "Editing:" set to one app only (for example Figma): give the **gesture button** an action. In that app it does it; in every other app it does what it did before.
+- [ ] In that app, hold the gesture button, press ⌘Tab to another app, then let go. The pointer moves freely, and Back, Forward and the wheel all still work.
+- [ ] With **Hold and move to pan** on for the middle button: pan a page, and press Back while still holding. The pan ends, Back does its job, and the pointer isn't stuck.
+- [ ] Hold Back so the ring opens, press Forward while it's open, let go of both. The ring still works, and so does the next press of each button.
+
+**Setup**
+- [ ] Devices → **Run Setup Again**, press a few buttons, close the window halfway. Do that three times. Glyo keeps running.
+
+**Videos**
+- [ ] YouTube: the wheel over the player changes the volume, the side wheel skips, and beside the player the page scrolls.
+- [ ] Netflix or Hotstar: the side wheel over a row still pages it.
+
+**Other**
+- [ ] System Settings → General → Login Items: turn Glyo off. Then in Glyo, Settings → General, turn **Open at Login** on. System Settings opens so you can allow it.
+- [ ] Your settings, ring and profiles are all still there after the update.
+- [ ] After a day of use, hold ⌥ and open the menu: memory is under 60 MB.

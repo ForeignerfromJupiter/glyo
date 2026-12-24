@@ -94,8 +94,9 @@ public struct ButtonRecognizer: Sendable {
     @usableFromInline var pendingDeadline = 0.0
     @usableFromInline var pendingClick: UInt16 = 0
     @usableFromInline var hasPending = false
-    /// The other button of a chord that fired: its release is swallowed too.
-    @usableFromInline var chordPartner: UInt8 = 0
+    /// Buttons whose press Glyo swallowed but which aren't `active` any more (one bit each): a chord's other button,
+    /// or a press another button took over from. The app never saw them go down, so their release is swallowed too.
+    @usableFromInline var swallowed: UInt32 = 0
 
     public init(timing: Timing = Timing()) {
         self.timing = timing
@@ -113,8 +114,32 @@ public struct ButtonRecognizer: Sendable {
 
     /// True while Glyo has taken this button's press, so its drags and release belong here whatever changed since.
     @inlinable public func owns(_ button: UInt8) -> Bool {
-        if chordPartner != 0, chordPartner == button { return true }
+        if swallowed & bit(button) != 0 { return true }
         return !modeIs(.idle) && active == button
+    }
+
+    @inlinable func bit(_ button: UInt8) -> UInt32 { 1 << UInt32(button & 31) }
+
+    /// What the current press still owes: the end of its pan, wheel layer or hold.
+    @inlinable func owedEnd() -> Effect? {
+        switch mode {
+        case .panning: return .panEnd
+        case .wheelLayer: return .wheelLayerEnd(layer: triggers.wheelLayer)
+        case .consumed: return holdFired ? .holdEnd : nil
+        case .idle, .pressed, .passthrough: return nil
+        }
+    }
+
+    /// This button is pressed again, so its last release got lost, and Glyo won't handle the new press. Its real
+    /// release must reach the app then. Returns the end the old press still owes.
+    @inlinable
+    public mutating func forget(_ button: UInt8) -> Effect? {
+        swallowed &= ~bit(button)
+        guard !modeIs(.idle), button == active else { return nil }
+        let owed = owedEnd()
+        mode = .idle
+        holdFired = false
+        return owed
     }
 
     /// When `deadline(at:)` must be called next, if at all.
@@ -130,35 +155,29 @@ public struct ButtonRecognizer: Sendable {
     /// - Parameters:
     ///   - triggers: this button's triggers.
     ///   - chordAction: the chord action for (held button + this button), or 0.
+    ///   - holdIsOpen: what the hold opened (the action ring) is still on screen, waiting for its own button.
     @inlinable
-    public mutating func down(button: UInt8, triggers buttonTriggers: ButtonTriggers, chordAction: UInt16, at time: Double) -> Output {
+    public mutating func down(button: UInt8, triggers buttonTriggers: ButtonTriggers, chordAction: UInt16,
+                              holdIsOpen: Bool = false, at time: Double) -> Output {
         // Second button while another is held: a chord.
         if modeIs(.pressed), button != active, chordAction != 0 {
             mode = .consumed
-            chordPartner = button
+            swallowed |= bit(button)
             return Output(.swallow, .fire(chordAction))
         }
-        guard buttonTriggers.isBound else { return Output(.pass) }
+        guard buttonTriggers.isBound else { return Output(.pass, forget(button)) }
+        swallowed &= ~bit(button)
 
         // A pan, a wheel layer or a fired hold still owes its end. A new press must not simply replace it, or the
         // pointer stays frozen (pan) or the ring never hears its release (hold).
-        var owed: Effect?
-        switch mode {
-        case .panning: owed = .panEnd
-        case .wheelLayer: owed = .wheelLayerEnd(layer: triggers.wheelLayer)
-        case .consumed:
-            if holdFired {
-                if button != active {
-                    // The hold (for example the open ring) goes on until its own button is released.
-                    chordPartner = button
-                    return Output(.swallow)
-                }
-                owed = .holdEnd   // its release got lost
-            }
-        case .idle, .pressed, .passthrough: break
+        if holdFired, holdIsOpen, modeIs(.consumed), button != active {
+            // The open ring goes on until its own button is released.
+            swallowed |= bit(button)
+            return Output(.swallow)
         }
+        let owed = owedEnd()
         // The new button takes over; the app never saw the old press, so its release is swallowed.
-        if owed != nil, button != active { chordPartner = active }
+        if button != active, !modeIs(.idle), !modeIs(.passthrough) { swallowed |= bit(active) }
 
         var flushed: Effect?
         if hasPending {
@@ -225,8 +244,8 @@ public struct ButtonRecognizer: Sendable {
 
     @inlinable
     public mutating func up(button: UInt8, at time: Double) -> Output {
-        if chordPartner != 0, button == chordPartner {
-            chordPartner = 0
+        if swallowed & bit(button) != 0 {
+            swallowed &= ~bit(button)
             return Output(.swallow)
         }
         guard !modeIs(.idle), button == active else { return Output(.pass) }
@@ -289,7 +308,7 @@ public struct ButtonRecognizer: Sendable {
             mode = .idle
             hasPending = false
             isSecondClick = false
-            chordPartner = 0
+            swallowed = 0
         }
         switch mode {
         case .panning: return .panEnd
