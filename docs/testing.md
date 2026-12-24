@@ -395,7 +395,7 @@ The first update. It's the real test that updates work for everyone on 1.0.0.
 
 ---
 
-## 1.0.4
+## 1.0.4 (released Dec 24, 2026)
 
 A bug-fix version. About 10 minutes with the MX Master 3S. The automatic checks pass; these need a real mouse in a real hand.
 
