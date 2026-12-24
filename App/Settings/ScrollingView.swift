@@ -173,18 +173,19 @@ private struct FeelSettings: View {
     private func slider(_ title: String, value: WritableKeyPath<ScrollTuning, Double>, range: ClosedRange<Double>, help: String) -> some View {
         let current = store.scrolling.tuning[keyPath: value]
         let fraction = (current - range.lowerBound) / max(range.upperBound - range.lowerBound, 0.0001)
+        let percent = Int((fraction * 100).rounded())
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
                 Spacer()
-                Text("\(Int((fraction * 100).rounded()))%")
+                Text("\(percent)%")
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
             }
             Slider(value: tuningBinding(value), in: range)
                 .accessibilityLabel(title)
-                .accessibilityValue(String(format: "%.0f percent", current * 100))
+                .accessibilityValue("\(percent) percent")
             Text(help).font(.caption).foregroundStyle(.secondary)
         }
     }
