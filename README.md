@@ -41,8 +41,12 @@ Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad d
 With [Homebrew](https://brew.sh):
 
 ```sh
+brew tap foreignerfromjupiter/glyo
+brew trust --cask foreignerfromjupiter/glyo/glyo
 brew install --cask foreignerfromjupiter/glyo/glyo
 ```
+
+The second line tells Homebrew you trust Glyo's source. If your Homebrew doesn't know `trust`, skip that line.
 
 Or by hand:
 
