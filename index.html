@@ -107,7 +107,8 @@ a { color: inherit; text-underline-offset: .2em; }
 .trust dt { font: 700 1.1875rem/1.3 var(--round); }
 .trust dd { margin-bottom: 20px; }
 .brew { margin-top: 28px; }
-.brew code { display: block; margin-top: 8px; padding: 14px 16px; border-radius: 12px; background: #120c44; color: #fff; font: .9375rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
+.brew code { display: block; margin-top: 8px; padding: 14px 16px; border-radius: 12px; background: #120c44; color: #fff; font: .9375rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
+.brew .note { margin-top: 8px; font-size: .875rem; }
 
 footer { background: var(--deep); color: #d5d0f5; padding-bottom: 48px; font-size: .9375rem; }
 footer .wrap > div { border-top: 1px solid #453b91; padding-top: 24px; display: grid; gap: 12px; }
@@ -223,7 +224,9 @@ footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
         <h2>Free, open source and private</h2>
         <p class="lead">No account and no tracking. Glyo goes online only to check for updates, and you can turn that off.</p>
         <div class="get"><a class="button" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download for Mac</a></div>
-        <div class="brew"><p>Or with Homebrew:</p><code>brew install --cask foreignerfromjupiter/glyo/glyo</code></div>
+        <div class="brew"><p>Or with Homebrew:</p><code>brew tap foreignerfromjupiter/glyo
+brew trust --cask foreignerfromjupiter/glyo/glyo
+brew install --cask foreignerfromjupiter/glyo/glyo</code><p class="note">The second line tells Homebrew you trust Glyo's source. If your Homebrew doesn't know <b>trust</b>, skip that line.</p></div>
       </div>
       <div>
         <h3 style="margin-bottom:20px">The first time you open it, Glyo asks for two permissions</h3>
