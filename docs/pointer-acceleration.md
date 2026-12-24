@@ -38,6 +38,12 @@ The public SDK (`IOKit/hidsystem/IOHIDEventSystemClient.h`, `IOHIDServiceClient.
   - Type `HIDPointerAcceleration` with value 3.0 → `IOHIDPointerAccelerator` + `IOHIDTableAcceleration` (macOS's normal curve), even with the system switch off.
   - `HIDMouseAcceleration = 1.0` → linear multiplier 1.0.
 
+## Why slow moves feel slow, and what helps (Dec 25)
+
+Read from `hidutil dump services` with the MX on *On*, speed 3. The curve's first stretch is nearly flat: output = 0.41 × input up to 2.6 in/s, then 2.0 × and 4.9 ×, with a ceiling from about 206 in/s. macOS prints negative offsets as 0, so the pieces only join up once those are worked out again. macOS assumes 400 counts per inch, so at 3400 DPI the flat stretch ends at a real hand speed of about 0.3 in/s.
+
+Speed 3 is the slider's maximum, so **DPI is the way to lift slow moves**. Calculated from the curve, 3400 → 4000 gives +18% at the slowest, up to about +70% near 0.3 in/s, +20 to 35% at normal speeds and about +5% when very fast. Not measured with a hand yet, and speeds above 3 are untested.
+
 ## What's built (Dec 4)
 
 - Devices → a mouse → **Pointer**: Acceleration *System setting* (default; Glyo writes nothing) / *On* (macOS's curve for this mouse, with Glyo's speed slider 0–3, even when the system switch is off) / *Off* (1:1; the speed then comes from DPI, which Logitech mice set under Logitech hardware, now labelled "Sensor speed (DPI)").
