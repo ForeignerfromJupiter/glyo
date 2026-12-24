@@ -42,7 +42,7 @@ The public SDK (`IOKit/hidsystem/IOHIDEventSystemClient.h`, `IOHIDServiceClient.
 
 Read from `hidutil dump services` with the MX on *On*, speed 3. The curve's first stretch is nearly flat: output = 0.41 × input up to 2.6 in/s, then 2.0 × and 4.9 ×, with a ceiling from about 206 in/s. macOS prints negative offsets as 0, so the pieces only join up once those are worked out again. macOS assumes 400 counts per inch, so at 3400 DPI the flat stretch ends at a real hand speed of about 0.3 in/s.
 
-Speed 3 is the slider's maximum, so **DPI is the way to lift slow moves**. Calculated from the curve, 3400 → 4000 gives +18% at the slowest, up to about +70% near 0.3 in/s, +20 to 35% at normal speeds and about +5% when very fast. Not measured with a hand yet, and speeds above 3 are untested.
+Speed 3 is the slider's maximum, so **DPI is the way to lift slow moves**. Calculated from the curve, 3400 → 4000 gives +18% at the slowest, up to about +70% near 0.3 in/s, +20 to 35% at normal speeds and about +5% when very fast. Ashik tried 4000 and it feels better (Dec 25). Pointer speeds above 3 are untested.
 
 ## What's built (Dec 4)
 
