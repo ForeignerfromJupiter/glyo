@@ -66,6 +66,10 @@ public final class InputController {
         guard let rect else { shared.videoRegion.store(0); return }
         shared.videoRegion.store(packVideoRegion(minX: rect.minX, minY: rect.minY, maxX: rect.maxX, maxY: rect.maxY))
     }
+    /// Whether scrolling a page keeps going when a video slides under the pointer, until a short pause.
+    public func setVideoWaitsForPause(_ on: Bool) {
+        shared.videoWaitsForPause.store(on ? 1 : 0)
+    }
     private var linksInstalled = false
     private var timedRecordingChecked = false
     private var screenObserver: NSObjectProtocol?

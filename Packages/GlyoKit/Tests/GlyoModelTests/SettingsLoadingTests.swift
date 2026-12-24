@@ -21,6 +21,19 @@ import Testing
         #expect(loaded.settings.buttons.count == 2)
     }
 
+    /// The preset "No glide" had another name until 1.0.4. Files keep the old one, so they work in both directions.
+    @Test func theRenamedPresetReadsOldFilesAndWritesTheSameName() throws {
+        #expect(try JSONDecoder().decode([ScrollPreset].self, from: Data(#"["mosLike"]"#.utf8)) == [.noGlide])
+        #expect(String(decoding: try JSONEncoder().encode([ScrollPreset.noGlide]), as: UTF8.self) == #"["mosLike"]"#)
+        #expect(ScrollPreset.allCases.map(\.displayName) == ["Precise", "Natural", "Fast", "No glide"])
+    }
+
+    /// Settings from 1.0.4 and earlier don't have the switch: it starts on.
+    @Test func scrollingThePageFirstStartsOn() throws {
+        #expect(GlyoSettings.load(try file { $0["mediaVolumeWaits"] = nil }).settings.mediaVolumeWaits)
+        #expect(!GlyoSettings.load(try file { $0["mediaVolumeWaits"] = false }).settings.mediaVolumeWaits)
+    }
+
     @Test func oneBadSettingLosesOnlyItself() throws {
         let loaded = GlyoSettings.load(try file { $0["profiles"] = "oops" })
         #expect(!loaded.complete)

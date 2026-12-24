@@ -100,7 +100,7 @@ Setup: **quit Logi Options+** (menu bar icon → Quit). It has its own smooth sc
 - [ ] The trackpad feels exactly as before (Glyo leaves it alone).
 
 **Settings → Scrolling → Feel**
-- [ ] Switching between Precise, Natural, Fast and Mos-like changes the feel immediately, with no restart. Mos-like never glides.
+- [ ] Switching between Precise, Natural, Fast and No glide changes the feel immediately, with no restart. No glide never glides.
 - [ ] The Speed, Acceleration and Glide length sliders change the feel live, and the curve picture updates. "Reset to …" appears once you've changed a slider.
 - [ ] Per mouse: turn on **Reverse vertical** for the G304 only. The G304 scrolls the other way and the MX Master doesn't. The ⌥ debug menu shows "Last scroll from: …" with the right mouse.
 - [ ] Turn off **Smooth scrolling** for one mouse: it goes back to normal, unsmoothed clicks, while the other stays smooth.
@@ -416,3 +416,14 @@ A bug-fix version. About 10 minutes with the MX Master 3S. The automatic checks 
 - [ ] System Settings → General → Login Items: turn Glyo off. Then in Glyo, Settings → General, turn **Open at Login** on. System Settings opens so you can allow it.
 - [ ] Your settings, ring and profiles are all still there after the update.
 - [ ] After a day of use, hold ⌥ and open the menu: memory is under 60 MB.
+
+---
+
+## 1.0.5
+
+- [ ] Scroll a long article with a video in it (a news page, for example) without moving the pointer. The page keeps scrolling when the video slides under the pointer.
+- [ ] Let the page come to rest for about a second, then turn the wheel over the video: the volume changes.
+- [ ] Scroll again until the video is under the pointer, then move the pointer a little on the video: the wheel changes the volume right away.
+- [ ] Scrolling → Per mouse → turn **Finish scrolling the page first** off: the volume takes over at once, as in 1.0.4. Turn it back on.
+- [ ] Scrolling → Feel shows **No glide** as the fourth preset, and your own choice is still selected.
+- [ ] Optional: with VoiceOver on, the Speed slider reads the same percentage as it shows.

@@ -3,8 +3,8 @@ public enum ScrollPreset: String, Codable, CaseIterable, Sendable, Identifiable 
     case precise
     case natural
     case fast
-    /// Easing without momentum, like the Mos app.
-    case mosLike
+    /// Easing without momentum. Settings files keep the name it had until 1.0.4, so they work in both directions.
+    case noGlide = "mosLike"
 
     public var id: Self { self }
 
@@ -13,7 +13,7 @@ public enum ScrollPreset: String, Codable, CaseIterable, Sendable, Identifiable 
         case .precise: "Precise"
         case .natural: "Natural"
         case .fast: "Fast"
-        case .mosLike: "Mos-like"
+        case .noGlide: "No glide"
         }
     }
 
@@ -22,7 +22,7 @@ public enum ScrollPreset: String, Codable, CaseIterable, Sendable, Identifiable 
         case .precise: "Short, exact steps with a brief glide."
         case .natural: "Feels like a trackpad: smooth steps and a natural glide."
         case .fast: "Covers long pages quickly, with a long glide."
-        case .mosLike: "Smooth steps that stop right away, without a glide."
+        case .noGlide: "Smooth steps that stop as soon as you do."
         }
     }
 
@@ -32,7 +32,7 @@ public enum ScrollPreset: String, Codable, CaseIterable, Sendable, Identifiable 
         case .precise: ScrollTuning(speed: 0.55, acceleration: 0.6, glide: 0.55, momentum: true)
         case .natural: ScrollTuning(speed: 1.0, acceleration: 1.0, glide: 1.0, momentum: true)
         case .fast: ScrollTuning(speed: 1.4, acceleration: 1.6, glide: 1.35, momentum: true)
-        case .mosLike: ScrollTuning(speed: 1.0, acceleration: 0.8, glide: 0, momentum: false)
+        case .noGlide: ScrollTuning(speed: 1.0, acceleration: 0.8, glide: 0, momentum: false)
         }
     }
 }
@@ -145,7 +145,7 @@ public struct ScrollParameters: Equatable, Sendable {
         p.momentumGrowth *= t.glide
         p.momentumEnabled = t.momentum && t.glide > 0.05
         if !p.momentumEnabled {
-            // Mos-like: a slightly longer ease so steps still feel smooth without a glide.
+            // No glide: a slightly longer ease so steps still feel smooth without a glide.
             p.easingTime = 0.11
         }
         return p
@@ -272,6 +272,8 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
     public var mediaSeek: Bool = true
     /// With the pointer over a video player, the vertical wheel turns the volume (Nov 17, Ashik's ask).
     public var mediaVolume: Bool = true
+    /// Scrolling a page keeps going when a video slides under the pointer, until a short pause (Dec 24, Ashik's ask).
+    public var mediaVolumeWaits: Bool = true
 
     public init(scrolling: Scrolling = Scrolling(), devices: [String: DeviceScrollSettings] = [:],
                 buttons: [ButtonBinding] = [], chords: [ChordBinding] = [], thumbWheel: WheelLayer? = nil) {
@@ -298,6 +300,7 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
         ring = try c.decodeIfPresent(ActionRingConfig.self, forKey: .ring)?.upgradingEarlierDefault ?? .default
         mediaSeek = try c.decodeIfPresent(Bool.self, forKey: .mediaSeek) ?? true
         mediaVolume = try c.decodeIfPresent(Bool.self, forKey: .mediaVolume) ?? true
+        mediaVolumeWaits = try c.decodeIfPresent(Bool.self, forKey: .mediaVolumeWaits) ?? true
     }
 
     /// These settings with one glide curve everywhere: in the global scrolling and in every profile that has its own.

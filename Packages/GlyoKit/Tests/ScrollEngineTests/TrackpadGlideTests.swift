@@ -114,6 +114,6 @@ import Testing
         long.glide = 2
         let doubled = ScrollParameters.from(long, glideCurve: .trackpad)
         #expect(abs(doubled.glideDistance(fromSpeed: 6000) - 2 * Self.trackpad.glideDistance(fromSpeed: 6000)) < 0.001)
-        #expect(!ScrollParameters.from(ScrollPreset.mosLike.defaults, glideCurve: .trackpad).momentumEnabled)
+        #expect(!ScrollParameters.from(ScrollPreset.noGlide.defaults, glideCurve: .trackpad).momentumEnabled)
     }
 }

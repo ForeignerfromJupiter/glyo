@@ -68,8 +68,6 @@ Everything else is filmed. These two need a real mouse and real apps, and can re
 - Don't show or name other mouse apps, including Logitech's own (Ashik, Dec 24). The video doesn't say "Logitech" either: it says "advanced mice like the MX Master 3S".
 - No Logitech logo or product photo. Use Glyo's own drawing.
 
-- One scrolling preset is called "Mos-like", after another mouse app. Keep the preset cards out of the picture (the draft shows the curve and sliders below them).
-
 ## Clips already recorded (Dec 24)
 
 All in `build/video/`, 5K, not in git. The pointer is moved by a script; everything on screen is Glyo itself.

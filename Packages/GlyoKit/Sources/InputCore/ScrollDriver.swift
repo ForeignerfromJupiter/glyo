@@ -77,6 +77,10 @@ public final class ScrollDriver: NSObject, @unchecked Sendable {
         return state.pointee.hasFallback
     }
 
+    /// True while Glyo is still moving the page: easing a step, or gliding.
+    @inline(__always)
+    var isMovingPage: Bool { state.pointee.running }
+
     /// New physics from a newly adopted snapshot. It's applied right away, because the engine reads the
     /// parameters each step.
     @inline(__always)
@@ -176,7 +180,7 @@ public final class ScrollDriver: NSObject, @unchecked Sendable {
         if !engine.pointee.isActive { pause() }
     }
 
-    private func pause() {
+    func pause() {
         state.pointee.running = false
         setLinkPaused(state.pointee.activeIndex, true)
         if let timer = fallbackTimer { CFRunLoopTimerSetNextFireDate(timer, .greatestFiniteMagnitude) }

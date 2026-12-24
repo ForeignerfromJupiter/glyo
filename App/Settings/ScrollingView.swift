@@ -139,6 +139,11 @@ private struct FeelSettings: View {
             EditorToggle("Wheel turns the volume over a video", isOn: Binding(
                 get: { store.settings.mediaVolume }, set: { store.settings.mediaVolume = $0 }))
             GroupNote("With the pointer over a playing video in the browser, scrolling up and down changes the volume. Move off the video and the page scrolls as usual.")
+            if store.settings.mediaVolume {
+                EditorToggle("Finish scrolling the page first", isOn: Binding(
+                    get: { store.settings.mediaVolumeWaits }, set: { store.settings.mediaVolumeWaits = $0 }))
+                GroupNote("If a video slides under the pointer while you scroll, the page keeps scrolling. Pause for a moment, or move the pointer, and the wheel turns the volume.")
+            }
             AddressPermissionRow()
         }
     }
@@ -277,7 +282,7 @@ private struct PresetCard: View {
         case .precise: "scope"
         case .natural: "hand.draw"
         case .fast: "hare"
-        case .mosLike: "pause.circle"
+        case .noGlide: "pause.circle"
         }
     }
 

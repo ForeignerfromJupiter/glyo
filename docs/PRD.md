@@ -101,7 +101,7 @@ Ten features ship in v1; each is done when every criterion below passes on both 
 
 - Wheel ticks become a continuous gesture with real scroll and momentum phases, so apps treat it like a trackpad: Safari rubber-bands, Maps and Figma pan natively.
 - Free-spin aware: rapid tick bursts (MagSpeed free-spin) switch to a long flick glide; slow ratcheted ticks stay precise.
-- Editable acceleration curve with presets: Precise, Natural (default), Fast, Mos-like (easing without momentum).
+- Editable acceleration curve with presets: Precise, Natural (default), Fast, No glide (easing without momentum).
 - Reverse direction per axis, per device, independent of trackpad natural scrolling.
 - Modifier layers: hold a key for precision, turbo, or force horizontal.
 - Accepts: a single slow tick moves a consistent small distance; a fast spin then release decelerates smoothly; scrolling the opposite way cancels momentum instantly; no stutter at 120 Hz ProMotion.

@@ -77,6 +77,91 @@ import Testing
         withExtendedLifetime((publisher, buttons)) {}
     }
 
+    /// Dec 24, Ashik's ask: a video that slides under a still pointer doesn't take the wheel from the page. A pause or
+    /// a pointer move gives it the volume. With the setting off, it takes the wheel at once, as before.
+    @MainActor @Test(arguments: [true, false]) func aVideoSlidingUnderThePointerWaitsForAPause(waits: Bool) {
+        let shared = RTShared()
+        let scroll = ScrollDriver(shared: shared)
+        scroll.installLinks([])
+        let buttons = ButtonDriver(shared: shared, scroll: scroll)
+        buttons.attach()
+        let session = TapSession(shared: shared, driver: scroll, buttons: buttons)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        shared.videoWaitsForPause.store(waits ? 1 : 0)
+        func volumeSteps(at point: CGPoint) -> Int {
+            let event = wheelTick(-1)
+            event.location = point
+            #expect(session.handle(type: .scrollWheel, event: event) == nil)
+            var count = 0
+            shared.actions.drain { if ActionMessage(packed: $0).layer == WheelLayer.volume.code { count += 1 } }
+            return count
+        }
+        let still = CGPoint(x: 400, y: 300)
+        #expect(volumeSteps(at: still) == 0, "no video yet: the page scrolls")
+        shared.videoRegion.store(packVideoRegion(minX: 100, minY: 200, maxX: 900, maxY: 650))
+        #expect(volumeSteps(at: still) == (waits ? 0 : 1))
+        #expect(volumeSteps(at: CGPoint(x: 405, y: 303)) == (waits ? 0 : 1), "a little drift is still the same scroll")
+        #expect(volumeSteps(at: CGPoint(x: 500, y: 300)) == 1, "the pointer moved on the video: volume")
+        session.pageScroll.pauseTicks = 0
+        #expect(volumeSteps(at: still) == (waits ? 0 : 1), "the page still glides: not a pause yet")
+        scroll.pause()
+        #expect(volumeSteps(at: still) == 1, "at rest, after a pause: volume")
+        withExtendedLifetime((publisher, buttons)) {}
+    }
+
+    @Test func aPageScrollEndsWithAPauseOrAMove() {
+        var run = PageScrollRun(pauseTicks: 100)
+        #expect(!run.continues(x: 0, y: 0, ticks: 5, moving: false), "nothing scrolled yet")
+        run.note(x: 0, y: 0, ticks: 10, moving: false)
+        #expect(run.continues(x: 0, y: 0, ticks: 109, moving: false))
+        #expect(!run.continues(x: 0, y: 0, ticks: 110, moving: false))
+        #expect(run.continues(x: 24, y: 0, ticks: 20, moving: false))
+        #expect(!run.continues(x: 25, y: 0, ticks: 20, moving: false))
+        #expect(run.continues(x: 0, y: 0, ticks: 500, moving: true), "the page still glides")
+        #expect(!run.continues(x: 25, y: 0, ticks: 500, moving: true))
+        // Each step keeps the run alive, but drift counts from where it began.
+        run.note(x: 20, y: 0, ticks: 100, moving: false)
+        #expect(run.continues(x: 20, y: 0, ticks: 190, moving: false))
+        #expect(!run.continues(x: 40, y: 0, ticks: 110, moving: false))
+    }
+
+    /// Dec 24 review: a hi-res notch begun on the page doesn't finish as a volume step, and an empty wheel event over a
+    /// video doesn't count as scrolling the page.
+    @MainActor @Test func theFirstVolumeStepNeedsAWholeNotchOfItsOwn() {
+        let shared = RTShared()
+        let scroll = ScrollDriver(shared: shared)
+        scroll.installLinks([])
+        let buttons = ButtonDriver(shared: shared, scroll: scroll)
+        buttons.attach()
+        let session = TapSession(shared: shared, driver: scroll, buttons: buttons)
+        let publisher = SnapshotPublisher(shared: shared)
+        publisher.publish(RuntimeConfig(passThrough: false))
+        shared.videoWaitsForPause.store(1)
+        func volumeSteps(_ event: CGEvent) -> Int {
+            event.location = CGPoint(x: 400, y: 300)
+            _ = session.handle(type: .scrollWheel, event: event)
+            var count = 0
+            shared.actions.drain { if ActionMessage(packed: $0).layer == WheelLayer.volume.code { count += 1 } }
+            return count
+        }
+        let video = packVideoRegion(minX: 100, minY: 200, maxX: 900, maxY: 650)
+        // An idle wheel over the video: an event with no movement, then a real step.
+        shared.videoRegion.store(video)
+        #expect(volumeSteps(wheelTick(0)) == 0)
+        #expect(volumeSteps(wheelTick(-1)) == 1)
+        // Fourteen fifteenths of a notch on the page, a pause, then one more step over the video.
+        shared.videoRegion.store(0)
+        for _ in 0..<14 { #expect(volumeSteps(hiResStep(-1.0 / 15)) == 0) }
+        shared.videoRegion.store(video)
+        scroll.pause()
+        session.pageScroll.pauseTicks = 0
+        #expect(volumeSteps(hiResStep(-1.0 / 15)) == 0)
+        for _ in 0..<13 { #expect(volumeSteps(hiResStep(-1.0 / 15)) == 0) }
+        #expect(volumeSteps(hiResStep(-1.0 / 15)) == 1)
+        withExtendedLifetime((publisher, buttons)) {}
+    }
+
     @Test func videoRegionPacksNegativeAndLargeScreenPoints() {
         let packed = packVideoRegion(minX: -1440, minY: -300, maxX: 2560, maxY: 1600)
         #expect(videoRegionContains(packed, x: -1000, y: 0))

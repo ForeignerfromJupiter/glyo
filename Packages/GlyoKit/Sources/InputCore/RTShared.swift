@@ -41,6 +41,8 @@ public struct RTShared: @unchecked Sendable {
     /// The video player on screen (Nov 17, Ashik's ask), packed by `packVideoRegion`, 0 when none. Vertical
     /// wheel ticks over it change the volume.
     public let videoRegion = AtomicU64()
+    /// 1 = a page scroll under way keeps the wheel when a video slides under the pointer (`PageScrollRun`).
+    public let videoWaitsForPause = AtomicU64()
 
     // Live input, for the settings window's mouse diagram (read by the main thread only while it's shown)
     /// Bit N set while mouse button N is held (0 left, 1 right, 2 middle, ..., 24+ virtual Logitech buttons).
@@ -62,7 +64,7 @@ public struct RTShared: @unchecked Sendable {
         latency.deallocate()
         recorder.deallocate()
         actions.deallocate()
-        for atomic in [eventsSeen, tapReenables, userInputDisables, watchdogTrips, busySince, ringCapturesWheel, videoRegion,
+        for atomic in [eventsSeen, tapReenables, userInputDisables, watchdogTrips, busySince, ringCapturesWheel, videoRegion, videoWaitsForPause,
                        desiredEnabled, watchdogHolding, recoveryGaveUp, snapshotSlot, adoptedGeneration, lastScrollSender,
                        pressedButtons, wheelUp, wheelDown, wheelLeft, wheelRight] {
             atomic.deallocate()

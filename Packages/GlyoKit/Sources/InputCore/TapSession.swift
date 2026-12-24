@@ -28,6 +28,8 @@ public final class TapSession: @unchecked Sendable {
     private var hiResLayerNotches = 0.0
     /// The same, for hi-res steps passed on to apps as ordinary ticks.
     private var hiResPassNotches = 0.0
+    /// The page scroll under way, so a video sliding under the pointer doesn't turn it into volume.
+    var pageScroll: PageScrollRun
     private var passThrough = true
     /// The scroll driver, kept alive by `driverOwner` and used through a plain pointer on the hot path.
     private let driverOwner: ScrollDriver?
@@ -43,6 +45,7 @@ public final class TapSession: @unchecked Sendable {
         buttonsRef = buttons.map { Unmanaged.passUnretained($0) }
         // Converted once here, so the RT thread works in raw mach ticks and never converts.
         recovery = TapRecoveryPolicy(maxTimeouts: 5, window: MachClock.ticks(fromNanoseconds: 10_000_000_000))
+        pageScroll = PageScrollRun(pauseTicks: MachClock.ticks(fromNanoseconds: 800_000_000))
     }
 
     /// The C function macOS calls for every tapped event, on the RT thread.
@@ -355,9 +358,17 @@ public final class TapSession: @unchecked Sendable {
 
         // Over a video player (Nov 17, Ashik's ask): the vertical wheel turns the volume instead of scrolling the
         // page. Only over the player itself, so the rest of the page (comments, the side list) still scrolls.
+        // A page scroll under way keeps the wheel when a video slides under the pointer, until a pause.
         if !fromThumbWheel, f.lineX == 0, f.fixedX == 0 {
+            let x = Double(f.location.x), y = Double(f.location.y)
+            var moving = false
+            if let driverRef { moving = driverRef._withUnsafeGuaranteedRef { $0.isMovingPage } }
+            let waits = shared.videoWaitsForPause.load() != 0
             let region = shared.videoRegion.load()
-            if region != 0, videoRegionContains(region, x: Double(f.location.x), y: Double(f.location.y)) {
+            var overVideo = region != 0
+            if overVideo { overVideo = videoRegionContains(region, x: x, y: y) }
+            if overVideo, waits { overVideo = !pageScroll.continues(x: x, y: y, ticks: ticks, moving: moving) }
+            if overVideo {
                 let lines = layerStep
                 if lines != 0 || fromHiRes, let buttonsRef, buttonsRef._withUnsafeGuaranteedRef({ $0.isReady }) {
                     // Hi-res fractions over the player are swallowed until a whole notch turns the volume.
@@ -366,6 +377,11 @@ public final class TapSession: @unchecked Sendable {
                     }
                     return nil
                 }
+            }
+            if wheelTickLines(line: f.lineY, fixed: f.fixedY) != 0 {
+                pageScroll.note(x: x, y: y, ticks: ticks, moving: moving)
+                // Part of a notch that scrolled the page mustn't count toward the first volume step later.
+                if waits { hiResLayerNotches = 0 }
             }
         }
 

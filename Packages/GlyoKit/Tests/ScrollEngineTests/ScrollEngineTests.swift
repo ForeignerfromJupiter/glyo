@@ -182,8 +182,8 @@ func ticks(_ count: Int, every interval: Double, from start: Double = 0.01, line
         #expect(distance(.natural) < distance(.fast))
     }
 
-    @Test func mosLikeNeverGlides() {
-        var sim = Simulation(parameters: .from(ScrollPreset.mosLike.defaults))
+    @Test func noGlideNeverGlides() {
+        var sim = Simulation(parameters: .from(ScrollPreset.noGlide.defaults))
         sim.run(ticks: ticks(20, every: 0.01), until: 4.0)
         #expect(sim.momentumFrames.isEmpty)
         #expect(sim.totalY > 0)

@@ -322,6 +322,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateMediaContext() {
         let s = settings.settings
         mediaContext.volumeEnabled = s.mediaVolume
+        input.setVideoWaitsForPause(s.mediaVolumeWaits)
         mediaContext.isEnabled = status == .active && (s.mediaSeek || s.mediaVolume)
     }
 

@@ -14,7 +14,7 @@ Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad d
 
 ## What it does
 
-- **Scrolling that feels native.** Every wheel tick becomes a smooth, trackpad-style scroll, with momentum and a gentle stop. Fast flicks go further; slow ticks stay precise. Pick a preset (Precise, Natural, Fast, Mos-like) or tune speed, acceleration and glide length yourself. Each mouse can have its own direction.
+- **Scrolling that feels native.** Every wheel tick becomes a smooth, trackpad-style scroll, with momentum and a gentle stop. Fast flicks go further; slow ticks stay precise. Pick a preset (Precise, Natural, Fast, No glide) or tune speed, acceleration and glide length yourself. Each mouse can have its own direction.
 - **Buttons that do things.** Give any button a click, double-click or hold action: Back and Forward, Mission Control, app switching, media keys, keyboard shortcuts, a menu command in the app you're using, AppleScript, Shortcuts and more. Hold a button and drag to pan, zoom or switch Spaces. Hold a button and turn the wheel to change volume, zoom or anything else.
 - **The action ring.** Hold a button and a ring of actions opens around the pointer: move toward one and let go. App bubbles fan out that app's windows, tabs and "New…" items.
 - **More from advanced mice.** On supported Logitech mice (tested on the MX Master 3S over Bluetooth and the G304 over Lightspeed): the gesture button, SmartShift, the thumb wheel, DPI, report rate and battery level, over Logitech's HID++ protocol.
@@ -26,7 +26,7 @@ Glyo is a small menu bar app. It makes a mouse wheel scroll the way a trackpad d
 
 **Scrolling.** Pick a feel, then fine-tune speed, acceleration and glide while you watch the curve change.
 
-<p align="center"><img src="docs/images/scrolling.png" alt="Scrolling settings with four presets (Precise, Natural, Fast, Mos-like), a speed curve, and sliders for speed, acceleration and glide length" width="800"></p>
+<p align="center"><img src="docs/images/scrolling.png" alt="Scrolling settings with four presets (Precise, Natural, Fast, No glide), a speed curve, and sliders for speed, acceleration and glide length" width="800"></p>
 
 **The action ring.** Choose the button that opens it, then arrange apps and actions around the ring. Drag bubbles to swap them.
 
