@@ -124,7 +124,8 @@ private struct DeviceDetailView: View {
                     }
                 }
                 if !device.isUntouched {
-                    PointerPanel(device: device, store: store, hasDPI: (logitech?.dpi?.choices.count ?? 0) > 1)
+                    PointerPanel(device: device, store: store, hasDPI: (logitech?.dpi?.choices.count ?? 0) > 1,
+                                 canRaiseDPI: logitech?.dpi.map { $0.current < ($0.choices.max() ?? 0) } ?? false)
                 }
                 if let logitech, device.isOnline {
                     LogitechPanel(device: device, state: logitech, monitor: monitor, store: store)
@@ -368,6 +369,8 @@ private struct PointerPanel: View {
     @Bindable var store: SettingsStore
     /// The mouse has a DPI slider under Logitech hardware, which sets the speed when acceleration is off.
     let hasDPI: Bool
+    /// That slider still has room to go up.
+    let canRaiseDPI: Bool
     @State private var dragging: Double?
 
     private enum Choice: Hashable { case system, on, off }
@@ -380,7 +383,10 @@ private struct PointerPanel: View {
         case .off: .off
         }
     }
-    private var speed: Double { dragging ?? settings.speed ?? PointerPlan.systemSpeed }
+    private var savedSpeed: Double { settings.speed ?? PointerPlan.systemSpeed }
+    private var speed: Double { dragging ?? savedSpeed }
+    /// Speed can't go higher, but the sensor can. Uses the saved speed, so nothing jumps under a drag.
+    private var pointsToDPI: Bool { canRaiseDPI && savedSpeed >= PointerSettings.speedRange.upperBound }
 
     var body: some View {
         EditorGroup("Pointer", symbol: "cursorarrow.motionlines") {
@@ -413,6 +419,10 @@ private struct PointerPanel: View {
                     }
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    if pointsToDPI {
+                        GroupNote("This is the top speed. To go faster, raise Sensor speed (DPI) under Logitech hardware.")
+                            .padding(.top, 2)
+                    }
                 }
             }
             GroupNote(note)

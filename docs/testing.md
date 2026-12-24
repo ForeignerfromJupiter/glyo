@@ -427,3 +427,9 @@ A bug-fix version. About 10 minutes with the MX Master 3S. The automatic checks 
 - [ ] Scrolling → Per mouse → turn **Finish scrolling the page first** off: the volume takes over at once, as in 1.0.4. Turn it back on.
 - [ ] Scrolling → Feel shows **No glide** as the fourth preset, and your own choice is still selected.
 - [ ] Optional: with VoiceOver on, the Speed slider reads the same percentage as it shows.
+
+---
+
+## 1.0.6
+
+- [ ] Devices → your MX Master 3S → Pointer, acceleration **On**: with Speed all the way up, a line under the slider points to **Sensor speed (DPI)**. Move Speed down a little and let go: the line goes away.
