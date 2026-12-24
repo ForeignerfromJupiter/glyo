@@ -419,7 +419,7 @@ A bug-fix version. About 10 minutes with the MX Master 3S. The automatic checks 
 
 ---
 
-## 1.0.5
+## 1.0.5 (released Dec 25, 2026)
 
 - [ ] Scroll a long article with a video in it (a news page, for example) without moving the pointer. The page keeps scrolling when the video slides under the pointer.
 - [ ] Let the page come to rest for about a second, then turn the wheel over the video: the volume changes.
