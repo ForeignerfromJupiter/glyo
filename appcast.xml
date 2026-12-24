@@ -3,6 +3,25 @@
     <channel>
         <title>Glyo</title>
         <item>
+            <title>1.0.4</title>
+            <pubDate>Thu, 24 Dec 2026 10:49:42 +0530</pubDate>
+            <sparkle:version>5</sparkle:version>
+            <sparkle:shortVersionString>1.0.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.4
+
+A bug-fix version.
+
+- **Buttons set for one app now work for the gesture and SmartShift buttons too.** Before, they did nothing unless they also had a job everywhere.
+- **No more stuck pointer or lost clicks** when you press a second button while panning, or when another app comes to the front while a button is held.
+- **Closing mouse setup halfway** could quit Glyo. Fixed.
+- **Your settings are safer.** If the settings file is ever damaged, Glyo keeps what it can read and saves a copy of the original.
+- **A browser or music app that stops responding** no longer freezes Glyo with it.
+- Smaller fixes to Open at Login, paging rows on video sites, Safari in the action ring, and long problem reports.
+]]></description>
+            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.4/Glyo-1.0.4.dmg" length="6627109" type="application/octet-stream" sparkle:edSignature="knR8RjOSPWFJvWaBPHpcYZkJ8tDlZjdBN2AVLhKVPZ1OekZf1FGU6DK+bWVKt2sCx9aEc+cUnW1yBh33xCiJAw=="/>
+        </item>
+        <item>
             <title>1.0.3</title>
             <pubDate>Wed, 23 Dec 2026 23:00:26 +0530</pubDate>
             <sparkle:version>4</sparkle:version>
@@ -30,19 +49,6 @@
 - The DPI slider is now called "Sensor speed (DPI)", so it isn't confused with the pointer speed.
 ]]></description>
             <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.2/Glyo-1.0.2.dmg" length="6566897" type="application/octet-stream" sparkle:edSignature="x+d1SQTeogfAskQg6H/Z0mFyx00s/g9ncMT7P+vynjBDLCo+ir/7cGjDLKFgKaqZlXe9+bU2auY92vWRfrJiCQ=="/>
-        </item>
-        <item>
-            <title>1.0.1</title>
-            <pubDate>Thu, 03 Dec 2026 22:59:02 +0530</pubDate>
-            <sparkle:version>2</sparkle:version>
-            <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.1
-
-- **Request a Feature and Report a Problem.** Both are in the menu bar menu and in Settings → General. Glyo fills in a GitHub issue with the details that help, such as your Glyo and macOS versions and which mice it sees. You read it in your browser and send it yourself; Glyo never sends anything on its own.
-- **Lighter in the background.** Once both permissions are granted, Glyo checks them every 15 seconds instead of every second.
-]]></description>
-            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.1/Glyo-1.0.1.dmg" length="6447667" type="application/octet-stream" sparkle:edSignature="mZa7b8QJXLyRo5GFnDG24vyfdWeDrhoRKCnhneRkyzmJ5WCnFc4bvC+mmxL0Ou5xzrkHxWBFIqkhskYubhDxDA=="/>
         </item>
     </channel>
 </rss>
