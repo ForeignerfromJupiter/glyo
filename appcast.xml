@@ -3,6 +3,20 @@
     <channel>
         <title>Glyo</title>
         <item>
+            <title>1.0.5</title>
+            <pubDate>Fri, 25 Dec 2026 02:27:12 +0530</pubDate>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>1.0.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.5
+
+- **Scrolling past a video no longer changes the volume.** When a video slides under the pointer, the page keeps scrolling. Pause for a moment, or move the pointer, and the wheel turns the volume. Prefer it the old way? Turn off Scrolling → Finish scrolling the page first.
+- **A clearer name:** the fourth scrolling preset is now called No glide. It feels the same.
+- **VoiceOver** reads the same percentage the scrolling sliders show.
+]]></description>
+            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.5/Glyo-1.0.5.dmg" length="6626973" type="application/octet-stream" sparkle:edSignature="/GP0gJ+Cn3j8Onv+ddY1ew7xY5Y13D8lOBt07qKGznd+zSyFNauVRCAZzYOkHiw7+g2hvTGCemjhzEeILvsTBQ=="/>
+        </item>
+        <item>
             <title>1.0.4</title>
             <pubDate>Thu, 24 Dec 2026 10:49:42 +0530</pubDate>
             <sparkle:version>5</sparkle:version>
@@ -34,21 +48,6 @@ A bug-fix version.
 - **Fixed:** choosing a scrolling preset no longer clears your "Hold a key while scrolling" settings.
 ]]></description>
             <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.3/Glyo-1.0.3.dmg" length="6591620" type="application/octet-stream" sparkle:edSignature="on4/Ksfshwr3dABKaL+rd4ZpCYkc7JuQPITpIpH9mM5IVujDQ2/EZdkzKZULoOHaJJ0/m4OCsvqydn7U3MhmCA=="/>
-        </item>
-        <item>
-            <title>1.0.2</title>
-            <pubDate>Sat, 05 Dec 2026 22:43:43 +0530</pubDate>
-            <sparkle:version>3</sparkle:version>
-            <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.2
-
-- **Pointer speed and acceleration, per mouse.** Settings → Devices → your mouse → Pointer. Choose System setting (Glyo changes nothing), On (macOS's acceleration with its own speed, even when acceleration is off in System Settings) or Off (the pointer moves exactly as far as your hand). Your System Settings come back whenever Glyo pauses or quits.
-- **Per-mouse profiles reach Logitech buttons.** A device profile now also applies to the extra buttons Glyo takes over on a Logitech mouse.
-- **Finer wheel steps (experimental, off by default).** On Logitech mice with a high-resolution wheel, Devices → Logitech hardware can have the wheel report each notch in small steps, for smoother, more exact slow scrolling. The speed stays the same.
-- The DPI slider is now called "Sensor speed (DPI)", so it isn't confused with the pointer speed.
-]]></description>
-            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.2/Glyo-1.0.2.dmg" length="6566897" type="application/octet-stream" sparkle:edSignature="x+d1SQTeogfAskQg6H/Z0mFyx00s/g9ncMT7P+vynjBDLCo+ir/7cGjDLKFgKaqZlXe9+bU2auY92vWRfrJiCQ=="/>
         </item>
     </channel>
 </rss>
