@@ -54,13 +54,6 @@ final class PermissionMonitor {
         onChange?()
     }
 
-    func isGranted(_ permission: Permission) -> Bool {
-        switch permission {
-        case .accessibility: accessibility
-        case .inputMonitoring: inputMonitoring
-        }
-    }
-
     /// Permissions Glyo has already formally asked macOS for in this session.
     private(set) var requested: Set<Permission> = []
 
