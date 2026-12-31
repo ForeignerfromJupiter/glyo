@@ -126,6 +126,38 @@ struct LogitechSessionTests {
         #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("diverts-active.json").path))
     }
 
+    /// Undo in the main window: a wheel setting that was never chosen means "leave the wheel alone", so taking a change
+    /// back in the settings writes nothing. The wheel's own old values are written instead.
+    @Test func theWheelGetsItsOldValuesBack() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir), backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        let before = try #require(session.state.wheel)
+
+        let write: [UInt8] = [0xFF, 0x0E, 0x1A]
+
+        // Nothing changed on the mouse: nothing to write.
+        session.writeWheel(before)
+        #expect(!containsRequest(device.sent, write))
+
+        // "Always clicks", and how the mouse reports it afterwards.
+        session.apply(LogitechDesired(settings: .init(wheelMode: .ratchet)), journal: journal, backups: backups)
+        #expect(containsRequest(device.sent, write + [0x02, 0xFF]))
+        let zeros = String(repeating: " 00", count: 12)
+        device.setReply("11 ff 0e 0a 00 00 00 00" + zeros, "11 ff 0e 0a 02 ff 0a 00" + zeros)
+        session.readWheel()
+        #expect(session.state.wheel?.mode == .ratchet)
+
+        // Taking it back in the settings alone writes nothing.
+        let count = device.sent.count
+        session.apply(LogitechDesired(), journal: journal, backups: backups)
+        #expect(!containsRequest(Array(device.sent.dropFirst(count)), write))
+        #expect(session.writeWheel(before))
+        #expect(containsRequest(Array(device.sent.dropFirst(count)), write + [0x02, 12]))
+    }
+
     /// Per-app settings give a button back when the app in front changes. If it's held right then, the mouse never
     /// reports its release to Glyo, so Glyo must end the press itself, even with other buttons still taken over.
     @Test func aHeldButtonThatIsGivenBackIsReleased() throws {

@@ -308,6 +308,25 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
         readWheel()
     }
 
+    /// Undo: puts the wheel back exactly as it was before a change. The saved settings can't do that alone, because one
+    /// that was never chosen means "leave the wheel alone". False if the mouse didn't answer.
+    @discardableResult
+    func writeWheel(_ old: LogitechDeviceState.Wheel) -> Bool {
+        guard applied?.standAside != true else { return true }
+        readWheel()
+        guard let now = state.wheel, now.freeSpinning != old.freeSpinning || now.autoDisengage != old.autoDisengage || now.torque != old.torque,
+              let i = index[enhancedSmartShift ? HIDPPFeature.smartShiftEnhanced.rawValue : HIDPPFeature.smartShift.rawValue] else { return true }
+        do {
+            try endpoint.setSmartShift(index: i, enhanced: enhancedSmartShift, mode: old.freeSpinning ? SmartShift.freeSpin : SmartShift.ratchet,
+                                       autoDisengage: UInt8(clamping: old.autoDisengage), torque: old.torque.map { UInt8(clamping: $0) })
+        } catch {
+            state.problem = "The mouse didn't take its old wheel setting back (\(error))."
+            return false
+        }
+        readWheel()
+        return true
+    }
+
     private func applyDPI(_ want: Int?, backups: LogitechBackupStore) {
         guard let want, let dpi = state.dpi, want != dpi.current, let i = index[HIDPPFeature.adjustableDPI.rawValue] else { return }
         backups.record(for: backupKey) { if $0.dpi == nil { $0.dpi = dpi.current } }

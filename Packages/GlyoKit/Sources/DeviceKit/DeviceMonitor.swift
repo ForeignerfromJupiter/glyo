@@ -67,6 +67,16 @@ public final class DeviceMonitor {
         prober.restoreDefaults(id: deviceID)
     }
 
+    /// Undo of a change to the wheel itself. Call after the settings were put back.
+    public func restoreWheel(deviceID: String, _ wheel: LogitechDeviceState.Wheel) {
+        prober.restoreWheel(id: deviceID, wheel)
+    }
+
+    /// Asks the mouse how its wheel is set right now. The answer arrives in `logitech`.
+    public func refreshWheel(deviceID: String) {
+        prober.refreshWheel(id: deviceID)
+    }
+
     public func performLogitech(_ action: LogitechActionKind) {
         prober.perform(action)
     }
