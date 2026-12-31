@@ -34,6 +34,8 @@ struct WindowTheme: Equatable {
     var dotEdge: Color { onAction }
     /// The dot of a part that's as it came, and its edge.
     var dotHollow: Color { pick(.white, .grey(0.2)) }
+    /// Close up, the parts that aren't open.
+    var dotQuiet: Color { pick(.white, .white) }
     var dotHollowEdge: Color { pick(.black(0.62), .white(0.66)) }
     /// Your last flick.
     var curve: Color { mark }

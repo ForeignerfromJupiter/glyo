@@ -148,7 +148,7 @@ public enum RingSummary {
         let count = s.ring.slots.count
         let opens = switch openers.count {
         case 0: "No button opens it"
-        case 1: "Opens with \(openers[0].name)"
+        case 1: "Opens with \(openers[0].name.replacingOccurrences(of: "Side button", with: "side button"))"
         default: "Opens with \(openers.count) buttons"
         }
         let on = glyoOn && !openers.isEmpty

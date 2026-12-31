@@ -46,6 +46,9 @@ func entry(_ id: String) throws -> [DeviceEntry.Control] {
         #expect(parts[1].spots.count == 12)
         #expect(parts[1].buttons.filter { $0.number == nil }.count == 7)
         #expect(!parts[1].isLocked)
+        var s = GlyoSettings()
+        s.buttons = [ButtonBinding(button: 7, click: .actionRing)]
+        #expect(RingSummary.make(settings: s, parts: parts, glyoOn: true).lines.last == .glyo("Opens with side button 5"))
         #expect(parts[1].buttons[2].name == "Side button 3")
     }
 

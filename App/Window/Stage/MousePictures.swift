@@ -14,8 +14,14 @@ struct MousePictures {
         let frame: CGRect
     }
 
+    /// The whole part, or only one of many side buttons.
+    struct Light: Hashable {
+        let kind: MousePart.Kind
+        var spot: String?
+    }
+
     let mouse: CGImage?
-    let glows: [MousePart.Kind: Glow]
+    let glows: [Light: Glow]
 
     private struct Key: Hashable { let id: String, theme: Bool }
     /// The last few, so going back to a mouse or to the other look doesn't draw again.
@@ -41,12 +47,15 @@ struct MousePictures {
             return renderer.cgImage
         }
         mouse = render(MouseDiagram(layout: geometry.layout).frame(width: Self.size.width, height: Self.size.height))
-        var glows: [MousePart.Kind: Glow] = [:]
-        for part in geometry.parts where !part.spots.isEmpty {
-            let paths = geometry.layout.hotspots.filter { part.spots.contains($0.id) }.map(\.path)
+        var glows: [Light: Glow] = [:]
+        let lights = geometry.parts.filter { !$0.spots.isEmpty }.flatMap { part in
+            [(Light(kind: part.kind), part.spots)] + (part.kind == .sideButtons ? part.spots.map { (Light(kind: part.kind, spot: $0), [$0]) } : [])
+        }
+        for (light, spots) in lights {
+            let paths = geometry.layout.hotspots.filter { spots.contains($0.id) }.map(\.path)
             let bounds = paths.map(\.boundingRect).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -14, dy: -14)
             let color = theme.glow
-            let light = Canvas { context, _ in
+            let picture = Canvas { context, _ in
                 context.scaleBy(x: StageCamera.closest, y: StageCamera.closest)
                 context.translateBy(x: -bounds.minX, y: -bounds.minY)
                 for path in paths {
@@ -56,7 +65,7 @@ struct MousePictures {
                     blur.stroke(path, with: .color(color.opacity(0.64)), lineWidth: 2.5)
                 }
             }.frame(width: bounds.width * StageCamera.closest, height: bounds.height * StageCamera.closest)
-            if let image = render(light) { glows[part.kind] = Glow(image: image, frame: bounds) }
+            if let image = render(picture) { glows[light] = Glow(image: image, frame: bounds) }
         }
         self.glows = glows
     }

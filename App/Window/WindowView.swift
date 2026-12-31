@@ -65,6 +65,7 @@ struct WindowView: View {
             numbered: Set((geometry.part(.sideButtons)?.buttons ?? []).filter { button in
                 button.number.map { !ButtonJobs.make($0, settings: model.store.settings).isEmpty } ?? false
             }.compactMap { Int($0.spot.dropFirst(4)) }),
+            picked: geometry.part(.sideButtons)?.buttons.first { $0.number != nil && $0.number == model.pickedButton }?.spot,
             pulses: model.pulses, calm: calm)
     }
 }

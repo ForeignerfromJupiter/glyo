@@ -39,4 +39,10 @@ Parts 2 to 7 each add pages; the moving, Undo and the lists stay as they are.
 - **Two windows on one file.** While both exist, a change in one must not be undone by the other: Undo holds only what it changed, and gives up once the same thing changed elsewhere.
 - **A press in the window** only shows itself. The job is held back on the main thread, after the event tap, which stays as it is. Scrolling with a held button still does its job.
 - **Mice we don't know** get the nearest shape. Everything is worked out from the drawing, so a new shape needs no numbers typed in.
-- **60 pictures a second.** The mouse is one picture moved by the graphics chip; no text or drawing is redone during a move. Measured with `-GlyoWindowScript`.
+- **60 pictures a second.** The mouse is one picture moved by the graphics chip; no text or drawing is redone during a move. Measured with `-GlyoWindowScript` on a 100 Hz display: 100 a second, under 1 ms of work for each.
+
+## Trying it
+
+- Run the debug build's binary with `-GlyoNewWindow YES -GlyoSupportFolder <own folder>`. For safe mode, that folder needs a `launch-state.json` with `{"consecutiveFailedLaunches":5,"launchPending":true}`. With `"launchPending":false` Glyo starts normally and writes to the mouse.
+- `-GlyoWindowScript "mouse mx settings drawn open go wheel wait 1 shot wheel" -GlyoWindowFolder <folder>` plays clicks and keys to stand-in mice and saves pictures, behind every other window. A script that starts with `real` shows the connected mice, in safe mode only. All commands: `App/Support/DevWindow.swift`.
+- `-GlyoAppearance light|dark`, and `-GlyoCalm YES` for the look with Reduce Motion.

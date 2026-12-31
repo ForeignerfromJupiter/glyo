@@ -13,7 +13,7 @@ struct WordListOverlay: View {
                 let frame = proxy[anchor], words = model.words
                 let options = words.options(for: word)
                 let sliders = word == .turning ? (words.flickForce != nil ? 1 : 0) + (words.clickStrength != nil ? 1 : 0) : 0
-                let width = options.contains { $0.detail.count > 44 } || sliders > 0 ? 388.0 : 330.0
+                let width = options.contains { $0.detail.count > 40 } || sliders > 0 ? 388.0 : 330.0
                 let height = WordList.height(options, heading: words.heading(for: word) != nil, sliders: sliders)
                 // Below the word if there's room, else above it.
                 let below = frame.maxY + 9 + height < WindowSize.window.height - 8

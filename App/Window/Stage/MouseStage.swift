@@ -15,6 +15,8 @@ struct MouseStage: NSViewRepresentable {
         var pressed: Set<MousePart.Kind>
         /// Side buttons with a job, by number, for the numbers on them.
         var numbered: Set<Int>
+        /// The side button that was pressed: only that one is lit.
+        var picked: String?
         /// Counts presses on the part that's already open: each sends one ring out of its dot.
         var pulses: Int
         var calm: Bool
@@ -56,7 +58,7 @@ final class MouseStageView: NSView {
     private var lineFrom: MousePart.Kind?
 
     private let mouse = CALayer()
-    private var glows: [MousePart.Kind: CALayer] = [:]
+    private var glows: [MousePictures.Light: CALayer] = [:]
     private let homeLines = CAShapeLayer(), homeLinesSoft = CAShapeLayer()
     private var dots: [MousePart.Kind: CALayer] = [:]
     private var numbers: [(center: CGPoint, layer: CATextLayer)] = []
@@ -141,7 +143,7 @@ final class MouseStageView: NSView {
         dots = [:]
         for part in geometry.parts where geometry.dots[part.kind] != nil {
             let l = CALayer(), own = CALayer(), quiet = CALayer()
-            quiet.backgroundColor = theme.dotHollow.cg
+            quiet.backgroundColor = theme.dotQuiet.cg
             quiet.borderColor = theme.dotHollowEdge.cg
             quiet.borderWidth = 1.5
             l.addSublayer(own)
@@ -252,7 +254,12 @@ final class MouseStageView: NSView {
 
     private func light(old: MouseStage.Scene?, calm: Bool) {
         guard let scene else { return }
-        for (kind, l) in glows {
+        for (light, l) in glows {
+            let kind = light.kind
+            guard light.spot == (kind == .sideButtons && scene.open == kind ? scene.picked : nil) else {
+                if l.opacity != 0 { fade(l, to: 0, in: 0.12, after: 0, calm: calm) }
+                continue
+            }
             let strength: Float = scene.pressed.contains(kind) ? 1.6 : scene.open == kind ? 1 : scene.next == kind ? 0.42 : 0
             let now = min(strength, 1)
             if l.opacity != now { fade(l, to: now, in: 0.12, after: 0, calm: calm) }
