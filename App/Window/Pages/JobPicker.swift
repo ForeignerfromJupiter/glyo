@@ -281,6 +281,7 @@ extension WindowModel {
         case .moves: return "Press and move"
         case .scroll: return "Press and scroll"
         case .partner: return "With another button"
+        case .turnThumb: return "Turn the thumb wheel"
         }
     }
 }

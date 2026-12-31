@@ -327,6 +327,26 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
         return true
     }
 
+    /// Undo for the sensor, for the same reason as `writeWheel`. False if the mouse didn't answer.
+    @discardableResult
+    func writeSensor(_ old: LogitechDeviceState.Sensor) -> Bool {
+        guard applied?.standAside != true else { return true }
+        do {
+            if let dpi = old.dpi, let now = state.dpi, now.current != dpi, let i = index[HIDPPFeature.adjustableDPI.rawValue] {
+                try endpoint.setDPI(index: i, dpi)
+                readDPI()
+            }
+            if let ms = old.reportRateMs, let now = state.reportRate, now.currentMs != ms, let i = index[HIDPPFeature.reportRate.rawValue] {
+                try endpoint.setReportRate(index: i, ms: ms)
+                readReportRate()
+            }
+        } catch {
+            state.problem = "The mouse didn't take its old sensor setting back (\(error))."
+            return false
+        }
+        return true
+    }
+
     private func applyDPI(_ want: Int?, backups: LogitechBackupStore) {
         guard let want, let dpi = state.dpi, want != dpi.current, let i = index[HIDPPFeature.adjustableDPI.rawValue] else { return }
         backups.record(for: backupKey) { if $0.dpi == nil { $0.dpi = dpi.current } }

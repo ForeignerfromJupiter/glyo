@@ -28,8 +28,6 @@ struct PartPage: View {
         switch part.kind {
         case .sideButtons: "Press one on your mouse and it’s picked here, so you don’t have to count."
         case .otherButtons: "Buttons of this mouse that the drawing doesn’t show."
-        case .pointer: "How the arrow moves when you move the mouse."
-        case .thumbWheel: nil
         default: part.isLocked ? "This button works inside the mouse, so Glyo can’t change it." : nil
         }
     }

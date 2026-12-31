@@ -107,7 +107,7 @@ public struct PartSummary: Equatable, Sendable {
     }
 
     /// What turning the thumb wheel does, when it has a job.
-    static func turning(_ layer: WheelLayer) -> String {
+    public static func turning(_ layer: WheelLayer) -> String {
         switch layer {
         case .zoom: "Zooms"
         case .volume: "Changes the volume"

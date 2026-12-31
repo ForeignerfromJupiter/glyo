@@ -12,29 +12,36 @@ struct WheelMorePage: View {
             DotLegend(glyoIsOut: nil)
             ForEach(words.groups, id: \.title) { group in
                 VStack(alignment: .leading, spacing: 2) {
-                    heading(group)
+                    GroupHeading(title: group.title, place: group.place)
                     if group.sentences.isEmpty {
                         JumpsNote(words: words).padding(.top, 4)
                     }
                     ForEach(Array(group.sentences.enumerated()), id: \.offset) { _, sentence in
-                        SentenceView(sentence: sentence, words: words)
+                        SentenceView(sentence: sentence)
                     }
                 }
             }
         }
     }
+}
 
-    private func heading(_ group: WheelWords.Group) -> some View {
-        let (place, icon) = switch group.place {
+/// The name of a group, and where it works.
+struct GroupHeading: View {
+    @Environment(\.windowTheme) private var theme
+    let title: String
+    let place: WindowPlace
+
+    var body: some View {
+        let (works, icon) = switch place {
         case .everyApp: ("Every app", "square.grid.2x2")
         case .thisMouse: ("Only this mouse, in every app", "computermouse")
         case .everyMouse: ("Every mouse, in every app", "globe")
         }
-        return HStack(spacing: 8) {
-            Text(group.title).font(.window13Bold).foregroundStyle(theme.text)
+        HStack(spacing: 8) {
+            Text(title).font(.window13Bold).foregroundStyle(theme.text)
             Rectangle().fill(theme.hair).frame(height: 1)
             Image(systemName: icon).font(.system(size: 11.5)).foregroundStyle(theme.softText)
-            Text(place).font(.window12).foregroundStyle(theme.softText)
+            Text(works).font(.window12).foregroundStyle(theme.softText)
         }
         .frame(height: 20)
         .accessibilityElement(children: .combine)
@@ -46,11 +53,10 @@ struct WheelMorePage: View {
 struct SentenceView: View {
     @Environment(\.windowTheme) private var theme
     let sentence: Sentence
-    let words: WheelWords
 
     /// One word of plain text each, so the line breaks where text would.
     private struct Piece: Identifiable {
-        enum Kind { case text(String), word(WheelWords.Word, String, Bool) }
+        enum Kind { case text(String), word(WindowWord, String, Bool) }
         let id: Int, kind: Kind, isTight: Bool
     }
 
@@ -123,7 +129,7 @@ private struct WordBox: View {
     @Environment(\.windowTheme) private var theme
     @Environment(\.windowIsCalm) private var calm
     @Environment(WindowModel.self) private var model
-    let word: WheelWords.Word
+    let word: WindowWord
     let text: String
     let byGlyo: Bool
     let spoken: String

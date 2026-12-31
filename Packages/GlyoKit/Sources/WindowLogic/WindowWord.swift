@@ -1,0 +1,51 @@
+/// Every word in a sentence that can be clicked, on every page.
+public enum WindowWord: String, CaseIterable, Sendable {
+    // The wheel.
+    case fastSpin, flickEnd, smallKey, bigKey, sidewaysKey, turning, direction, smoothness, finerSteps, videoWheel, videoSlide
+    // The thumb wheel.
+    case thumbVideo, thumbDirection
+    // The pointer.
+    case reports
+
+    public enum Page: Sendable { case wheel, thumbWheel, pointer }
+
+    /// Whose words it belongs to.
+    public var page: Page {
+        switch self {
+        case .thumbVideo, .thumbDirection: .thumbWheel
+        case .reports: .pointer
+        default: .wheel
+        }
+    }
+
+    /// Where a change of it works, so the bottom line can say so.
+    public var place: WindowPlace {
+        switch self {
+        case .fastSpin, .flickEnd, .smallKey, .bigKey, .sidewaysKey: .everyApp
+        case .turning, .direction, .smoothness, .finerSteps, .thumbDirection, .reports: .thisMouse
+        case .videoWheel, .videoSlide, .thumbVideo: .everyMouse
+        }
+    }
+}
+
+/// Where a change works.
+public enum WindowPlace: Equatable, Sendable { case everyApp, thisMouse, everyMouse }
+
+/// The words of one page: what each can be, and what picking one changes.
+public protocol PageWords {
+    func options(for word: WindowWord) -> [Option]
+    /// The line on top of a list, where the word alone doesn't say what's being chosen.
+    func heading(for word: WindowWord) -> String?
+    /// What picking an option changes. Nil when it's the one in use.
+    func choosing(_ word: WindowWord, option i: Int) -> SettingChange?
+}
+
+extension PageWords {
+    public func heading(for word: WindowWord) -> String? { nil }
+
+    /// The word as it stands in the sentence now.
+    func bit(_ word: WindowWord, byGlyo: Bool) -> Sentence.Bit {
+        let on = options(for: word).first(where: \.isOn)?.title ?? ""
+        return .word(word, on.prefix(1).lowercased() + on.dropFirst(), byGlyo: byGlyo)
+    }
+}

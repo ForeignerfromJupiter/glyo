@@ -28,6 +28,8 @@ final class WindowModel {
         case scroll(Int)
         /// Which other button to press it with.
         case partner(Int)
+        /// What turning the thumb wheel does.
+        case turnThumb
     }
 
     /// What the window needs from the app around it.
@@ -57,11 +59,11 @@ final class WindowModel {
     /// The page follows the camera from the whole mouse a little later.
     private(set) var slideDelay = 0.0
     /// The word whose list is open.
-    private(set) var openWord: WheelWords.Word?
+    private(set) var openWord: WindowWord?
     /// The option the arrow keys are on, in the open list.
     var litOption: Int?
     /// The last word that was changed, so the bottom line keeps saying where that works.
-    private(set) var changedWord: WheelWords.Word?
+    private(set) var changedWord: WindowWord?
     private(set) var change: SettingChange?
     /// Right after Undo.
     private(set) var justPutBack = false
@@ -203,8 +205,7 @@ final class WindowModel {
         slide = depth(to) < depth(page) ? -24 : 24
         slideDelay = 0
         changedWord = nil
-        // The mouse's own button may have switched the wheel since.
-        if to == .wheelMore, let device, app.mayWriteToMouse() { devices.refreshWheel(deviceID: device.id) }
+        if to == .wheelMore { askTheWheel() }
         withPage {
             set(to)
             if case let .button(n) = to { pickedButton = n }
@@ -228,7 +229,7 @@ final class WindowModel {
     func parent(of page: Page) -> Page? {
         switch page {
         case .part: nil
-        case .wheelMore, .button: .part
+        case .wheelMore, .button, .turnThumb: .part
         case let .pick(place, .some): .pick(place, nil)
         case let .pick(.move(n, _), nil): .moves(n)
         case let .pick(place, nil): self.page(ofButton: place.button)
@@ -288,7 +289,7 @@ final class WindowModel {
 
     private var isPicking: Bool {
         switch page {
-        case .pick, .moves, .scroll, .partner: true
+        case .pick, .moves, .scroll, .partner, .turnThumb: true
         case .part, .wheelMore, .button: false
         }
     }
@@ -346,7 +347,41 @@ final class WindowModel {
                           buttonNames: names, otherSmoothMice: others.map(store.displayName))
     }
 
-    func toggleList(_ word: WheelWords.Word) {
+    var thumbWords: ThumbWords { ThumbWords(settings: store.settings, deviceID: device?.id ?? "") }
+
+    var pointerWords: PointerWords {
+        let id = device?.id ?? "", state = devices.logitech[id]
+        return PointerWords(settings: store.settings, deviceID: id, mouseName: mouseName,
+                            system: .init(speed: PointerPlan.systemSpeed, accelerationOff: PointerPlan.systemAccelerationOff), dpi: state?.dpi, rate: state?.reportRate)
+    }
+
+    func pageWords(for word: WindowWord) -> any PageWords {
+        switch word.page {
+        case .wheel: words
+        case .thumbWheel: thumbWords
+        case .pointer: pointerWords
+        }
+    }
+
+    /// The mouse's own button may have switched the wheel since.
+    func askTheWheel() {
+        if let device, app.mayWriteToMouse() { devices.refreshWheel(deviceID: device.id) }
+    }
+
+    /// The wheel the way it was chosen, after someone pressed its button.
+    func putWheelBack() {
+        if let device, let wheel = words.wheelAsChosen, app.mayWriteToMouse() { devices.restoreWheel(deviceID: device.id, wheel) }
+    }
+
+    /// The mouse didn't take something, in Glyo's words.
+    var mouseProblem: String? { device.flatMap { devices.logitech[$0.id]?.problem } }
+
+    func chooseThumb(_ layer: WheelLayer?) {
+        make(thumbWords.turning(to: layer))
+        show(.part)
+    }
+
+    func toggleList(_ word: WindowWord) {
         if openWord == word { closeList() } else {
             litOption = nil
             withAnimation(.easeOut(duration: 0.16)) { openWord = word }
@@ -361,17 +396,16 @@ final class WindowModel {
         wordFrame = nil
     }
 
-    func choose(_ word: WheelWords.Word, option: Int) {
-        let new = words.choosing(word, option: option)
+    func choose(_ word: WindowWord, option: Int) {
+        let new = pageWords(for: word).choosing(word, option: option)
         closeList()
         guard let new else { return }
-        make(new)
-        changedWord = word
+        make(new, on: word)
     }
 
     func moveInList(_ by: Int) {
         guard let openWord else { return }
-        let options = words.options(for: openWord)
+        let options = pageWords(for: openWord).options(for: openWord)
         let from = litOption ?? options.firstIndex(where: \.isOn) ?? 0
         litOption = min(max(from + by, 0), options.count - 1)
     }
@@ -381,12 +415,10 @@ final class WindowModel {
     }
 
     /// Where the last thing you touched works, for the bottom line.
-    var place: WheelWords.Place? {
-        switch open {
-        case .pointer: .thisMouse
-        case .wheel where page == .wheelMore: (openWord ?? (visibleChange == nil ? nil : changedWord)).map(WheelWords.place(of:)).flatMap { $0 == .everyApp ? nil : $0 }
-        default: nil
-        }
+    var place: WindowPlace? {
+        if open == .pointer { return .thisMouse }
+        let place = (openWord ?? (visibleChange == nil ? nil : changedWord))?.place
+        return place == .everyApp ? nil : place
     }
 
     // MARK: Changing something, and taking it back
@@ -394,13 +426,14 @@ final class WindowModel {
     /// A change that isn't the newest any more can't be undone: the same thing was set again somewhere else.
     var visibleChange: SettingChange? { change.flatMap { $0.canUndo(in: store.settings) ? $0 : nil } }
 
-    func make(_ new: SettingChange?) {
+    /// - Parameter word: the word it belongs to, so the bottom line says where it works.
+    func make(_ new: SettingChange?, on word: WindowWord? = nil) {
         guard let new else { return }
         putBackTask?.cancel()
         withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) {
             new.apply(to: &store.settings)
             justPutBack = false
-            changedWord = nil
+            changedWord = word
             change = new
         }
     }
@@ -416,7 +449,7 @@ final class WindowModel {
         isDragging = true
     }
 
-    func endDrag(on word: WheelWords.Word? = nil) {
+    func endDrag(on word: WindowWord? = nil) {
         isDragging = false
         if change?.isNothing == true { change = nil } else { changedWord = word }
     }
@@ -430,7 +463,10 @@ final class WindowModel {
             justPutBack = true
         }
         // After the settings, so the mouse ends with its own old values.
-        if let id = change.deviceID, let wheel = change.wheelBefore, app.mayWriteToMouse() { devices.restoreWheel(deviceID: id, wheel) }
+        if let id = change.deviceID, app.mayWriteToMouse() {
+            if let wheel = change.wheelBefore { devices.restoreWheel(deviceID: id, wheel) }
+            if let sensor = change.sensorBefore { devices.restoreSensor(deviceID: id, sensor) }
+        }
         putBackTask?.cancel()
         putBackTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))

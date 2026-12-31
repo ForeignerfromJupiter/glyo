@@ -101,15 +101,6 @@ struct WheelPage: View {
     }
 }
 
-/// Until a page can change everything itself, the way to where it can be changed today.
-struct OldSettingsButton: View {
-    @Environment(WindowModel.self) private var model
-    var body: some View {
-        PushButton(title: "Change in Settings…", height: 26, action: model.app.openSettings)
-            .help("You can’t change this in this window yet")
-    }
-}
-
 /// Four ways to scroll, shown by their shape.
 private struct FeelPicker: View {
     @Environment(\.windowTheme) private var theme

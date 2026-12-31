@@ -158,6 +158,34 @@ struct LogitechSessionTests {
         #expect(containsRequest(Array(device.sent.dropFirst(count)), write + [0x02, 12]))
     }
 
+    /// The same for the sensor: Undo writes the speed the mouse had, because "never chosen" writes nothing.
+    @Test func theSensorGetsItsOldSpeedBack() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir), backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        let before = session.state.sensor
+        #expect(before == .init(dpi: 2350, reportRateMs: nil))
+        let write: [UInt8] = [0xFF, 0x0D, 0x3A, 0x00]
+
+        #expect(session.writeSensor(before))
+        #expect(!containsRequest(device.sent, write))
+
+        let ask = "11 ff 0d 2a" + String(repeating: " 00", count: 16)
+        device.setReply(ask, "11 ff 0d 2a 00 03 e8 03 e8" + String(repeating: " 00", count: 11))
+        session.apply(LogitechDesired(settings: .init(dpi: 1000)), journal: journal, backups: backups)
+        #expect(session.state.dpi?.current == 1000)
+
+        let count = device.sent.count
+        session.apply(LogitechDesired(), journal: journal, backups: backups)
+        #expect(!containsRequest(Array(device.sent.dropFirst(count)), write))
+        device.setReply(ask, "11 ff 0d 2a 00 09 2e 03 e8" + String(repeating: " 00", count: 11))
+        #expect(session.writeSensor(before))
+        #expect(containsRequest(Array(device.sent.dropFirst(count)), write + [0x09, 0x2E]))
+        #expect(session.state.dpi?.current == 2350)
+    }
+
     /// Per-app settings give a button back when the app in front changes. If it's held right then, the mouse never
     /// reports its release to Glyo, so Glyo must end the press itself, even with other buttons still taken over.
     @Test func aHeldButtonThatIsGivenBackIsReleased() throws {

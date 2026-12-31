@@ -16,7 +16,7 @@ import WindowLogic
 /// written to them.
 ///
 /// Commands: `open` (behind every other window), `close`, `front` (needed for `measure`), `mouse A,B…` (mx, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
-/// `state active|paused|permission`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
+/// `state active|paused|permission`, `browser unasked|denied`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
 /// `go PART`, `rest next|previous|up|down|left|right|off`, `press N` (a button on the mouse), `search TEXT`, `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
 /// `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`.
 @MainActor
@@ -66,6 +66,7 @@ enum DevWindow {
             case "permission": app.resume(); DevMenu.pretendStatus = .needsPermission; app.reconcile()
             default: DevMenu.pretendStatus = .active; app.resume()
             }
+        case "browser": BrowserPermissions.pretend = word() == "denied" ? .denied : .notAsked
         case "open": controller.showBehind(); delay = 0.8
         case "close": window?.performClose(nil); window?.close(); delay = 0.3
         case "front": controller.show(); delay = 0.8
@@ -203,11 +204,14 @@ enum DevWindow {
             case "mx":
                 state.battery = .init(percent: 50, level: nil, charging: false)
                 state.wheel = .init(freeSpinning: false, autoDisengage: 16, autoDisengageDefault: 16)
+                state.dpi = .init(current: 1000, defaultValue: 1000, choices: Array(stride(from: 200, through: 8000, by: 50)))
                 state.hiRes = .init(enabled: false, multiplier: 15)
                 return (DeviceMonitor.demoMouse(id: "mx", name: "MX Master 3S", entry: database.entries.first { $0.id == "logitech-mx-master-3s" },
                                                 features: [.reprogControlsV4, .smartShiftEnhanced, .hiResWheel, .thumbWheel, .adjustableDPI], sender: sender), state)
             case "g304", "low":
                 state.battery = .init(percent: name == "low" ? 12 : 75, level: nil, charging: false)
+                state.dpi = .init(current: 3400, defaultValue: 1000, choices: Array(stride(from: 200, through: 12000, by: 50)))
+                state.reportRate = .init(currentMs: 1, choicesMs: [1, 2, 4, 8])
                 return (DeviceMonitor.demoMouse(id: "g304", name: "G304", entry: database.entries.first { $0.id == "logitech-g304" },
                                                 features: [.adjustableDPI, .reportRate], sender: sender), state)
             case "mmo": return template("mmo", "Games mouse")

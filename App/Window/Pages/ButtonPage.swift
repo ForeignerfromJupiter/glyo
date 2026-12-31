@@ -11,13 +11,14 @@ struct ButtonPage: View {
 
     var body: some View {
         let words = model.buttonWords, rows = words.rows(number), free = words.free(number)
-        PageColumn(back: back, title: title(words), detail: detail) {
+        PageColumn(back: back, title: title(words), detail: detail, gap: part.kind == .behindWheel ? 12 : 14) {
             WindowBox {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                     if i > 0 { WindowHair(inset: 62) }
                     JobButton(row: row, isPressed: row.way == .press && isPressed, isNew: row.place != nil && row.place == model.justChosen) { change(row) }
                 }
             }
+            if part.kind == .behindWheel, model.words.wheel != nil { HowItTurns() }
             if !free.isEmpty {
                 VStack(alignment: .leading, spacing: 9) {
                     Text("Give it one more job").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(theme.softText).accessibilityAddTraits(.isHeader)
@@ -25,6 +26,10 @@ struct ButtonPage: View {
                         ForEach(free, id: \.self) { way in OneMoreJob(way: way) { add(way) } }
                     }
                 }
+            }
+            if part.kind == .behindWheel, model.words.wheel != nil {
+                Text("If you give Press another job, the switch can go on any other button. It’s in the list under “Mouse clicks and wheel”.")
+                    .font(.window12).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
             }
             if words.normalAgain(number) != nil {
                 Button { model.make(model.buttonWords.normalAgain(number)) } label: {
@@ -76,11 +81,47 @@ struct ButtonPage: View {
     }
 }
 
+/// On the page of the button behind the wheel: the wheel it switches.
+private struct HowItTurns: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+
+    var body: some View {
+        let words = model.words
+        VStack(alignment: .leading, spacing: 4) {
+            GroupHeading(title: "How the wheel turns", place: .thisMouse)
+            SentenceView(sentence: words.turningHere)
+            if let note = words.switchedNote {
+                HStack(spacing: 7) {
+                    Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.softText).accessibilityHidden(true)
+                    Text(note).font(.window13).foregroundStyle(theme.text)
+                    Spacer(minLength: 4)
+                    PushButton(title: "Put It Back", height: 26) { model.putWheelBack() }.disabled(!model.app.mayWriteToMouse())
+                }
+                .padding(.horizontal, 11)
+                .frame(height: 40)
+                .background(windowShape(9).fill(theme.tile))
+            }
+            if words.flickForce != nil { WheelSliders(withStrength: false).padding(.top, 4) }
+            if let problem = model.mouseProblem { NoteBox(icon: "exclamationmark.triangle", text: problem) }
+        }
+        .task {
+            // The mouse doesn't tell when its own button switched the wheel, so the page asks while it's open.
+            while !Task.isCancelled {
+                model.askTheWheel()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+}
+
 /// A job: how you do it, what happens, and the way to change it.
 struct JobButton: View {
     @Environment(\.windowTheme) private var theme
     @Environment(WindowModel.self) private var model
     let row: ButtonWords.Row
+    /// A picture of its own, where the job is about a wheel.
+    var symbol: String?
     var isPressed = false
     var isNew = false
     let action: () -> Void
@@ -116,6 +157,7 @@ struct JobButton: View {
     }
 
     private var picture: PartSummary.Picture {
+        if let symbol { return .symbol(symbol) }
         if row.action == .actionRing { return .ring }
         switch row.way {
         case .move: return .symbol("hand.draw")

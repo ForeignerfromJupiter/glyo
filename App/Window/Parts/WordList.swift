@@ -10,9 +10,9 @@ struct WordListOverlay: View {
     var body: some View {
         GeometryReader { proxy in
             if let anchor, let word = model.openWord {
-                let frame = proxy[anchor], words = model.words
+                let frame = proxy[anchor], words = model.pageWords(for: word)
                 let options = words.options(for: word)
-                let sliders = word == .turning ? (words.flickForce != nil ? 1 : 0) + (words.clickStrength != nil ? 1 : 0) : 0
+                let sliders = word == .turning ? WheelSliders.count(model) : 0
                 let width = options.contains { $0.detail.count > 40 } || sliders > 0 ? 388.0 : 330.0
                 let height = WordList.height(options, heading: words.heading(for: word) != nil, sliders: sliders)
                 // Below the word if there's room, else above it.
@@ -48,13 +48,11 @@ private struct ListGrows: Transition {
 struct WordList: View {
     @Environment(\.windowTheme) private var theme
     @Environment(WindowModel.self) private var model
-    let word: WheelWords.Word
-    let words: WheelWords
+    let word: WindowWord
+    let words: any PageWords
     let options: [WindowLogic.Option]
     let width: Double, tip: Double
     let isBelow: Bool
-    @State private var force: Double?
-    @State private var strength: Double?
 
     private static func row(_ o: WindowLogic.Option) -> Double { o.detail.isEmpty ? 32 : o.detail.count > 52 ? 63 : 48 }
 
@@ -75,7 +73,10 @@ struct WordList: View {
                         .accessibilityAddTraits(option.isOn ? .isSelected : [])
                 }
             }
-            if word == .turning { sliders }
+            if word == .turning, WheelSliders.count(model) > 0 {
+                WindowHair()
+                WheelSliders()
+            }
         }
         .padding(14)
         .frame(width: width, alignment: .top)
@@ -118,24 +119,36 @@ struct WordList: View {
         .background(windowShape(8).fill(option.isOn ? theme.action : isLit ? theme.tile : .clear))
         .overlay { if option.isOn, isLit { windowShape(8).strokeBorder(theme.onAction.opacity(0.7), lineWidth: 1.5).padding(1.5) } }
     }
+}
 
-    /// These go into the mouse itself, so they're written once, when the slider is let go.
-    @ViewBuilder
-    private var sliders: some View {
-        if words.flickForce != nil || words.clickStrength != nil { WindowHair() }
+/// How the wheel spins and clicks. These go into the mouse itself, so they're written once, when the slider is let go.
+struct WheelSliders: View {
+    @Environment(WindowModel.self) private var model
+    /// The page of the button behind the wheel has only the first.
+    var withStrength = true
+    @State private var force: Double?
+    @State private var strength: Double?
+
+    static func count(_ model: WindowModel) -> Int {
+        let words = model.words
+        return (words.flickForce != nil ? 1 : 0) + (words.clickStrength != nil ? 1 : 0)
+    }
+
+    var body: some View {
+        let words = model.words
         if let now = words.flickForce {
             let value = force ?? Double(now)
             WindowSlider(title: "What sets it spinning", low: "A soft flick", high: "Only a hard flick", position: (value - 1) / 99,
                          change: { force = 1 + $0 * 99 }, ended: {
-                             if let force, Int(force.rounded()) != now { model.make(model.words.settingFlickForce(Int(force.rounded()))) }
+                             if let force, Int(force.rounded()) != now { model.make(model.words.settingFlickForce(Int(force.rounded())), on: .turning) }
                              force = nil
                          })
         }
-        if let now = words.clickStrength {
+        if withStrength, let now = words.clickStrength {
             let value = strength ?? Double(now)
             WindowSlider(title: "How strong the clicks are", value: "\(Int(value.rounded()))%", low: "Light", high: "Strong", position: (value - 1) / 99,
                          change: { strength = 1 + $0 * 99 }, ended: {
-                             if let strength, Int(strength.rounded()) != now { model.make(model.words.settingClickStrength(Int(strength.rounded()))) }
+                             if let strength, Int(strength.rounded()) != now { model.make(model.words.settingClickStrength(Int(strength.rounded())), on: .turning) }
                              strength = nil
                          })
         }

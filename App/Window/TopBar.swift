@@ -13,10 +13,10 @@ struct TopBar: View {
             if model.mice.isEmpty {
                 Text("No mouse connected").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.softText)
             } else {
-                mice
+                mice.layoutPriority(2)
             }
             Spacer(minLength: 6)
-            changed
+            changed.layoutPriority(1)
             // Search and Glyo's own settings come in a later part. Plainly off until then.
             RoundTopButton(icon: "magnifyingglass", title: "Search")
             RoundTopButton(icon: "gearshape", title: "Glyo itself")
@@ -84,7 +84,7 @@ struct TopBar: View {
                 .transition(ComesDown(calm: calm))
             }
         }
-        .frame(maxWidth: 372, alignment: .trailing)
+        .frame(maxWidth: 480, alignment: .trailing)
         .onChange(of: model.visibleChange?.text) { _, text in
             if let text { AccessibilityNotification.Announcement(text).post() }
         }

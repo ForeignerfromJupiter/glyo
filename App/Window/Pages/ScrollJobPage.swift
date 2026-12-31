@@ -1,3 +1,4 @@
+import GlyoModel
 import SwiftUI
 import WindowLogic
 
@@ -5,10 +6,12 @@ import WindowLogic
 struct ScrollJobPage: View {
     @Environment(WindowModel.self) private var model
     let number: Int
+    private var isThumb: Bool { number == VirtualButton.thumbTouch }
 
     var body: some View {
         let words = model.buttonWords, now = words.settings.binding(for: number).wheelLayer
-        PageColumn(back: (model.backTitle, model.back), title: "Hold \(words.name(number)) and scroll to…") {
+        PageColumn(back: (model.backTitle, model.back), title: isThumb ? "Rest your thumb and turn the big wheel" : "Hold \(words.name(number)) and scroll",
+                   detail: "What the wheel does then.") {
             ChoiceBox(options: words.scrollOptions(number), without: now == nil ? nil : "Take this job away") { model.chooseScroll($0.map { ButtonWords.layers[$0] }, with: number) }
         }
     }

@@ -11,6 +11,8 @@ public struct SettingChange: Equatable, Sendable {
         case device(String, DeviceWheel)
         case video(Bool, waits: Bool)
         case buttons(Buttons)
+        case thumbWheel(WheelLayer?, seeks: Bool)
+        case pointer(String, DevicePointer)
     }
 
     /// The jobs of a few buttons, and everything they do together with others.
@@ -32,14 +34,15 @@ public struct SettingChange: Equatable, Sendable {
         }
     }
 
-    /// The part of a mouse's own settings that the wheel's page changes.
+    /// The part of a mouse's own settings that the pages of its two wheels change.
     struct DeviceWheel: Equatable, Sendable {
-        var smooth: Bool, reversed: Bool
+        var smooth: Bool, reversed: Bool, sideways: Bool
         var mode: LogitechSettings.WheelMode?, threshold: Int?, torque: Int?, finer: Bool?
 
         init(_ d: DeviceScrollSettings) {
             smooth = d.smoothScrolling
             reversed = d.reverseVertical
+            sideways = d.reverseHorizontal
             mode = d.logitech?.wheelMode
             threshold = d.logitech?.smartShiftThreshold
             torque = d.logitech?.smartShiftTorque
@@ -49,11 +52,31 @@ public struct SettingChange: Equatable, Sendable {
         func write(to d: inout DeviceScrollSettings) {
             d.smoothScrolling = smooth
             d.reverseVertical = reversed
+            d.reverseHorizontal = sideways
             var logitech = d.logitech ?? LogitechSettings()
             logitech.wheelMode = mode
             logitech.smartShiftThreshold = threshold
             logitech.smartShiftTorque = torque
             logitech.hiResWheel = finer
+            d.logitech = logitech.isEmpty ? nil : logitech
+        }
+    }
+
+    /// The part that the pointer's page changes.
+    struct DevicePointer: Equatable, Sendable {
+        var pointer: PointerSettings?, dpi: Int?, reportRateMs: Int?
+
+        init(_ d: DeviceScrollSettings) {
+            pointer = d.pointer
+            dpi = d.logitech?.dpi
+            reportRateMs = d.logitech?.reportRateMs
+        }
+
+        func write(to d: inout DeviceScrollSettings) {
+            d.pointer = pointer
+            var logitech = d.logitech ?? LogitechSettings()
+            logitech.dpi = dpi
+            logitech.reportRateMs = reportRateMs
             d.logitech = logitech.isEmpty ? nil : logitech
         }
     }
@@ -65,9 +88,16 @@ public struct SettingChange: Equatable, Sendable {
     /// How the wheel itself was set before a change that writes to it. A setting that was never set means "leave the
     /// wheel alone", so putting that back changes nothing on the mouse: these values do.
     public var wheelBefore: LogitechDeviceState.Wheel?
+    /// The same for the sensor.
+    public var sensorBefore: LogitechDeviceState.Sensor?
 
     /// The mouse this change belongs to, if it's only for one.
-    public var deviceID: String? { if case let .device(id, _) = before { id } else { nil } }
+    public var deviceID: String? {
+        switch before {
+        case let .device(id, _), let .pointer(id, _): id
+        default: nil
+        }
+    }
     public var isNothing: Bool { before == after }
 
     private func write(_ values: Values, to s: inout GlyoSettings) {
@@ -81,6 +111,13 @@ public struct SettingChange: Equatable, Sendable {
             s.mediaVolume = volume
             s.mediaVolumeWaits = waits
         case let .buttons(v): v.write(to: &s)
+        case let .thumbWheel(layer, seeks):
+            s.thumbWheel = layer
+            s.mediaSeek = seeks
+        case let .pointer(id, v):
+            var device = s.deviceSettings(for: id)
+            v.write(to: &device)
+            s.devices[id] = device == .default ? nil : device
         }
     }
 
@@ -94,6 +131,8 @@ public struct SettingChange: Equatable, Sendable {
         case let .device(id, v): DeviceWheel(s.deviceSettings(for: id)) == v
         case let .video(volume, waits): s.mediaVolume == volume && s.mediaVolumeWaits == waits
         case let .buttons(v): Buttons(Set(v.bindings.keys), in: s) == v
+        case let .thumbWheel(layer, seeks): s.thumbWheel == layer && s.mediaSeek == seeks
+        case let .pointer(id, v): DevicePointer(s.deviceSettings(for: id)) == v
         }
     }
 
@@ -102,6 +141,7 @@ public struct SettingChange: Equatable, Sendable {
         var whole = self
         whole.before = earlier.before
         whole.wheelBefore = earlier.wheelBefore ?? wheelBefore
+        whole.sensorBefore = earlier.sensorBefore ?? sensorBefore
         return whole
     }
 }

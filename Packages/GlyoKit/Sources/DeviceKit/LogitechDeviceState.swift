@@ -79,6 +79,17 @@ public struct LogitechDeviceState: Equatable, Sendable {
         }
     }
 
+    /// How the sensor is set right now, for putting it back. Nil: this mouse can't set it.
+    public struct Sensor: Equatable, Sendable {
+        public var dpi: Int?
+        public var reportRateMs: Int?
+        public init(dpi: Int?, reportRateMs: Int?) {
+            self.dpi = dpi
+            self.reportRateMs = reportRateMs
+        }
+    }
+    public var sensor: Sensor { Sensor(dpi: dpi?.current, reportRateMs: reportRate?.currentMs) }
+
     /// One reprogrammable control (0x1B04) on the mouse.
     public struct Control: Equatable, Sendable, Identifiable {
         public var id: UInt16 { cid }

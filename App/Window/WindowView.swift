@@ -106,6 +106,18 @@ struct PageHolder: View {
     @Environment(WindowModel.self) private var model
     let part: MousePart
     var body: some View {
+        // Everything fits, until a button has very many jobs.
+        ScrollView(.vertical) {
+            page.frame(width: WindowSize.columnWidth, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: WindowSize.columnWidth + 16, height: WindowSize.stage.height - top)
+        .offset(x: WindowSize.column, y: top)
+    }
+
+    private var top: Double { model.isDeeper ? 62 : 78 }
+
+    private var page: some View {
         Group {
             switch model.page {
             case .wheelMore: WheelMorePage()
@@ -115,17 +127,18 @@ struct PageHolder: View {
             case let .moves(n): MovesPage(number: n)
             case let .scroll(n): ScrollJobPage(number: n)
             case let .partner(n): PartnerPage(number: n)
+            case .turnThumb: TurnThumbPage()
             case .part:
                 switch part.kind {
                 case .wheel: WheelPage()
+                case .thumbWheel: ThumbWheelPage(part: part)
+                case .pointer: PointerPage()
                 case .forward, .back, .thumbButton, .rightForward, .rightBack, .behindWheel:
                     if let n = part.buttons.first?.number { ButtonPage(part: part, number: n) } else { PartPage(part: part) }
                 default: PartPage(part: part)
                 }
             }
         }
-        .frame(width: WindowSize.columnWidth, alignment: .leading)
-        .offset(x: WindowSize.column, y: model.isDeeper ? 62 : 78)
     }
 }
 

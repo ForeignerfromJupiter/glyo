@@ -34,12 +34,10 @@ struct BottomStrip: View {
         if model.part?.isLocked == true { return "" }
         switch model.page {
         case .pick(_, .keys), .pick(_, .more): return ""
-        case .pick, .scroll: return "Click one and it works right away"
+        case .pick, .scroll, .turnThumb: return "Click one and it works right away"
         case .partner: return "Pick the other button first"
         default: break
         }
-        // These pages only show what they do, so far.
-        if model.page == .part, model.open == .thumbWheel || model.open == .pointer { return "" }
         return model.out == nil ? "Changes work right away" : "You can still change things here"
     }
 
@@ -47,7 +45,7 @@ struct BottomStrip: View {
 
     private var apps: some View {
         HStack(spacing: 8) {
-            hint(model.page == .wheelMore ? "First part works in" : "Works in").fixedSize().padding(.trailing, 4)
+            hint(lead).fixedSize().padding(.trailing, 4)
             Text("Every app").font(.window13Bold).foregroundStyle(theme.onAction)
                 .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(theme.action))
             // Comes with a later part. Plainly off until then.
@@ -66,7 +64,16 @@ struct BottomStrip: View {
         .fixedSize()
     }
 
-    private func only(_ place: WheelWords.Place) -> some View {
+    /// On a page with things for one mouse too, it says which of them an app can have for itself.
+    private var lead: String {
+        switch (model.open, model.page) {
+        case (_, .wheelMore), (.thumbWheel, .part): "First part works in"
+        case (.behindWheel, .part): "Its jobs work in"
+        default: "Works in"
+        }
+    }
+
+    private func only(_ place: WindowPlace) -> some View {
         HStack(spacing: 8) {
             hint("Works on").padding(.trailing, 4)
             HStack(spacing: 7) {

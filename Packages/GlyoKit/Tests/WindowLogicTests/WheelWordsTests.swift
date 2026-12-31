@@ -112,7 +112,7 @@ private extension WheelWords {
 @Suite struct WheelChoiceTests {
     @Test func theOneInUseIsMarkedAndPickingItChangesNothing() {
         let w = wheel()
-        for word in WheelWords.Word.allCases {
+        for word in WheelWords.Word.allCases where word.page == .wheel {
             let options = w.options(for: word)
             #expect(options.count { $0.isOn } == 1, "\(word)")
             #expect(w.choosing(word, option: options.firstIndex { $0.isOn }!) == nil, "\(word)")

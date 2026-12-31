@@ -7,7 +7,7 @@ public struct Sentence: Equatable, Sendable {
     public enum Bit: Equatable, Sendable {
         case text(String)
         /// - Parameter byGlyo: false when it's as the mouse came.
-        case word(WheelWords.Word, String, byGlyo: Bool)
+        case word(WindowWord, String, byGlyo: Bool)
     }
 
     public var bits: [Bit]
@@ -46,17 +46,12 @@ public struct Option: Equatable, Sendable {
 
 /// Everything the wheel's two pages say, and what each choice changes. A plain value made from the settings and what the
 /// mouse itself reports, so every sentence is true for this mouse right now.
-public struct WheelWords: Equatable, Sendable {
-    public enum Word: String, CaseIterable, Sendable {
-        case fastSpin, flickEnd, smallKey, bigKey, sidewaysKey, turning, direction, smoothness, finerSteps, videoWheel, videoSlide
-    }
-
-    /// Where a change works.
-    public enum Place: Equatable, Sendable { case everyApp, thisMouse, everyMouse }
+public struct WheelWords: PageWords, Equatable, Sendable {
+    public typealias Word = WindowWord
 
     public struct Group: Equatable, Sendable {
         public var title: String
-        public var place: Place
+        public var place: WindowPlace
         public var sentences: [Sentence]
     }
 
@@ -167,15 +162,6 @@ public struct WheelWords: Equatable, Sendable {
          Group(title: "Over a video", place: .everyMouse, sentences: overVideo)]
     }
 
-    /// Which group a word is in, so the bottom line can say where a change works.
-    public static func place(of word: Word) -> Place {
-        switch word {
-        case .fastSpin, .flickEnd, .smallKey, .bigKey, .sidewaysKey: .everyApp
-        case .turning, .direction, .smoothness, .finerSteps: .thisMouse
-        case .videoWheel, .videoSlide: .everyMouse
-        }
-    }
-
     private func word(_ word: Word) -> Sentence.Bit {
         let on = options(for: word).first(where: \.isOn)?.title ?? ""
         // The keys keep their capital: they're names.
@@ -194,6 +180,7 @@ public struct WheelWords: Equatable, Sendable {
         case .smoothness: isSmooth
         case .finerSteps: logitech.hiResWheel == true
         case .videoWheel, .videoSlide: settings.mediaVolume
+        default: false
         }
     }
 
@@ -215,6 +202,41 @@ public struct WheelWords: Equatable, Sendable {
         return lines
     }
 
+    /// The line about turning, on the page of the button behind the wheel.
+    public var turningHere: Sentence {
+        Sentence([.text("The wheel "), word(.turning), .text(switchButton.map(isSwitch) == true ? ", until you press this button." : ".")])
+    }
+
+    /// Someone pressed the switch, so the wheel isn't as it was chosen here.
+    public var switchedNote: String? {
+        guard let wheel, let chosen = logitech.wheelMode, chosen != wheel.mode else { return nil }
+        let now = switch wheel.mode {
+        case .freeSpin: "Right now it’s set to spin free."
+        case .ratchet: "Right now it’s set to click."
+        case .smartShift: "Right now it clicks, and spins free on a flick."
+        }
+        return now + " You pressed the button."
+    }
+
+    /// How the wheel is when it's as it was chosen.
+    public var wheelAsChosen: LogitechDeviceState.Wheel? {
+        guard var new = wheel, let chosen = logitech.wheelMode else { return nil }
+        new.freeSpinning = chosen == .freeSpin
+        switch chosen {
+        case .freeSpin: break
+        case .ratchet: new.autoDisengage = 0xFF
+        case .smartShift:
+            let usual = new.autoDisengageDefault.flatMap { $0 < 0xFF ? $0 : nil } ?? LogitechWheelMath.defaultAutoDisengage
+            new.autoDisengage = logitech.smartShiftThreshold ?? (new.autoDisengage < 0xFF ? new.autoDisengage : usual)
+        }
+        return new
+    }
+
+    private func isSwitch(_ n: Int) -> Bool {
+        let press = settings.binding(for: n).click
+        return press == nil || press == .logitech(.toggleWheelMode)
+    }
+
     private var overVideo: [Sentence] {
         var lines = [Sentence([.text("With the pointer on a video, the wheel "), word(.videoWheel), .text(".")])]
         if settings.mediaVolume { lines.append(Sentence([.text("If a video slides under the pointer, "), word(.videoSlide), .text(".")])) }
@@ -223,10 +245,7 @@ public struct WheelWords: Equatable, Sendable {
 
     /// The button that turns "always clicks" into free spin and back, if one still does.
     private var switcher: String? {
-        if let own = switchButton {
-            let press = settings.binding(for: own).click
-            if press == nil || press == .logitech(.toggleWheelMode) { return buttonNames[own] ?? "the button behind it" }
-        }
+        if let own = switchButton, isSwitch(own) { return buttonNames[own] ?? "the button behind it" }
         return settings.buttons.first { $0.click == .logitech(.toggleWheelMode) && buttonNames[$0.button] != nil }.flatMap { buttonNames[$0.button] }
     }
 
@@ -265,7 +284,6 @@ public struct WheelWords: Equatable, Sendable {
         KeyRole.allCases.first { $0 != mine && scrolling.modifiers[keyPath: $0.path] == key }
     }
 
-    /// The line on top of a list, where the word alone doesn't say what's being chosen.
     public func heading(for word: Word) -> String? {
         switch word {
         case .smallKey: "Hold for small steps"
@@ -307,10 +325,10 @@ public struct WheelWords: Equatable, Sendable {
         case .videoSlide:
             return [Option("The page finishes first", "Pause for a moment or move the pointer, then it’s volume", isOn: settings.mediaVolumeWaits),
                     Option("The volume changes at once", isOn: !settings.mediaVolumeWaits)]
+        default: return []
         }
     }
 
-    /// What picking an option changes. Nil when it's the one in use.
     public func choosing(_ word: Word, option i: Int) -> SettingChange? {
         let options = options(for: word)
         guard options.indices.contains(i), !options[i].isOn else { return nil }
@@ -350,6 +368,7 @@ public struct WheelWords: Equatable, Sendable {
             return video(i == 0 ? "Over a video, the wheel now changes the volume" : "Over a video, the wheel now scrolls the page", volume: i == 0)
         case .videoSlide:
             return video(i == 0 ? "The page now finishes first" : "The volume now changes at once", waits: i == 0)
+        default: return nil
         }
     }
 
