@@ -31,8 +31,15 @@ struct BottomStrip: View {
     private var hintText: String {
         if model.open == nil { return model.out == nil ? "Click a part, or press it on your mouse" : "Click a part" }
         if model.openWord != nil { return "" }
-        // The pages of the other parts only show what they do, so far.
-        guard model.open == .wheel else { return "" }
+        if model.part?.isLocked == true { return "" }
+        switch model.page {
+        case .pick(_, .keys), .pick(_, .more): return ""
+        case .pick, .scroll: return "Click one and it works right away"
+        case .partner: return "Pick the other button first"
+        default: break
+        }
+        // These pages only show what they do, so far.
+        if model.page == .part, model.open == .thumbWheel || model.open == .pointer { return "" }
         return model.out == nil ? "Changes work right away" : "You can still change things here"
     }
 
@@ -40,7 +47,7 @@ struct BottomStrip: View {
 
     private var apps: some View {
         HStack(spacing: 8) {
-            hint(model.isDeeper ? "First part works in" : "Works in").fixedSize().padding(.trailing, 4)
+            hint(model.page == .wheelMore ? "First part works in" : "Works in").fixedSize().padding(.trailing, 4)
             Text("Every app").font(.window13Bold).foregroundStyle(theme.onAction)
                 .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(theme.action))
             // Comes with a later part. Plainly off until then.

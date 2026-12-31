@@ -31,7 +31,7 @@ struct WindowView: View {
                     .accessibilityHidden(model.open != nil)
                 if let part = model.part {
                     PageHolder(part: part)
-                        .id("\(part.kind.rawValue) \(model.isDeeper)")
+                        .id("\(part.kind.rawValue) \(model.page)")
                         .transition(PageMove(from: calm ? 0 : model.slide, delay: calm ? 0 : model.slideDelay))
                     NextControl(geometry: geometry)
                         .offset(x: 20, y: 602)
@@ -57,6 +57,11 @@ struct WindowView: View {
         .onChange(of: model.mice.map(\.id)) { model.devicesChanged() }
     }
 
+    private var arrows: MouseStage.Arrows? {
+        guard case .moves = model.page else { return nil }
+        return model.restingMove.map { .only($0) } ?? .all
+    }
+
     private func scene(_ geometry: MouseGeometry) -> MouseStage.Scene {
         MouseStage.Scene(
             pictures: "\(model.device?.id ?? "") \(geometry.id)|\(colorScheme == .dark)", open: model.open,
@@ -66,7 +71,7 @@ struct WindowView: View {
                 button.number.map { !ButtonJobs.make($0, settings: model.store.settings).isEmpty } ?? false
             }.compactMap { Int($0.spot.dropFirst(4)) }),
             picked: geometry.part(.sideButtons)?.buttons.first { $0.number != nil && $0.number == model.pickedButton }?.spot,
-            pulses: model.pulses, calm: calm)
+            pulses: model.pulses, arrows: arrows, calm: calm)
     }
 }
 
@@ -102,9 +107,21 @@ struct PageHolder: View {
     let part: MousePart
     var body: some View {
         Group {
-            switch part.kind {
-            case .wheel: if model.isDeeper { WheelMorePage() } else { WheelPage() }
-            default: PartPage(part: part)
+            switch model.page {
+            case .wheelMore: WheelMorePage()
+            case let .button(n): ButtonPage(part: part, number: n)
+            case let .pick(place, nil): JobPicker(place: place)
+            case let .pick(place, group?): JobGroupPage(place: place, group: group)
+            case let .moves(n): MovesPage(number: n)
+            case let .scroll(n): ScrollJobPage(number: n)
+            case let .partner(n): PartnerPage(number: n)
+            case .part:
+                switch part.kind {
+                case .wheel: WheelPage()
+                case .forward, .back, .thumbButton, .rightForward, .rightBack, .behindWheel:
+                    if let n = part.buttons.first?.number { ButtonPage(part: part, number: n) } else { PartPage(part: part) }
+                default: PartPage(part: part)
+                }
             }
         }
         .frame(width: WindowSize.columnWidth, alignment: .leading)

@@ -15,6 +15,21 @@ final class WindowModel {
     /// Why Glyo does nothing right now, if it doesn't.
     enum Out: Equatable { case paused, permission, off }
 
+    /// The pages of a part, by what's on them. `parent(of:)` says where the way back goes.
+    enum Page: Hashable {
+        case part
+        case wheelMore
+        /// One button of a group, or pressing the wheel.
+        case button(Int)
+        /// The list of jobs, or one group of it.
+        case pick(JobPlace, JobGroup?)
+        case moves(Int)
+        /// What the wheel does while this button is held.
+        case scroll(Int)
+        /// Which other button to press it with.
+        case partner(Int)
+    }
+
     /// What the window needs from the app around it.
     struct App {
         var out: () -> GlyoStatus
@@ -34,8 +49,9 @@ final class WindowModel {
     private(set) var pickedDevice: String?
     /// The part you're close to. Nil: the whole mouse.
     private(set) var open: MousePart.Kind?
-    /// One page deeper: "More about the wheel".
-    private(set) var isDeeper = false
+    /// Which of its pages. Every part starts with its own first page.
+    private(set) var page = Page.part
+    var isDeeper: Bool { page != .part }
     /// Where the new page comes from, in points. Set before the page changes.
     private(set) var slide = 24.0
     /// The page follows the camera from the whole mouse a little later.
@@ -58,6 +74,16 @@ final class WindowModel {
     /// Which side button was pressed last.
     private(set) var pickedButton: Int?
     private(set) var pulses = 0
+    /// The button that was pressed a moment ago, on its own page.
+    private(set) var justPressed: Int?
+    /// The job that was just picked: its line lights up once.
+    private(set) var justChosen: JobPlace?
+    /// The direction under the pointer, on the page for pressing and moving.
+    var restingMove: MoveDirection?
+    /// What's typed into the field of a list of jobs.
+    var search = ""
+    /// Every key belongs to the shortcut that's being recorded.
+    @ObservationIgnored var isRecordingKeys = false
     private(set) var flick = LastFlick()
     /// The slider that takes the arrow keys. ← and → belong to it then, not to Next and previous.
     var focusedSlider: String?
@@ -66,6 +92,8 @@ final class WindowModel {
     @ObservationIgnored var listFrame: CGRect?
     @ObservationIgnored var wordFrame: CGRect?
     @ObservationIgnored private var putBackTask: Task<Void, Never>?
+    @ObservationIgnored private var pressedTask: Task<Void, Never>?
+    @ObservationIgnored private var chosenTask: Task<Void, Never>?
     /// A slider that's being moved: all of it is one change.
     @ObservationIgnored private var isDragging = false
     @ObservationIgnored private var geometries: [String: (made: MadeFrom, geometry: MouseGeometry)] = [:]
@@ -149,7 +177,7 @@ final class WindowModel {
             slide = forward ? 14 : -14
             slideDelay = 0
         }
-        withPage { open = kind; isDeeper = false; pickedButton = nil }
+        withPage { open = kind; set(.part); pickedButton = nil }
     }
 
     func next() { if let to = neighbour(1) { go(to: to.kind) } }
@@ -165,23 +193,55 @@ final class WindowModel {
         guard open != nil else { return }
         slide = -24
         slideDelay = 0
-        withPage { open = nil; isDeeper = false }
+        withPage { open = nil; set(.part) }
     }
 
-    func goDeeper(_ deeper: Bool) {
+    /// To another page of the same part. Deeper comes from the right, the way back from the left.
+    func show(_ to: Page) {
         closeList()
-        guard isDeeper != deeper else { return }
-        slide = deeper ? 24 : -24
+        guard page != to else { return }
+        slide = depth(to) < depth(page) ? -24 : 24
         slideDelay = 0
         changedWord = nil
         // The mouse's own button may have switched the wheel since.
-        if deeper, let device, app.mayWriteToMouse() { devices.refreshWheel(deviceID: device.id) }
-        withPage { isDeeper = deeper }
+        if to == .wheelMore, let device, app.mayWriteToMouse() { devices.refreshWheel(deviceID: device.id) }
+        withPage {
+            set(to)
+            if case let .button(n) = to { pickedButton = n }
+        }
     }
+
+    private func set(_ to: Page) {
+        page = to
+        search = ""
+        restingMove = nil
+    }
+
+    func back() { if let to = parent(of: page) { show(to) } }
+
+    /// Where the jobs of a button are listed: its part's first page, or a page of its own.
+    func page(ofButton n: Int) -> Page {
+        guard let part = geometry.flatMap({ g in g.parts.first { $0.buttons.contains { $0.number == n } } }) else { return .part }
+        return part.buttons.count > 1 || part.kind == .wheel || part.kind == .otherButtons || part.kind == .sideButtons ? .button(n) : .part
+    }
+
+    func parent(of page: Page) -> Page? {
+        switch page {
+        case .part: nil
+        case .wheelMore, .button: .part
+        case let .pick(place, .some): .pick(place, nil)
+        case let .pick(.move(n, _), nil): .moves(n)
+        case let .pick(place, nil): self.page(ofButton: place.button)
+        case let .moves(n), let .scroll(n), let .partner(n): self.page(ofButton: n)
+        }
+    }
+
+    private func depth(_ page: Page) -> Int { parent(of: page).map { depth($0) + 1 } ?? 0 }
 
     /// Esc: a list first, then back to the whole mouse. False when there's nothing left to leave.
     func escape() -> Bool {
         if openWord != nil { closeList(); return true }
+        if !search.isEmpty { search = ""; return true }
         guard open != nil else { return false }
         goHome()
         return true
@@ -192,8 +252,10 @@ final class WindowModel {
         closeList()
         pickedDevice = id
         // Stays on the same part if this mouse has it.
-        if let open, geometry?.part(open) == nil { withPage { self.open = nil; isDeeper = false } }
-        if part?.isLocked == true || open != .wheel { isDeeper = false }
+        if let open, geometry?.part(open) == nil { withPage { self.open = nil; set(.part) } }
+        // A page for one button only makes sense on the mouse that has it.
+        if page != .wheelMore || open != .wheel { set(.part) }
+        pickedButton = nil
     }
 
     /// The mouse that was shown is gone: another one stands there, and it may not have this part.
@@ -210,14 +272,62 @@ final class WindowModel {
 
     func pressed(_ button: Int) {
         guard let geometry, let part = MouseParts.part(forButton: button, in: geometry.parts) else { return }
-        if open == part.kind { closeList(); pulses += 1 } else { go(to: part.kind) }
+        // While something is being picked only the part lights up, so nobody loses their place.
+        guard openWord == nil, !isPicking else { if open == part.kind { pulses += 1 }; return }
+        if open != part.kind { go(to: part.kind) } else { pulses += 1 }
+        if case .button = page, self.page(ofButton: button) != page { show(self.page(ofButton: button)) }
         pickedButton = button
+        justPressed = button
+        pressedTask?.cancel()
+        pressedTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.3)) { self?.justPressed = nil }
+        }
+    }
+
+    private var isPicking: Bool {
+        switch page {
+        case .pick, .moves, .scroll, .partner: true
+        case .part, .wheelMore, .button: false
+        }
     }
 
     var pressedParts: Set<MousePart.Kind> {
         guard let geometry else { return [] }
         return Set(live.pressedButtons.compactMap { MouseParts.part(forButton: $0, in: geometry.parts)?.kind })
     }
+
+    // MARK: Jobs of buttons
+
+    var buttonWords: ButtonWords { ButtonWords(settings: store.settings, parts: geometry?.parts ?? []) }
+
+    /// Picked: it works right away, and you're back where the button's jobs are, on the line that changed.
+    func choose(_ action: GlyoAction?, at place: JobPlace) {
+        make(buttonWords.setting(action, at: place))
+        leavePicker(from: .pick(place, nil), lighting: action == nil ? nil : place)
+    }
+
+    func chooseScroll(_ layer: WheelLayer?, with n: Int) {
+        make(buttonWords.scrolling(layer, with: n))
+        leavePicker(from: .scroll(n), lighting: nil)
+    }
+
+    private func leavePicker(from page: Page, lighting place: JobPlace?) {
+        if let to = parent(of: page) { show(to) }
+        justChosen = place
+        chosenTask?.cancel()
+        chosenTask = Task { [weak self] in
+            // Lit while the page comes in, then it fades by itself.
+            try? await Task.sleep(for: .seconds(0.25))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.9)) { self?.justChosen = nil }
+        }
+    }
+
+    /// This mouse can switch its wheel, or its sensor speed, so a button can do that too.
+    var hasWheelSwitch: Bool { device.flatMap { devices.logitech[$0.id]?.wheel } != nil || geometry?.part(.behindWheel)?.buttons.first?.number == VirtualButton.modeShift }
+    var hasSensorSteps: Bool { device.flatMap { devices.logitech[$0.id]?.dpi } != nil }
 
     // MARK: The wheel's words
 
@@ -274,7 +384,7 @@ final class WindowModel {
     var place: WheelWords.Place? {
         switch open {
         case .pointer: .thisMouse
-        case .wheel where isDeeper: (openWord ?? (visibleChange == nil ? nil : changedWord)).map(WheelWords.place(of:)).flatMap { $0 == .everyApp ? nil : $0 }
+        case .wheel where page == .wheelMore: (openWord ?? (visibleChange == nil ? nil : changedWord)).map(WheelWords.place(of:)).flatMap { $0 == .everyApp ? nil : $0 }
         default: nil
         }
     }

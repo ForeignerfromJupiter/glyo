@@ -8,7 +8,7 @@ struct WheelMorePage: View {
 
     var body: some View {
         let words = model.words
-        PageColumn(back: ("Wheel", { model.goDeeper(false) }), title: "More about the wheel", gap: 12) {
+        PageColumn(back: ("Wheel", model.back), title: "More about the wheel", gap: 12) {
             DotLegend(glyoIsOut: nil)
             ForEach(words.groups, id: \.title) { group in
                 VStack(alignment: .leading, spacing: 2) {

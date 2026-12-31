@@ -2,7 +2,7 @@ import GlyoModel
 import SwiftUI
 import WindowLogic
 
-/// What a part does, to read. Changing it here comes in the next part, so until then it points to today's settings.
+/// A group of buttons, or a part there's nothing to change about.
 struct PartPage: View {
     @Environment(\.windowTheme) private var theme
     @Environment(WindowModel.self) private var model
@@ -16,43 +16,28 @@ struct PartPage: View {
                 WindowBox {
                     ForEach(Array(part.buttons.enumerated()), id: \.offset) { i, button in
                         if i > 0 { WindowHair(inset: 62) }
-                        let jobs = button.number.map { ButtonJobs.make($0, settings: model.store.settings) } ?? []
-                        JobRow(how: button.name, what: jobs.isEmpty ? "As the mouse came" : jobs.count == 1 ? jobs[0].what : "\(jobs.count) jobs",
-                               picture: PartSummary([jobs.isEmpty || model.out != nil ? .came("") : .glyo("")], picture: jobs.first?.action.map { .action($0) } ?? .symbol("hand.tap")))
+                        if let n = button.number { otherButton(button.name, n) }
                     }
                 }
-            case .pointer, .thumbWheel: lines
-            default: if part.isLocked { lines } else { jobs }
+            default: lines
             }
-            if !part.isLocked { note }
         }
     }
 
     private var detail: String? {
         switch part.kind {
         case .sideButtons: "Press one on your mouse and it’s picked here, so you don’t have to count."
+        case .otherButtons: "Buttons of this mouse that the drawing doesn’t show."
         case .pointer: "How the arrow moves when you move the mouse."
         case .thumbWheel: nil
-        case _ where part.isLocked: "This button works inside the mouse, so Glyo can’t change it."
-        default: model.out == nil ? "Press it on your mouse and it lights up here. Move the pointer off this window to use it for real." : nil
+        default: part.isLocked ? "This button works inside the mouse, so Glyo can’t change it." : nil
         }
     }
 
-    private var jobs: some View {
-        let number = part.buttons.first?.number ?? -1, jobs = ButtonJobs.make(number, settings: model.store.settings), on = model.out == nil
-        let summary = model.summary(part)
-        return WindowBox {
-            if !jobs.contains(where: { $0.way == .press }) {
-                // A press still does what it always did.
-                let natural = PartSummary.make(MousePart(kind: part.kind, spots: part.spots, buttons: part.buttons), settings: GlyoSettings(), deviceID: "", glyoOn: false)
-                JobRow(how: "Press", what: natural.lines[0].text, picture: natural)
-            }
-            ForEach(Array(jobs.enumerated()), id: \.offset) { i, job in
-                if i > 0 || !jobs.contains(where: { $0.way == .press }) { WindowHair(inset: 62) }
-                JobRow(how: job.how, what: job.what.prefix(1).uppercased() + job.what.dropFirst(),
-                       picture: PartSummary([.init("", byGlyo: on)], picture: job.action.map { $0 == .actionRing ? .ring : .action($0) } ?? (job.way == .move ? summary.picture : .symbol("arrow.up.and.down"))))
-            }
-        }
+    private func otherButton(_ name: String, _ n: Int) -> some View {
+        let rows = model.buttonWords.rows(n), jobs = rows.filter(\.byGlyo)
+        return JobButton(row: .init(way: .press, how: name, what: jobs.count > 1 ? "\(jobs.count) jobs" : jobs.first?.what ?? rows[0].what, byGlyo: !jobs.isEmpty,
+                                    action: jobs.first?.action, place: nil), isPressed: model.justPressed == n) { model.show(.button(n)) }
     }
 
     private var lines: some View {
@@ -62,14 +47,6 @@ struct PartPage: View {
                 if i > 0 { WindowHair(inset: 62) }
                 JobRow(how: nil, what: line.text, picture: PartSummary([line], picture: summary.picture))
             }
-        }
-    }
-
-    private var note: some View {
-        HStack(spacing: 10) {
-            Text("You can’t change this here yet.").font(.window13).foregroundStyle(theme.softText)
-            Spacer()
-            PushButton(title: "Change in Settings…", height: 28, action: model.app.openSettings)
         }
     }
 }
@@ -112,10 +89,19 @@ private struct SideButtonGrid: View {
         }
     }
 
+    @ViewBuilder
     private func cell(_ button: MousePart.Button) -> some View {
-        let jobs = button.number.map { ButtonJobs.make($0, settings: model.store.settings) } ?? []
+        if let n = button.number {
+            Button { model.show(.button(n)) } label: { face(button) }.buttonStyle(QuietPress()).accessibilityElement(children: .combine)
+        } else {
+            face(button).accessibilityElement(children: .combine)
+        }
+    }
+
+    private func face(_ button: MousePart.Button) -> some View {
+        let words = model.buttonWords, rows = button.number.map(words.rows) ?? [], jobs = rows.filter(\.byGlyo)
         let isOn = !jobs.isEmpty && model.out == nil, isPicked = button.number != nil && button.number == model.pickedButton
-        let what = jobs.count > 1 ? "\(jobs.count) jobs" : jobs.first?.what ?? (button.number == 3 ? "Goes back" : button.number == 4 ? "Goes forward" : "As the mouse came")
+        let what = jobs.count > 1 ? "\(jobs.count) jobs" : jobs.first?.what ?? rows.first?.what ?? "As the mouse came"
         return HStack(spacing: 10) {
             Text(String(button.spot.dropFirst(4))).font(.system(size: 13, weight: .bold)).foregroundStyle(isOn ? theme.onAction : theme.softText)
                 .frame(width: 28, height: 28)
@@ -123,12 +109,15 @@ private struct SideButtonGrid: View {
                 .overlay(Circle().strokeBorder(isOn ? .clear : theme.softText, lineWidth: 1.5))
             Text(what).font(.system(size: 13, weight: isOn ? .semibold : .regular)).foregroundStyle(isOn ? theme.mark : theme.softText).lineLimit(1)
             Spacer(minLength: 0)
-            if button.number == nil { Image(systemName: "lock.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.softText).accessibilityLabel("Can’t be changed") }
+            if button.number == nil {
+                Image(systemName: "lock.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.softText).accessibilityLabel("Can’t be changed")
+            } else {
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.softText).accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 12)
         .frame(height: 48)
         .background(windowShape(11).fill(theme.panel))
-        .overlay(windowShape(11).strokeBorder(isPicked ? theme.action : theme.hair, lineWidth: isPicked ? 2 : 1))
-        .accessibilityElement(children: .combine)
+        .overlay(windowShape(11).strokeBorder(isPicked ? theme.actionLine : theme.hair, lineWidth: isPicked ? 2 : 1))
     }
 }

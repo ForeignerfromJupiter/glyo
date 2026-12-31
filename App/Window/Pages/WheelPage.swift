@@ -54,28 +54,33 @@ struct WheelPage: View {
         range.lowerBound + (position * 100).rounded() / 100 * (range.upperBound - range.lowerBound)
     }
 
-    /// The list of jobs comes in the next part. Until then this only says what a press does.
+    /// What pressing it does. All its jobs have a page of their own.
     @ViewBuilder
     private var press: some View {
         if let number = model.part?.buttons.first?.number {
-            let jobs = ButtonJobs.make(number, settings: model.store.settings)
-            WindowBox {
-                HStack(spacing: 9) {
-                    Text("Press the wheel").font(.window13).foregroundStyle(theme.text)
-                    Spacer(minLength: 8)
-                    Text(jobs.isEmpty ? "Middle click" : jobs.count == 1 ? (jobs[0].way == .press ? jobs[0].what : "\(jobs[0].how): \(jobs[0].what)") : "\(jobs.count) jobs")
-                        .font(.window13).foregroundStyle(jobs.isEmpty ? theme.softText : theme.mark).lineLimit(1)
-                    OldSettingsButton()
+            let jobs = model.buttonWords.rows(number).filter(\.byGlyo)
+            Button { model.show(.button(number)) } label: {
+                WindowBox {
+                    HStack(spacing: 9) {
+                        Text("Press the wheel").font(.window13).foregroundStyle(theme.text)
+                        Spacer(minLength: 8)
+                        Text(jobs.isEmpty ? "Middle click" : jobs.count > 1 ? "\(jobs.count) jobs" : jobs[0].way == .press ? jobs[0].what : "\(jobs[0].how): \(jobs[0].what)")
+                            .font(.window13).foregroundStyle(jobs.isEmpty ? theme.softText : theme.mark).lineLimit(1)
+                        Text("Change").font(.window13).foregroundStyle(theme.softText).padding(.leading, 6)
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.softText)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: 40)
+                    .background(model.justPressed == number ? theme.softFill : .clear)
                 }
-                .padding(.leading, 12)
-                .padding(.trailing, 7)
-                .frame(height: 40)
             }
+            .buttonStyle(QuietPress())
+            .accessibilityElement(children: .combine)
         }
     }
 
     private var door: some View {
-        Button { model.goDeeper(true) } label: {
+        Button { model.show(.wheelMore) } label: {
             WindowBox {
                 HStack(spacing: 11) {
                     Image(systemName: "text.alignleft").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.mark)

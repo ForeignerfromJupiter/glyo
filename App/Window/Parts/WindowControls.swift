@@ -34,7 +34,8 @@ struct WindowBox<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity)
-            .background(windowShape(11).fill(theme.panel))
+            .background(theme.panel)
+            .clipShape(windowShape(11))
             .overlay(windowShape(11).strokeBorder(theme.hair, lineWidth: 1))
     }
 }
@@ -143,7 +144,7 @@ struct WindowSlider: View {
                     Capsule().fill(theme.action).frame(width: x + Self.knob / 2, height: 5)
                     Capsule().fill(theme.knob).frame(width: Self.knob, height: 17)
                         .shadow(color: theme.knobShadow, radius: 1.6, y: 0.8)
-                        .overlay { if focused { Capsule().strokeBorder(theme.action, lineWidth: 2) } }
+                        .overlay { if focused { Capsule().strokeBorder(theme.actionLine, lineWidth: 2) } }
                         .offset(x: x)
                 }
                 .frame(height: 17)
@@ -197,7 +198,7 @@ struct WindowDot: View {
     var size = 8.0
     var body: some View {
         Group {
-            if byGlyo { Circle().fill(theme.mark) } else { Circle().strokeBorder(theme.softText, lineWidth: 1.5) }
+            if byGlyo { Circle().fill(theme.dotSmall) } else { Circle().strokeBorder(theme.softText, lineWidth: 1.5) }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

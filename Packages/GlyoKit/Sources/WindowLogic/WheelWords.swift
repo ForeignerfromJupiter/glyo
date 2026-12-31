@@ -30,6 +30,20 @@ public struct Sentence: Equatable, Sendable {
     }
 }
 
+/// One line in a list of choices.
+public struct Option: Equatable, Sendable {
+    public var title: String
+    /// What you'll notice. Empty when the title says it all.
+    public var detail: String
+    public var isOn: Bool
+
+    init(_ title: String, _ detail: String = "", isOn: Bool) {
+        self.title = title
+        self.detail = detail
+        self.isOn = isOn
+    }
+}
+
 /// Everything the wheel's two pages say, and what each choice changes. A plain value made from the settings and what the
 /// mouse itself reports, so every sentence is true for this mouse right now.
 public struct WheelWords: Equatable, Sendable {
@@ -44,19 +58,6 @@ public struct WheelWords: Equatable, Sendable {
         public var title: String
         public var place: Place
         public var sentences: [Sentence]
-    }
-
-    public struct Option: Equatable, Sendable {
-        public var title: String
-        /// What you'll notice. Empty when the title says it all.
-        public var detail: String
-        public var isOn: Bool
-
-        init(_ title: String, _ detail: String = "", isOn: Bool) {
-            self.title = title
-            self.detail = detail
-            self.isOn = isOn
-        }
     }
 
     public var settings: GlyoSettings

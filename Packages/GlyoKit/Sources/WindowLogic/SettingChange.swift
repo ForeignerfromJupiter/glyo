@@ -10,6 +10,26 @@ public struct SettingChange: Equatable, Sendable {
         case scrolling(GlyoSettings.Scrolling)
         case device(String, DeviceWheel)
         case video(Bool, waits: Bool)
+        case buttons(Buttons)
+    }
+
+    /// The jobs of a few buttons, and everything they do together with others.
+    struct Buttons: Equatable, Sendable {
+        var bindings: [Int: ButtonBinding]
+        var chords: [ChordBinding]
+
+        init(_ numbers: Set<Int>, in s: GlyoSettings) {
+            bindings = Dictionary(uniqueKeysWithValues: numbers.map { ($0, s.binding(for: $0)) })
+            chords = s.chords.filter { !$0.buttons.isDisjoint(with: numbers) }
+        }
+
+        func write(to s: inout GlyoSettings) {
+            for b in bindings.values { s.set(b) }
+            // Where the first of them was, so putting them back leaves the list as it was.
+            let mine = s.chords.firstIndex { !$0.buttons.isDisjoint(with: bindings.keys) } ?? s.chords.count
+            s.chords.removeAll { !$0.buttons.isDisjoint(with: bindings.keys) }
+            s.chords.insert(contentsOf: chords, at: min(mine, s.chords.count))
+        }
     }
 
     /// The part of a mouse's own settings that the wheel's page changes.
@@ -60,6 +80,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .video(volume, waits):
             s.mediaVolume = volume
             s.mediaVolumeWaits = waits
+        case let .buttons(v): v.write(to: &s)
         }
     }
 
@@ -72,6 +93,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .scrolling(v): s.scrolling == v
         case let .device(id, v): DeviceWheel(s.deviceSettings(for: id)) == v
         case let .video(volume, waits): s.mediaVolume == volume && s.mediaVolumeWaits == waits
+        case let .buttons(v): Buttons(Set(v.bindings.keys), in: s) == v
         }
     }
 

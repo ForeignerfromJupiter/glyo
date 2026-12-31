@@ -19,8 +19,12 @@ struct MouseStage: NSViewRepresentable {
         var picked: String?
         /// Counts presses on the part that's already open: each sends one ring out of its dot.
         var pulses: Int
+        /// On the page for pressing and moving: an arrow for each way, or the one under the pointer strongest.
+        var arrows: Arrows?
         var calm: Bool
     }
+
+    enum Arrows: Equatable { case all, only(MoveDirection) }
 
     let geometry: MouseGeometry
     let theme: WindowTheme
@@ -64,6 +68,8 @@ final class MouseStageView: NSView {
     private var numbers: [(center: CGPoint, layer: CATextLayer)] = []
     private let rightFade = CAGradientLayer(), rightCover = CALayer(), topFade = CAGradientLayer()
     private let line = CAShapeLayer(), dot = CALayer(), halo = CALayer()
+    private let arrows = CALayer()
+    private var arrow: [MoveDirection: CAShapeLayer] = [:]
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -83,7 +89,22 @@ final class MouseStageView: NSView {
         line.lineWidth = 1.25
         halo.borderWidth = 4
         halo.opacity = 0
-        for l in [mouse, homeLinesSoft, homeLines, rightFade, rightCover, topFade, halo, line, dot] as [CALayer] { root.addSublayer(l) }
+        for l in [mouse, homeLinesSoft, homeLines, rightFade, rightCover, topFade, halo, line, arrows, dot] as [CALayer] { root.addSublayer(l) }
+        for d in MoveDirection.allCases {
+            let l = CAShapeLayer(), path = CGMutablePath()
+            // Points up; turned into its own direction below.
+            path.addLines(between: [CGPoint(x: 0, y: -24), CGPoint(x: 0, y: -92)])
+            path.addLines(between: [CGPoint(x: -9, y: -80), CGPoint(x: 0, y: -92), CGPoint(x: 9, y: -80)])
+            l.path = path
+            l.fillColor = nil
+            l.lineWidth = 3.5
+            l.lineCap = .round
+            l.lineJoin = .round
+            l.setAffineTransform(CGAffineTransform(rotationAngle: d == .up ? 0 : d == .right ? .pi / 2 : d == .down ? .pi : -.pi / 2))
+            arrows.addSublayer(l)
+            arrow[d] = l
+        }
+        arrows.opacity = 0
     }
 
     required init?(coder: NSCoder) { nil }
@@ -111,7 +132,22 @@ final class MouseStageView: NSView {
         if old?.numbered != next.numbered || old?.pictures != next.pictures { styleNumbers() }
         if old?.open != next.open || old?.pictures != next.pictures { move(from: old, to: next) }
         if let old, next.pulses != old.pulses, next.open != nil { pulse(calm: next.calm) }
+        if old?.arrows != next.arrows { point(from: old?.arrows, to: next.arrows, calm: next.calm) }
         light(old: old, calm: next.calm)
+    }
+
+    /// They grow out of the dot once. Resting on a direction makes the others faint.
+    private func point(from old: MouseStage.Arrows?, to next: MouseStage.Arrows?, calm: Bool) {
+        fade(arrows, to: next == nil ? 0 : 1, in: 0.12, after: 0, calm: calm)
+        guard let next else { return }
+        for (d, l) in arrow { fade(l, to: next == .all || next == .only(d) ? 1 : 0.25, in: 0.12, after: 0, calm: calm) }
+        guard old == nil, !calm else { return }
+        let grow = CABasicAnimation(keyPath: "transform.scale")
+        grow.fromValue = 0.2
+        grow.toValue = 1
+        grow.duration = 0.22
+        grow.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.8, 0.3, 1)
+        arrows.add(grow, forKey: "grow")
     }
 
     /// Another mouse, or the other look: new pictures.
@@ -182,6 +218,7 @@ final class MouseStageView: NSView {
         dot.backgroundColor = theme.dot.cg
         dot.borderColor = theme.dotEdge.cg
         halo.borderColor = theme.glow.opacity(0.35).cg
+        for l in arrow.values { l.strokeColor = theme.arrow.cg; l.contentsScale = scale }
         for l in dots.values { l.contentsScale = scale }
         for shape in [homeLines, homeLinesSoft, line] { shape.contentsScale = scale }
     }
@@ -384,6 +421,10 @@ final class MouseStageView: NSView {
             halo.cornerRadius = 11
             halo.position = at.point(spot)
         }
+
+        // Out of the open part's dot, or out of the number of one side button.
+        let picked = numbered ? numbers.first { "side\($0.layer.string as? String ?? "")" == scene.picked }?.layer.position : nil
+        arrows.position = picked ?? at.point(CGPoint(x: lead.value.x, y: lead.value.y))
 
         let drawn = shown.map { geometry.dots[$0] != nil } ?? false
         dot.isHidden = !drawn || numbered

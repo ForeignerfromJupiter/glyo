@@ -9,22 +9,33 @@ struct WindowTheme: Equatable {
     let dark: Bool
 
     // MARK: Glyo's colour
+    //
+    // One colour, but three tones, because one that's right for an area can be too weak as a line or a word: `action` for
+    // areas, `actionLine` for thin lines, `mark` for words and symbols.
 
     /// The main thing to press, what's picked, and every filled circle: Glyo does this.
     var action: Color { pick(Self.brand, Self.brand) }
+    /// Lights up what was just changed, once.
+    var flash: Color { pick(Self.brand.with(0.16), Self.brandLight.with(0.20)) }
     /// Text and symbols on `action`.
     var onAction: Color { pick(.white, .white) }
     /// The weaker line of text on `action`.
     var onActionSoft: Color { pick(.white(0.92), .white(0.92)) }
     /// A soft area behind something that's Glyo's work.
     var softFill: Color { pick(Self.brand.with(0.10), Tone(0.55, 0.52, 1, 0.20)) }
-    /// Text and small marks in Glyo's colour, readable on `page` and `panel`.
+    /// The thin edge round what's picked or has the keyboard, on `page` and `panel`.
+    var actionLine: Color { pick(Self.brand, Self.brand) }
+    /// The small filled dot before a word: Glyo does it.
+    var dotSmall: Color { pick(Self.brand, Self.brandLight) }
+    /// Words and symbols in Glyo's colour, readable on `page`, `panel` and `softFill`.
     var mark: Color { pick(Self.brand, Self.brandLight) }
 
     // MARK: On the drawing
 
     /// The light on a part of the mouse: pressed, open, or where Next would go.
     var glow: Color { pick(Self.brand, Self.brandLight) }
+    /// The four ways to move while a button is held.
+    var arrow: Color { pick(Self.brand, Self.brandLight) }
     /// The line from a part to its name.
     var line: Color { pick(Self.brand.with(0.55), Self.brandLight.with(0.55)) }
     /// The same for a part Glyo leaves as it came.

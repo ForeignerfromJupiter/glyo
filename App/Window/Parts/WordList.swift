@@ -50,15 +50,15 @@ struct WordList: View {
     @Environment(WindowModel.self) private var model
     let word: WheelWords.Word
     let words: WheelWords
-    let options: [WheelWords.Option]
+    let options: [WindowLogic.Option]
     let width: Double, tip: Double
     let isBelow: Bool
     @State private var force: Double?
     @State private var strength: Double?
 
-    private static func row(_ o: WheelWords.Option) -> Double { o.detail.isEmpty ? 32 : o.detail.count > 52 ? 63 : 48 }
+    private static func row(_ o: WindowLogic.Option) -> Double { o.detail.isEmpty ? 32 : o.detail.count > 52 ? 63 : 48 }
 
-    static func height(_ options: [WheelWords.Option], heading: Bool, sliders: Int) -> Double {
+    static func height(_ options: [WindowLogic.Option], heading: Bool, sliders: Int) -> Double {
         28 + options.map(row).reduce(0, +) + Double(options.count - 1) * 2 + (heading ? 28 : 0) + (sliders > 0 ? 25 : 0) + Double(sliders) * 63 + Double(max(sliders - 1, 0)) * 12
     }
 
@@ -101,7 +101,7 @@ struct WordList: View {
         .accessibilityAction(.escape) { model.closeList() }
     }
 
-    private func row(_ option: WheelWords.Option, isLit: Bool) -> some View {
+    private func row(_ option: WindowLogic.Option, isLit: Bool) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(option.title).font(.system(size: 13, weight: option.isOn ? .semibold : .medium)).foregroundStyle(option.isOn ? theme.onAction : theme.text)

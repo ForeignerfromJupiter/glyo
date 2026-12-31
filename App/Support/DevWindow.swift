@@ -17,7 +17,7 @@ import WindowLogic
 ///
 /// Commands: `open` (behind every other window), `close`, `front` (needed for `measure`), `mouse A,B…` (mx, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
 /// `state active|paused|permission`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
-/// `go PART`, `rest next|previous|off`, `press N` (a button on the mouse), `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
+/// `go PART`, `rest next|previous|up|down|left|right|off`, `press N` (a button on the mouse), `search TEXT`, `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
 /// `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`.
 @MainActor
 enum DevWindow {
@@ -83,10 +83,14 @@ enum DevWindow {
             delay = 0.6
         case "key": key(word())
         case "press": controller.model.pressed(Int(number()))
+        case "search": controller.model.search = word().replacingOccurrences(of: "_", with: " ")
         case "flick": controller.model.addForTesting(flick())
         case "quick": for _ in 0..<Int(number()) { controller.model.next() }
         case "go": MousePart.Kind(rawValue: word()).map { controller.model.go(to: $0) }
-        case "rest": controller.model.restingWay = ["next": 1, "previous": -1][word()]
+        case "rest":
+            let on = word()
+            controller.model.restingWay = ["next": 1, "previous": -1][on]
+            controller.model.restingMove = MoveDirection(rawValue: on)
         case "wait": delay = number()
         case "shot": shoot(word()); delay = 0.5
         case "film":
@@ -101,7 +105,7 @@ enum DevWindow {
         case "print":
             let m = controller.model
             say("memory \(Int(PerformanceSampler.memoryMB())) MB, window \(window == nil ? "closed" : "open")")
-            say("open \(m.open.map(\.rawValue) ?? "-") deeper \(m.isDeeper) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' back \(m.justPutBack) parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices)")
+            say("open \(m.open.map(\.rawValue) ?? "-") page \(m.page) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' back \(m.justPutBack) parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices) buttons \(m.store.settings.buttons) chords \(m.store.settings.chords)")
         default: say("unknown command \(command)")
         }
         next(after: delay)
