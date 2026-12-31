@@ -37,6 +37,8 @@ targets:
         product: DeviceKit
       - package: GlyoKit
         product: Profiles
+      - package: GlyoKit
+        product: WindowLogic
       - package: Sparkle
       - sdk: Carbon.framework
 schemes:

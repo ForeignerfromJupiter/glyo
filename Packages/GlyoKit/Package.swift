@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "GestureEmulation", targets: ["GestureEmulation"]),
         .library(name: "Profiles", targets: ["Profiles"]),
         .library(name: "InputCore", targets: ["InputCore"]),
+        .library(name: "WindowLogic", targets: ["WindowLogic"]),
     ],
     targets: [
         // Shared value types. Depends on nothing.
@@ -40,6 +41,8 @@ let package = Package(
             name: "InputCore",
             dependencies: ["GlyoModel", "GlyoRTSupport", "ScrollEngine", "ActionEngine", "GestureEmulation"]
         ),
+        // What the main window says and where it draws it: plain values, no views.
+        .target(name: "WindowLogic", dependencies: ["GlyoModel", "DeviceDatabase", "DeviceKit"]),
 
         .testTarget(name: "GlyoModelTests", dependencies: ["GlyoModel"]),
         .testTarget(name: "HIDPPTests", dependencies: ["HIDPP"]),
@@ -50,5 +53,6 @@ let package = Package(
         .testTarget(name: "GestureEmulationTests", dependencies: ["GestureEmulation"]),
         .testTarget(name: "ProfilesTests", dependencies: ["Profiles", "GlyoModel"]),
         .testTarget(name: "InputCoreTests", dependencies: ["InputCore", "GlyoModel"]),
+        .testTarget(name: "WindowLogicTests", dependencies: ["WindowLogic", "GlyoModel", "DeviceDatabase", "DeviceKit"]),
     ]
 )

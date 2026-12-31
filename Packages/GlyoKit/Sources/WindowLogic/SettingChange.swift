@@ -1,0 +1,85 @@
+import DeviceKit
+import GlyoModel
+
+/// One change made in the window: what it says at the top right, and exactly what Undo puts back.
+///
+/// It holds only the settings it touched, before and after, so Undo never takes back something that was changed in
+/// another place meanwhile (the menu, or the settings window that's still there).
+public struct SettingChange: Equatable, Sendable {
+    enum Values: Equatable, Sendable {
+        case scrolling(GlyoSettings.Scrolling)
+        case device(String, DeviceWheel)
+        case video(Bool, waits: Bool)
+    }
+
+    /// The part of a mouse's own settings that the wheel's page changes.
+    struct DeviceWheel: Equatable, Sendable {
+        var smooth: Bool, reversed: Bool
+        var mode: LogitechSettings.WheelMode?, threshold: Int?, torque: Int?, finer: Bool?
+
+        init(_ d: DeviceScrollSettings) {
+            smooth = d.smoothScrolling
+            reversed = d.reverseVertical
+            mode = d.logitech?.wheelMode
+            threshold = d.logitech?.smartShiftThreshold
+            torque = d.logitech?.smartShiftTorque
+            finer = d.logitech?.hiResWheel
+        }
+
+        func write(to d: inout DeviceScrollSettings) {
+            d.smoothScrolling = smooth
+            d.reverseVertical = reversed
+            var logitech = d.logitech ?? LogitechSettings()
+            logitech.wheelMode = mode
+            logitech.smartShiftThreshold = threshold
+            logitech.smartShiftTorque = torque
+            logitech.hiResWheel = finer
+            d.logitech = logitech.isEmpty ? nil : logitech
+        }
+    }
+
+    /// "The wheel now always clicks".
+    public var text: String
+    var before: Values
+    var after: Values
+    /// How the wheel itself was set before a change that writes to it. A setting that was never set means "leave the
+    /// wheel alone", so putting that back changes nothing on the mouse: these values do.
+    public var wheelBefore: LogitechDeviceState.Wheel?
+
+    /// The mouse this change belongs to, if it's only for one.
+    public var deviceID: String? { if case let .device(id, _) = before { id } else { nil } }
+    public var isNothing: Bool { before == after }
+
+    private func write(_ values: Values, to s: inout GlyoSettings) {
+        switch values {
+        case let .scrolling(v): s.scrolling = v
+        case let .device(id, v):
+            var device = s.deviceSettings(for: id)
+            v.write(to: &device)
+            s.devices[id] = device == .default ? nil : device
+        case let .video(volume, waits):
+            s.mediaVolume = volume
+            s.mediaVolumeWaits = waits
+        }
+    }
+
+    public func apply(to s: inout GlyoSettings) { write(after, to: &s) }
+    public func undo(in s: inout GlyoSettings) { write(before, to: &s) }
+
+    /// False once the same thing was changed somewhere else.
+    public func canUndo(in s: GlyoSettings) -> Bool {
+        switch after {
+        case let .scrolling(v): s.scrolling == v
+        case let .device(id, v): DeviceWheel(s.deviceSettings(for: id)) == v
+        case let .video(volume, waits): s.mediaVolume == volume && s.mediaVolumeWaits == waits
+        }
+    }
+
+    /// The same drag, a little further: goes back to where the drag began.
+    public func continuing(_ earlier: SettingChange) -> SettingChange {
+        var whole = self
+        whole.before = earlier.before
+        whole.wheelBefore = earlier.wheelBefore ?? wheelBefore
+        return whole
+    }
+}
