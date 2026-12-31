@@ -39,13 +39,23 @@ public struct LastFlick: Equatable, Sendable {
         // Only the end of a long turn, or the glide would be too narrow to see.
         let start = max(last[0].time, letGo - glide * 0.6), length = end - start
         guard length > 0 else { return nil }
-        // Events come in bunches, so each point is the average speed around it.
+        // How far the page has gone at any moment: an event's points were travelled since the event before it. The speed is the
+        // difference over a short stretch, so it doesn't matter how the events fall between the points of the drawing.
+        var gone = 0.0
+        let far = last.map { sample -> Double in gone += sample.points; return gone }
+        func distance(_ t: Double) -> Double {
+            var low = 0, high = last.count - 1
+            guard t > last[0].time else { return far[0] }
+            guard t < last[high].time else { return far[high] }
+            while high - low > 1 { let middle = (low + high) / 2; if last[middle].time <= t { low = middle } else { high = middle } }
+            let span = last[high].time - last[low].time
+            return span > 0 ? far[low] + (far[high] - far[low]) * (t - last[low].time) / span : far[high]
+        }
         let reach = max(length / Double(count) * 1.5, 0.022)
         var heights = (0..<count).map { i -> Double in
             let t = start + length * Double(i) / Double(count - 1)
             let from = max(t - reach, start), to = min(t + reach, end)
-            let moved = last.reduce(0) { $0 + ($1.time > from && $1.time <= to ? $1.points : 0) }
-            return moved / max(to - from, 0.001)
+            return (distance(to) - distance(from)) / max(to - from, 0.001)
         }
         guard let top = heights.max(), top > 0 else { return nil }
         heights = heights.map { $0 / top }

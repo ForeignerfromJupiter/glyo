@@ -111,6 +111,15 @@ public final class DeviceMonitor {
                        isOnline: online, vendorID: 1, productID: 1, senderIDs: senderIDs)
     }
 
+    /// For trying the new window: a stand-in with everything its device file says it has. Its vendor isn't a real one, so
+    /// nothing is ever sent to a mouse for it.
+    public static func demoMouse(id: String, name: String, entry: DeviceEntry?, features: [HIDPPFeature], sender: UInt64) -> PointingDevice {
+        PointingDevice(id: id, name: name, connection: .bluetooth,
+                       identification: entry.map { .known(entryID: $0.id, reason: .productID) } ?? .needsSetup, isOnline: true, vendorID: 1, productID: 1,
+                       hidpp: features.isEmpty ? nil : HIDPPDetails(name: name, protocolVersion: "4.5", features: features.map(\.rawValue)),
+                       entry: entry, senderIDs: [sender])
+    }
+
     /// For screen recordings only (`-GlyoDemoRing`): a stand-in MX Master 3S from its real device file, instead of the
     /// mice connected to this Mac. Nothing is opened or written.
     public func startWithDemoMouse() {
