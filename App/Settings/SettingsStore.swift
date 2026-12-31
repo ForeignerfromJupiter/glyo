@@ -24,6 +24,11 @@ final class SettingsStore {
         didSet { if trialGlideCurve != oldValue { onChange?() } }
     }
 
+    /// Mice that are off by choice but work for now, because no other mouse is awake (`MouseSwitch`). Never saved.
+    var lentMice: Set<String> = [] {
+        didSet { if lentMice != oldValue { onChange?() } }
+    }
+
     /// What the scroll engine runs: the saved settings, plus the glide being tried.
     var effective: GlyoSettings { trialGlideCurve.map(settings.withGlideCurve) ?? settings }
 

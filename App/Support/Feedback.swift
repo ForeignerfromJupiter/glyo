@@ -77,7 +77,7 @@ enum Feedback {
     }
 
     /// What's useful for fixing a problem, and nothing personal: versions, the Mac's model and chip,
-    /// the mice Glyo sees, and whether Logi Options+ is running. Shown to the person before they send it.
+    /// the mice Glyo sees, and whether another mouse app is running. Shown to the person before they send it.
     @MainActor
     static func aboutThisMac(devices: DeviceMonitor, optionsPlusRunning: Bool) -> String {
         let info = Bundle.main.infoDictionary
@@ -92,7 +92,7 @@ enum Feedback {
         let mice = devices.configurableDevices
         lines.append(mice.isEmpty ? "Mice: none detected"
                                   : "Mice: " + mice.map { "\($0.name) (\($0.connection.rawValue))" }.joined(separator: ", "))
-        if optionsPlusRunning { lines.append("Logi Options+ is running") }
+        if optionsPlusRunning { lines.append("Another mouse app is running") }
         return lines.joined(separator: "\n")
     }
 

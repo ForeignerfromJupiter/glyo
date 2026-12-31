@@ -92,7 +92,7 @@ public enum ProfilesModule {
 }
 
 /// Turns settings plus profiles into what the RT thread runs, for the frontmost app: one config for "any mouse,
-/// any display", plus variants for each mouse and display with a profile of its own.
+/// any display", plus variants for each mouse and display with a profile of its own, and one for the mice that are off.
 public enum ProfileCompiler {
     public struct DisplayInfo: Equatable, Sendable {
         public var uuid: String
@@ -103,7 +103,8 @@ public enum ProfileCompiler {
         }
     }
 
-    public static func compile(_ settings: GlyoSettings, app: String?,
+    /// - Parameter off: mice Glyo leaves alone (`MouseSwitch.offNow`).
+    public static func compile(_ settings: GlyoSettings, app: String?, off: Set<String> = [],
                                devices: [(id: String, senderIDs: [UInt64])], displays: [DisplayInfo],
                                passThrough: Bool = false, mediaContext: Bool = false, browseRows: Bool = false,
                                keyButtons: [(senderIDs: [UInt64], keyCode: Int, button: Int)] = []) -> RuntimeConfig {
@@ -113,19 +114,25 @@ public enum ProfileCompiler {
         // Keep the grid within the RT thread's fixed table: up to 3 displays, then as many mice as still fit.
         let profiledDisplays = Array(displays.filter { hasProfile(.display, $0.uuid) }.prefix(RuntimeVariants.maxDisplays - 1))
         let displaySlots = 1 + profiledDisplays.count
-        let maxDevices = RuntimeVariants.maxVariants / displaySlots - 1
-        let profiledDevices = Array(devices.filter { hasProfile(.device, $0.id) }.prefix(max(0, maxDevices)))
-        let deviceSlots = 1 + profiledDevices.count
+        // Every mouse that's off can share one slot: nothing happens there. It comes first, so it always fits.
+        let offDevices = devices.filter { off.contains($0.id) }
+        let offSenders = Set(offDevices.flatMap(\.senderIDs))
+        let offSlots = offSenders.isEmpty ? 0 : 1
+        let maxDevices = RuntimeVariants.maxVariants / displaySlots - 1 - offSlots
+        let profiledDevices = Array(devices.filter { hasProfile(.device, $0.id) && !off.contains($0.id) }.prefix(max(0, maxDevices)))
+        let deviceSlots = 1 + offSlots + profiledDevices.count
+        let keyButtons = keyButtons.filter { offSenders.isDisjoint(with: $0.senderIDs) }
 
         var pool: [GlyoAction] = []
         var configs: [RuntimeConfig] = []
         for d in 0..<deviceSlots {
+            let isOff = d > 0 && d <= offSlots
             for p in 0..<displaySlots {
                 let context = ProfileContext(app: app,
-                                             device: d == 0 ? nil : profiledDevices[d - 1].id,
+                                             device: d <= offSlots ? nil : profiledDevices[d - 1 - offSlots].id,
                                              display: p == 0 ? nil : profiledDisplays[p - 1].uuid)
                 let resolved = ProfileResolver.resolve(settings, context)
-                configs.append(resolved.settings.runtimeConfig(devices: devices, passThrough: passThrough || resolved.glyoOff,
+                configs.append(resolved.settings.runtimeConfig(devices: devices, passThrough: passThrough || isOff || resolved.glyoOff,
                                                                keyButtons: keyButtons, actionPool: &pool))
             }
         }
@@ -143,9 +150,9 @@ public enum ProfileCompiler {
         }
         var root = configs[0]
         if configs.count > 1 {
-            var senders: [RuntimeVariants.Sender] = []
+            var senders = offSenders.sorted().map { RuntimeVariants.Sender(senderID: $0, slot: 1) }
             for (i, device) in profiledDevices.enumerated() {
-                for sender in device.senderIDs { senders.append(.init(senderID: sender, slot: UInt8(i + 1))) }
+                for sender in device.senderIDs { senders.append(.init(senderID: sender, slot: UInt8(i + 1 + offSlots))) }
             }
             let rects = profiledDisplays.enumerated().map { i, d in
                 RuntimeVariants.Display(x: d.x, y: d.y, width: d.width, height: d.height, slot: UInt8(i + 1))

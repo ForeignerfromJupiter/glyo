@@ -31,7 +31,7 @@ Setup: quit any other mouse utility first. Logi Options+ can stay installed unti
 - [ ] Left, right, middle and side buttons and dragging all work as before.
 
 **Pause and emergency off**
-- [ ] Menu → **Pause Glyo**: the icon becomes a pause symbol. **Resume Glyo** brings back the filled mouse.
+- [ ] Menu → **Pause** → **No time limit**: the icon dims. **Resume now** brings it back.
 - [ ] Press **⌃⌥⌘G**: a "Glyo paused" message appears briefly and the icon changes. Press it again: "Glyo resumed".
 - [ ] ⌃⌥⌘G also works while the Settings window is in front, and while another app (for example Safari) is in front.
 
@@ -159,7 +159,7 @@ Setup: Logi Options+ quit. Run `make run`, then menu → Settings… → **Butto
 Setup: **uninstall Logi Options+ first** (Logitech's uninstaller, or drag `logioptionsplus` to the Bin and restart the Mac). Quitting isn't enough: its background agent restarts itself and takes over the same buttons and wheel. Then run `make run` and open menu → Settings…
 
 **No Options+, no fight**
-- [ ] After uninstalling and restarting, the menu bar menu does *not* show "Logi Options+ is running". (If you ever reinstall it, Glyo shows a one-time warning and a line in the menu.)
+- [ ] After uninstalling and restarting, the menu bar menu does *not* show "Another mouse app is running". (If you ever reinstall it, Glyo shows a one-time warning and a line in the menu.)
 
 **The pictures (MX Master over Bluetooth)**
 - [ ] **Devices** page: a list of mice on the left, and on the right a drawing of the MX Master, a "What's happening" path (Mouse → Connection → Glyo → Your apps) and a Logitech hardware box.
@@ -356,7 +356,7 @@ The first update. It's the real test that updates work for everyone on 1.0.0.
 
 ### Request a Feature and Report a Problem
 
-- [ ] The menu bar menu has **Request a Feature…** and **Report a Problem…** under **Check for Updates…**. Settings → General has the same two links.
+- [ ] The menu bar menu has **Request a Feature…** and **Report a Problem…** under **Help and Feedback**. Settings → General has the same two links.
 - [ ] Each opens a small window. **Send on GitHub** stays grey until you type a few words.
 - [ ] "Include details about this Mac" shows your Glyo and macOS versions, the Mac model and your mice. Untick it and the details go away.
 - [ ] **Send on GitHub** opens the GitHub "new issue" page in your browser with the title, your text and the details filled in, and closes the window. Nothing is sent until you press **Create** there (you can close the page instead).
@@ -431,5 +431,21 @@ A bug-fix version. About 10 minutes with the MX Master 3S. The automatic checks 
 ---
 
 ## 1.0.6
+
+The new menu:
+
+- [ ] Click Glyo in the menu bar: your mouse is there with its battery. With one mouse, clicking it does nothing (it can't be turned off).
+- [ ] Connect the G304 too: two lines. Click the G304: its icon goes grey and it scrolls like a plain mouse, while the MX still glides. Click again: it's back.
+- [ ] With the G304 off in the menu, turn the MX off and use the G304: after about 6 seconds Glyo works on it. Turn the MX on again: the G304 is off again.
+- [ ] Press and hold one of the G304's buttons while turning Glyo off and on for it: nothing gets stuck.
+- [ ] Pause → 15 minutes: the icon dims and shows the minutes left. **+15 min** adds time, **Resume now** ends it. ⌃⌥⌘G still pauses right away.
+- [ ] Pause, close the lid until the time is over, open it: Glyo is on again.
+- [ ] **Turn off, only in** the app you're using: Glyo stops there and works everywhere else.
+- [ ] With the menu open, use ↑ ↓ and Return instead of the mouse. → on Pause shows the times.
+- [ ] Turn on VoiceOver (⌘F5) and go through the menu: every line is read once and makes sense.
+- [ ] When a mouse's battery is at 15% or less, Glyo's icon is red.
+- [ ] If you get an external trackpad: it shows up with its battery, and Glyo leaves it alone.
+
+The pointer hint:
 
 - [ ] Devices → your MX Master 3S → Pointer, acceleration **On**: with Speed all the way up, a line under the slider points to **Sensor speed (DPI)**. Move Speed down a little and let go: the line goes away.

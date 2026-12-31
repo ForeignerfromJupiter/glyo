@@ -44,7 +44,7 @@ public struct RuntimeVariants: Equatable, Sendable {
     }
 
     public static let maxVariants = 8
-    public static let maxSenders = 32
+    public static let maxSenders = 128
     public static let maxDisplays = 4
 
     /// 1 + the number of mice with a profile of their own.

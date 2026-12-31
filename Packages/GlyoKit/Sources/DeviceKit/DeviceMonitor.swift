@@ -88,6 +88,19 @@ public final class DeviceMonitor {
         if let dpi { logitech["demo"]?.dpi?.current = dpi }
     }
 
+    /// For trying the menu (`-GlyoMenu`): stand-ins instead of the mice connected to this Mac. Nothing is opened.
+    public func setDemoDevices(_ list: [(PointingDevice, LogitechDeviceState?)]) {
+        devices = list.map(\.0)
+        logitech = Dictionary(uniqueKeysWithValues: list.compactMap { d in d.1.map { (d.0.id, $0) } })
+        onChange?()
+    }
+
+    public static func demoDevice(id: String, name: String, connection: ConnectionKind, identification: PointingDevice.Identification,
+                                  battery: Int?, online: Bool, senderIDs: [UInt64]) -> PointingDevice {
+        PointingDevice(id: id, name: name, connection: connection, identification: identification, batteryPercent: battery,
+                       isOnline: online, vendorID: 1, productID: 1, senderIDs: senderIDs)
+    }
+
     /// For screen recordings only (`-GlyoDemoRing`): a stand-in MX Master 3S from its real device file, instead of the
     /// mice connected to this Mac. Nothing is opened or written.
     public func startWithDemoMouse() {
@@ -142,6 +155,22 @@ public final class DeviceMonitor {
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.didWake() }
+        }
+    }
+
+    /// Asks macOS again for the batteries it knows (an external trackpad, other Bluetooth mice). Logitech mice report
+    /// changes themselves. Answers off the main thread; `onChange` runs if something changed.
+    public func refreshBatteries() {
+        discovery.readBatteries { [weak self] percents in
+            Task { @MainActor in
+                guard let self else { return }
+                var changed = false
+                for (id, percent) in percents where self.records[id] != nil && self.records[id]?.batteryPercent != percent {
+                    self.records[id]?.batteryPercent = percent
+                    changed = true
+                }
+                if changed { self.rebuild() }
+            }
         }
     }
 
@@ -306,6 +335,29 @@ final class HIDDiscovery: @unchecked Sendable {
         }
     }
 
+    func readBatteries(_ done: @escaping @Sendable ([UInt64: Int]) -> Void) {
+        queue.async { [self] in
+            guard let manager, let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> else { return }
+            var percents: [UInt64: Int] = [:]
+            for device in devices {
+                let service = IOHIDDeviceGetService(device)
+                var id: UInt64 = 0
+                guard service != IO_OBJECT_NULL, IORegistryEntryGetRegistryEntryID(service, &id) == KERN_SUCCESS,
+                      let percent = Self.batteryPercent(of: device, service: service) else { continue }
+                percents[id] = percent
+            }
+            done(percents)
+        }
+    }
+
+    /// On the device itself, or on the service macOS puts below it (Apple's trackpads).
+    private static func batteryPercent(of device: IOHIDDevice, service: io_service_t) -> Int? {
+        let key = "BatteryPercent" as CFString
+        if let own = IOHIDDeviceGetProperty(device, key) as? Int { return own }
+        return IORegistryEntrySearchCFProperty(service, kIOServicePlane, key, kCFAllocatorDefault,
+                                               IOOptionBits(kIORegistryIterateRecursively)) as? Int
+    }
+
     fileprivate func handleMatched(_ device: IOHIDDevice) {
         let service = IOHIDDeviceGetService(device)
         guard service != IO_OBJECT_NULL, let record = Self.record(for: device, service: service) else { return }
@@ -339,7 +391,7 @@ final class HIDDiscovery: @unchecked Sendable {
             primaryUsage: UInt32(truncatingIfNeeded: int(kIOHIDPrimaryUsageKey) ?? 0),
             maxOutputReportSize: int(kIOHIDMaxOutputReportSizeKey) ?? 0,
             vendorIDSource: int(kIOHIDVendorIDSourceKey),
-            batteryPercent: int("BatteryPercent"),
+            batteryPercent: batteryPercent(of: device, service: service),
             builtIn: (IOHIDDeviceGetProperty(device, kIOHIDBuiltInKey as CFString) as? Bool) ?? false,
             senderIDs: registryIDs(atAndBelow: service)
         )

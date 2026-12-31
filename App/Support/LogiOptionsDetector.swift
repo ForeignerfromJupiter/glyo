@@ -25,6 +25,10 @@ final class LogiOptionsDetector {
         check()
     }
 
+    #if DEBUG
+    func pretendRunning() { isRunning = true }
+    #endif
+
     func check() {
         let running = NSWorkspace.shared.runningApplications.contains { app in
             if let id = app.bundleIdentifier, Self.bundleIDs.contains(id) { return true }

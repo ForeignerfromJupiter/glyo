@@ -267,7 +267,7 @@ struct LogitechSessionTests {
             (r[2] == 0x09 && r[3] >> 4 == 3) || (r[2] == 0x10 && r[3] >> 4 == 2) || (r[2] == 0x0E && r[3] >> 4 == 1) || (r[2] == 0x0D && r[3] >> 4 == 3)
         }
         #expect(writes.isEmpty)
-        #expect(session.state.problem?.contains("Options+") == true)
+        #expect(session.state.problem?.contains("Another mouse app") == true)
     }
 
     @Test func dpiWriteIsBigEndian() throws {

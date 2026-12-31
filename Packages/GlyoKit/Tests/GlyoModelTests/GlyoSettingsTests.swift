@@ -152,5 +152,12 @@ import Testing
         #expect(VirtualButton.range.contains(VirtualButton.thumbTouch))
         #expect(VirtualButton.range.upperBound < RuntimeSnapshot.buttonCount)
     }
-}
 
+    @Test func miceTurnedOffAreSavedAndOlderFilesHaveNone() throws {
+        var settings = GlyoSettings()
+        settings.offMice = ["g304"]
+        let data = try JSONEncoder().encode(settings)
+        #expect(try JSONDecoder().decode(GlyoSettings.self, from: data).offMice == ["g304"])
+        #expect(try JSONDecoder().decode(GlyoSettings.self, from: Data(#"{"version":2}"#.utf8)).offMice == [])
+    }
+}

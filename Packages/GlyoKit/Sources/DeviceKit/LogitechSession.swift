@@ -242,7 +242,7 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
             router.releaseAll()
             journal.set(DivertJournal.Entry(), for: id)
             applied = desired
-            state.problem = "Logi Options+ is running, so Glyo leaves this mouse's Logitech features to it."
+            state.problem = "Another mouse app is running, so Glyo leaves this mouse's extra features to it."
             publishControls()
             return
         }

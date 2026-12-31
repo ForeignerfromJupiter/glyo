@@ -171,6 +171,10 @@ public struct PointingDevice: Equatable, Sendable, Identifiable {
     public var locationID: UInt32?
     /// The file came from the user's own setup (M5), not from Glyo's bundled list.
     public var isUserDefined = false
+    /// A receiver with no mouse paired to it: listed in Settings, but there's no mouse to use.
+    public var isEmptyReceiver = false
+    /// A receiver that can't say whether a mouse is there, let alone awake.
+    public var isUnreadableReceiver = false
 
     public var isUntouched: Bool { identification == .appleUntouched }
 }

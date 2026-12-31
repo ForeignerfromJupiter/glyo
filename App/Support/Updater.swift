@@ -14,6 +14,9 @@ enum Updater {
     /// start it, so they never touch the network and never offer to replace themselves.
     private(set) static var isRunning = false
 
+    /// The version Sparkle has found and the person hasn't installed or skipped yet, for the menu.
+    fileprivate(set) static var waitingVersion: String?
+
     static func start() {
         guard !isRunning, hasPublicKey else { return }
         #if DEBUG
@@ -27,6 +30,10 @@ enum Updater {
             log.error("Updates couldn't start: \(error.localizedDescription, privacy: .public)")
         }
     }
+
+    #if DEBUG
+    static func pretend(waiting version: String) { waitingVersion = version }
+    #endif
 
     static func checkForUpdates() {
         guard isRunning else { return }
@@ -60,4 +67,18 @@ private final class FeedDelegate: NSObject, SPUUpdaterDelegate, Sendable {
     }
 
     func feedURLString(for updater: SPUUpdater) -> String? { Self.debugFeed }
+
+    // Sparkle calls its delegate on the main thread.
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let version = item.displayVersionString
+        MainActor.assumeIsolated { Updater.waitingVersion = version }
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
+        MainActor.assumeIsolated { Updater.waitingVersion = nil }
+    }
+
+    func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
+        if choice == .skip { MainActor.assumeIsolated { Updater.waitingVersion = nil } }
+    }
 }

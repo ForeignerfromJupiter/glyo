@@ -1,6 +1,7 @@
 import DeviceKit
 import GlyoModel
 import HIDPP
+import Profiles
 import SwiftUI
 
 /// Settings → Devices: every connected pointing device, what it is, how it's connected, what Glyo is
@@ -153,7 +154,7 @@ private struct DeviceDetailView: View {
             }
             IconPopoverButton(symbol: "point.3.connected.trianglepath.dotted", title: "What's happening") {
                 SignalPathView(stages: SignalPathView.stages(
-                    device: device, logitech: logitech, glyoActive: runtime.isActive && !device.isUntouched,
+                    device: device, logitech: logitech, glyoActive: runtime.isActive && !device.isUntouched && !isOff,
                     smoothScrolling: store.deviceSettings(device.id).smoothScrolling,
                     remappedButtons: store.settings.buttons.filter { !$0.isEmpty }.count
                 ), pulse: live.events.first?.id ?? 0)
@@ -162,6 +163,10 @@ private struct DeviceDetailView: View {
             }
         }
     }
+
+    /// Turned off by clicking it in the menu (Dec 31).
+    private var mice: MouseSwitch { MouseSwitch(devices: monitor, store: store) }
+    private var isOff: Bool { mice.offNow.contains(device.id) }
 
     @State private var renaming = false
     @State private var newName = ""
@@ -180,6 +185,14 @@ private struct DeviceDetailView: View {
                 Spacer()
                 insightButtons
                 StatusBadge(device: device)
+            }
+            if isOff {
+                HStack(spacing: 10) {
+                    Label("Glyo is off for this mouse. You turned it off in the menu bar menu.", systemImage: "power")
+                    Button("Turn Back On") { store.settings.offMice = mice.toggled(device.id) }
+                        .buttonBorderShape(.capsule)
+                }
+                .font(.callout)
             }
             if !device.isUntouched {
                 HStack(spacing: 8) {

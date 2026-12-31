@@ -53,8 +53,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let pointer = PointerTuner(journalURL: AppPaths.support.appendingPathComponent("pointer-journal.json"))
     private(set) lazy var live = LiveInput(shared: input.shared)
     private(set) lazy var referenceRecorder = ReferenceRecorder(input: input)
-    private(set) var pauseReason: PauseReason?
+    private(set) var pauseReason: PauseReason? {
+        didSet { if pauseReason != .user { endTimedPause() } }
+    }
     private var steppedAside = false
+    /// Set while a pause from the menu ends by itself (Dec 31).
+    private(set) var timedPause: TimedPause?
+    private var pauseTimer: DispatchSourceTimer?
+    /// The length picked last time, lit in the menu.
+    var lastPauseLength: PauseLength {
+        UserDefaults.standard.string(forKey: "LastPauseLength").flatMap(PauseLength.init) ?? .hour
+    }
+    /// Mice and trackpads that have just appeared (Dec 31), see `noteConnections`.
+    private var listedDevices: Set<String> = []
+    private var awakeMice: Set<String> = []
+    private var freshMice: Set<String> = []
+    private var settling: DispatchWorkItem?
+    private var appleConnected: [String: Date] = [:]
+    private var batteryTimer: Timer?
+    private let launchedAt = Date()
 
     private var statusMenu: StatusMenuController!
     private var hotKey: EmergencyHotKey!
@@ -96,6 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     var status: GlyoStatus {
         if let pauseReason { return .paused(pauseReason) }
+        #if DEBUG
+        if DevMenu.script != nil { return DevMenu.pretendStatus }
+        #endif
         if !permissions.allGranted { return .needsPermission }
         if steppedAside { return .unstable }
         return input.state == .running ? .active : .needsPermission
@@ -158,7 +178,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         actions.onLogitechAction = { [weak self] action in
             self?.devices.performLogitech(action == .toggleWheelMode ? .toggleWheelMode : .nextDPI)
         }
-        devices.onChange = { [weak self] in self?.applySettings() }
+        devices.onChange = { [weak self] in
+            self?.noteConnections()
+            self?.applySettings()
+        }
         devices.onLogitechChange = { [weak self] id, old, new in self?.logitechChanged(id: id, old: old, new: new) }
         settings.onChange = { [weak self] in self?.applySettings() }
         // However the window closes, a glide being compared stops there.
@@ -172,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.applyPointer()
             self.statusMenu.refresh()
             if self.optionsDetector.isRunning {
-                HUD.show("Logi Options+ is running\nIt and Glyo will fight over your mouse. Quit it to use Glyo.", symbol: "exclamationmark.triangle")
+                HUD.show("Another mouse app is running\nIt and Glyo will fight over your mouse. Quit it to use Glyo.", symbol: "exclamationmark.triangle")
             }
         }
         optionsDetector.start()
@@ -183,12 +206,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.notice("A previous run left Logitech controls taken over; they're released as each mouse connects")
         }
         #if DEBUG
-        if DevDemo.script != nil { devices.startWithDemoMouse() } else { devices.start() }
+        if DevDemo.script != nil { devices.startWithDemoMouse() } else if DevMenu.script == nil { devices.start() }
         #else
         devices.start()
         #endif
         watchFrontmostApp()
         applySettings()
+        // Batteries only macOS knows (an external trackpad, other Bluetooth mice): now and then, and when the menu opens.
+        batteryTimer = Timer.scheduledTimer(withTimeInterval: 30 * 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.devices.refreshBatteries() }
+        }
+        batteryTimer?.tolerance = 10 * 60
 
         #if DEBUG
         // Developer shortcut: `-GlyoAppearance light` (or `dark`) forces Glyo's look, for screenshots.
@@ -258,8 +286,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         #if DEBUG
         // Screenshot runs have no permissions and don't need any: never ask the person at the Mac for them.
-        let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil && DevDemo.script == nil
-        let wantsSafeModeAlert = DevDemo.script == nil
+        let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil && DevDemo.script == nil && DevMenu.script == nil
+        let wantsSafeModeAlert = DevDemo.script == nil && DevMenu.script == nil
         #else
         let wantsGuide = true, wantsSafeModeAlert = true
         #endif
@@ -303,7 +331,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Profiles (M6): the frontmost app's settings, with variants for mice and displays that have their own.
         let app = runtime.frontmostApp
         updateMediaContext()
-        input.apply(ProfileCompiler.compile(settings.effective, app: app, devices: connected,
+        input.apply(ProfileCompiler.compile(settings.effective, app: app, off: mouseSwitch.offNow, devices: connected,
                                             displays: DisplayList.current().map(\.info), passThrough: learning,
                                             mediaContext: mediaContext.isMedia, browseRows: mediaContext.isBrowse,
                                             keyButtons: keyButtons))
@@ -365,6 +393,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// An unknown mouse goes to setup (PRD F1 tier 3): once per launch, unless the user said not now before.
     private func offerSetupIfNeeded() {
         guard setupWindow == nil, permissions.allGranted else { return }
+        #if DEBUG
+        if DevMenu.script != nil { return }
+        #endif
         guard let device = devices.configurableDevices.first(where: {
             $0.identification == .needsSetup && $0.isOnline && $0.receiverSlot == nil
                 && !setupOffered.contains($0.id) && !settings.settings.setupDeclined.contains($0.id)
@@ -423,6 +454,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let previewing = live.isWatching
         let app = runtime.frontmostApp
         let displays = DisplayList.current().map(\.id)
+        let off = mouseSwitch.offNow
         var desired: [String: LogitechDesired] = [:]
         for device in devices.configurableDevices where device.vendorID == 0x046D {
             // From the profile in use, not just the global settings: a button set only for one app counts there.
@@ -441,11 +473,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let wanted = LogitechDesired(settings: logitech, divert: divert, divertThumbWheel: thumb,
                                          reverseThumbWheel: s.deviceSettings(for: device.id).reverseHorizontal,
                                          divertMainWheel: finerWheel)
-            // Logi Options+ owns the mouse: hands off entirely. Safe mode writes nothing; a pause only gives the buttons back.
+            // Logi Options+ owns the mouse: hands off entirely. Safe mode writes nothing; a pause, or turning this mouse
+            // off, only gives the buttons back.
             if optionsDetector.isRunning {
                 desired[device.id] = .handsOff
             } else {
-                desired[device.id] = safeMode ? LogitechDesired() : (active ? wanted : wanted.releasingInput)
+                desired[device.id] = safeMode ? LogitechDesired() : (active && !off.contains(device.id) ? wanted : wanted.releasingInput)
             }
         }
         devices.setLogitechDesired(desired)
@@ -461,8 +494,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             pointer.restoreAll()
             return
         }
-        let s = settings.settings
-        pointer.apply(devices.configurableDevices.map { (senderIDs: $0.senderIDs, settings: s.pointer(for: $0.id)) })
+        let s = settings.settings, off = mouseSwitch.offNow
+        pointer.apply(devices.configurableDevices.filter { !off.contains($0.id) }.map { (senderIDs: $0.senderIDs, settings: s.pointer(for: $0.id)) })
     }
 
     /// Wheel mode and battery changes go to the live feed.
@@ -482,7 +515,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Puts Glyo in or out of the event path to match the current state.
     func reconcile() {
-        let shouldRun = pauseReason == nil && permissions.allGranted && !steppedAside
+        var shouldRun = pauseReason == nil && permissions.allGranted && !steppedAside
+        #if DEBUG
+        if DevMenu.script != nil { shouldRun = false }
+        #endif
         if shouldRun, input.state != .running {
             input.start()
         } else if !shouldRun, input.state == .running {
@@ -514,14 +550,109 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func togglePause() {
-        if pauseReason == nil {
-            pauseReason = .user
-        } else {
-            resume()
-            return
-        }
+    // MARK: Pausing for a while (Dec 31)
+
+    func pause(for length: PauseLength) {
+        UserDefaults.standard.set(length.rawValue, forKey: "LastPauseLength")
+        let now = Date()
+        pauseReason = .user
+        timedPause = length.end(from: now).map { TimedPause(start: now, end: $0) }
+        schedulePauseTick()
         reconcile()
+    }
+
+    func extendPause(minutes: Double) {
+        timedPause?.extend(by: minutes * 60)
+        schedulePauseTick()
+        statusMenu?.refresh()
+    }
+
+    /// Wakes up when the time left changes by a minute, and at the end. It follows the wall clock, so a pause that ends
+    /// while the Mac sleeps is over when it wakes.
+    private func schedulePauseTick() {
+        pauseTimer?.cancel()
+        pauseTimer = nil
+        guard let pause = timedPause else { return }
+        let now = Date()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(wallDeadline: .now() + pause.nextChange(after: now).timeIntervalSince(now), leeway: .milliseconds(200))
+        timer.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.pauseTick() } }
+        timer.resume()
+        pauseTimer = timer
+    }
+
+    private func pauseTick() {
+        guard let pause = timedPause else { return }
+        if pause.isOver(at: Date()) {
+            log.notice("The pause is over")
+            resume()
+        } else {
+            schedulePauseTick()
+            statusMenu?.refresh()
+        }
+    }
+
+    #if DEBUG
+    func shortenPauseForTesting(to seconds: Double) {
+        timedPause?.extend(by: seconds - 3600)
+        schedulePauseTick()
+        statusMenu?.refresh()
+    }
+    func refreshMenuForTesting() { statusMenu?.refresh() }
+    #endif
+
+    private func endTimedPause() {
+        pauseTimer?.cancel()
+        pauseTimer = nil
+        timedPause = nil
+    }
+
+    // MARK: One mouse on or off (Dec 31)
+
+    var mouseSwitch: MouseSwitch { MouseSwitch(devices: devices, store: settings) }
+
+    func toggleMouse(_ id: String) {
+        settings.settings.offMice = mouseSwitch.toggled(id)
+    }
+
+    /// The menu's device lines, also used for the low battery warning in the menu bar.
+    func deviceLines() -> [DeviceLine] {
+        let mice = mouseSwitch
+        return DeviceLines.make(devices.devices, logitech: devices.logitech, off: mice.offNow, canTurnOff: mice.canTurnOff,
+                               partners: mice.group, glyoOn: status == .active && !isOffInFrontmostApp,
+                               newlyConnected: Set(appleConnected.filter { $0.value.timeIntervalSinceNow > -5 * 60 }.keys),
+                               name: settings.displayName)
+    }
+
+    var isOffInFrontmostApp: Bool {
+        ProfileResolver.matching(settings.settings, ProfileContext(app: runtime.frontmostApp)).contains(where: \.glyoOff)
+    }
+
+    /// A mouse that's off but connects or wakes as the only one works for now (`MouseSwitch`). Waits a moment first,
+    /// because at launch and after sleep the mice arrive one by one.
+    private func noteConnections() {
+        let listed = Set(devices.devices.map(\.id))
+        if launchedAt.timeIntervalSinceNow < -10 {
+            for device in devices.devices where device.isUntouched && !listedDevices.contains(device.id) { appleConnected[device.id] = Date() }
+        }
+        appleConnected = appleConnected.filter { listed.contains($0.key) }
+        listedDevices = listed
+
+        // Awake, not listed: a mouse on a receiver stays in the list while it's switched off.
+        let mice = mouseSwitch, awake = Set(mice.mice.filter(\.isAwake).map(\.id))
+        let new = awake.subtracting(awakeMice)
+        awakeMice = awake
+        settings.lentMice = mice.lentAfter(connecting: [])
+        guard !new.isEmpty else { return }
+        freshMice.formUnion(new)
+        settling?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.settings.lentMice = self.mouseSwitch.lentAfter(connecting: self.freshMice)
+            self.freshMice = []
+        }
+        settling = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: work)
     }
 
     /// Resumes from any pause, including safe mode and stepping aside.

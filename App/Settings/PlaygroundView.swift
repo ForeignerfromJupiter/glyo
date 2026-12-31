@@ -215,7 +215,7 @@ private struct ReferenceRecordingView: View {
             } header: {
                 Text("Reference recordings")
             } footer: {
-                Text("Each recording lasts 6 seconds and captures scrolling only, never keystrokes. Files are saved in Application Support/Glyo/recordings and stay on this Mac. Quit Logi Options+ first so it doesn't change the wheel's signals.")
+                Text("Each recording lasts 6 seconds and captures scrolling only, never keystrokes. Files are saved in Application Support/Glyo/recordings and stay on this Mac. Quit any other mouse app first so it doesn't change the wheel's signals.")
             }
             Button("Show Recordings Folder") { recorder.revealFolder() }
         }

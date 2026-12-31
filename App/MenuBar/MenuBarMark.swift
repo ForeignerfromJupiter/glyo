@@ -1,12 +1,13 @@
 import AppKit
 
 /// Glyo's mark for the menu bar: the app icon's mouse and arc, drawn as a template image so macOS tints it
-/// for light and dark menu bars. Same shapes as `scripts/make-icon.swift`, scaled to 18 pt.
+/// for light and dark menu bars. With a low battery it's red instead (Dec 31, Ashik's ask). Same shapes as `scripts/make-icon.swift`, scaled to 18 pt.
 enum MenuBarMark {
-    static func image(dimmed: Bool, description: String) -> NSImage {
+    static func image(dimmed: Bool, lowBattery: Bool = false, description: String) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
             ctx.setAlpha(dimmed ? 0.45 : 1)
+            let ink = (lowBattery ? NSColor.systemRed : .black).cgColor
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             let center = CGPoint(x: 9, y: 11.2)
             // Mouse body, with the wheel cut out.
@@ -14,7 +15,7 @@ enum MenuBarMark {
             ctx.saveGState()
             ctx.translateBy(x: center.x, y: center.y)
             ctx.addPath(mousePath(height: h))
-            ctx.setFillColor(NSColor.black.cgColor); ctx.fillPath()
+            ctx.setFillColor(ink); ctx.fillPath()
             ctx.setBlendMode(.clear)
             ctx.addPath(CGPath(roundedRect: CGRect(x: -0.8, y: -h * 0.36, width: 1.6, height: h * 0.24),
                                cornerWidth: 0.8, cornerHeight: 0.8, transform: nil))
@@ -23,11 +24,11 @@ enum MenuBarMark {
             // The arc above it.
             ctx.setLineCap(.round)
             ctx.addArc(center: center, radius: 7.6, startAngle: -.pi * 0.8, endAngle: -.pi * 0.2, clockwise: false)
-            ctx.setStrokeColor(NSColor.black.cgColor); ctx.setLineWidth(1.6); ctx.strokePath()
+            ctx.setStrokeColor(ink); ctx.setLineWidth(1.6); ctx.strokePath()
             ctx.endTransparencyLayer()
             return true
         }
-        image.isTemplate = true
+        image.isTemplate = !lowBattery
         image.accessibilityDescription = description
         return image
     }

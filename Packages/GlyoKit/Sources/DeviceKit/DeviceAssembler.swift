@@ -151,14 +151,18 @@ public enum DeviceAssembler {
         case .identifying where info.slots.isEmpty:
             return placeholder(.identifying, "\(family.rawValue) receiver")
         case .unavailable:
-            return placeholder(.needsSetup, "\(family.rawValue) receiver")
+            var unknown = placeholder(.needsSetup, "\(family.rawValue) receiver")
+            unknown[0].isUnreadableReceiver = true
+            return unknown
         default:
             break
         }
 
         let pointingSlots = info.slots.filter { $0.kind.isPointing || ($0.kind == .unknown && $0.hidpp != nil) }
         if pointingSlots.isEmpty {
-            return placeholder(.needsSetup, "\(family.rawValue) receiver (no mouse paired)")
+            var empty = placeholder(.needsSetup, "\(family.rawValue) receiver (no mouse paired)")
+            empty[0].isEmptyReceiver = true
+            return empty
         }
         return pointingSlots.map { slot in
             let hidppName = slot.hidpp?.name ?? slot.pairedName

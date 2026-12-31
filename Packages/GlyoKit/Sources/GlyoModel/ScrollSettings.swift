@@ -264,6 +264,8 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
     public var thumbWheel: WheelLayer?
     /// Unknown mice whose setup the user cancelled: setup doesn't open by itself for them again (M5).
     public var setupDeclined: Set<String> = []
+    /// Mice turned off by clicking them in the menu (Dec 31). `MouseSwitch` has the rules.
+    public var offMice: Set<String> = []
     /// App, mouse and display profiles (M6). The settings above are the global profile.
     public var profiles: [Profile] = []
     /// The global action ring (M6). App profiles can have their own.
@@ -296,6 +298,7 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
         chords = try c.decodeIfPresent([ChordBinding].self, forKey: .chords) ?? []
         thumbWheel = try c.decodeIfPresent(WheelLayer.self, forKey: .thumbWheel)
         setupDeclined = try c.decodeIfPresent(Set<String>.self, forKey: .setupDeclined) ?? []
+        offMice = try c.decodeIfPresent(Set<String>.self, forKey: .offMice) ?? []
         profiles = try c.decodeIfPresent([Profile].self, forKey: .profiles) ?? []
         ring = try c.decodeIfPresent(ActionRingConfig.self, forKey: .ring)?.upgradingEarlierDefault ?? .default
         mediaSeek = try c.decodeIfPresent(Bool.self, forKey: .mediaSeek) ?? true
