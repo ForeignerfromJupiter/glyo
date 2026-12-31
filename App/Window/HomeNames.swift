@@ -17,7 +17,7 @@ struct HomeNames: View {
                             .contentShape(Rectangle().inset(by: -8))
                     }
                     .buttonStyle(QuietPress())
-                    .onHover { model.restingOn = $0 ? part.kind : nil }
+                    .onHover { if $0 { model.restingName = part.kind } else if model.restingName == part.kind { model.restingName = nil } }
                     .frame(width: 300, height: 60, alignment: label.isLeft ? .trailing : .leading)
                     .offset(x: label.isLeft ? HomeColumns.left - 300 : HomeColumns.right, y: label.y - 30)
                 }

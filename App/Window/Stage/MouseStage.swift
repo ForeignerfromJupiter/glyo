@@ -381,6 +381,8 @@ final class MouseStageView: NSView {
         let drawn = shown.map { geometry.dots[$0] != nil } ?? false
         dot.isHidden = !drawn || numbered
         line.isHidden = !drawn || numbered
+        // On the way back it hands over to the line of the whole mouse, so there are never two.
+        line.opacity = scene.open == nil ? Float(min(near * 2.5, 1)) : 1
         guard drawn else { return }
         let q = at.point(CGPoint(x: lead.value.x, y: lead.value.y)), size = 12 + 4 * near
         dot.bounds = CGRect(x: 0, y: 0, width: size, height: size)

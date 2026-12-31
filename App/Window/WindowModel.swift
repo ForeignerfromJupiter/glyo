@@ -50,7 +50,11 @@ final class WindowModel {
     /// Right after Undo.
     private(set) var justPutBack = false
     /// The part Next goes to, while the pointer rests on it.
-    var restingOn: MousePart.Kind?
+    var restingOn: MousePart.Kind? { open == nil ? restingName : restingWay.flatMap { neighbour($0)?.kind } }
+    /// The name under the pointer, beside the whole mouse.
+    var restingName: MousePart.Kind?
+    /// The pointer is on Next (1) or previous (-1). After a click it's on the one after that, without moving.
+    var restingWay: Int?
     /// Which side button was pressed last.
     private(set) var pickedButton: Int?
     private(set) var pulses = 0
@@ -65,6 +69,9 @@ final class WindowModel {
     /// A slider that's being moved: all of it is one change.
     @ObservationIgnored private var isDragging = false
     @ObservationIgnored private var geometries: [String: (made: MadeFrom, geometry: MouseGeometry)] = [:]
+
+    /// The window is in front with the pointer over it, so a press on the mouse is about this window.
+    @ObservationIgnored var takesPresses: () -> Bool = { false }
 
     init(store: SettingsStore, devices: DeviceMonitor, live: LiveInput, runtime: RuntimeStatus, app: App) {
         self.store = store
@@ -158,7 +165,6 @@ final class WindowModel {
         guard open != nil else { return }
         slide = -24
         slideDelay = 0
-        restingOn = nil
         withPage { open = nil; isDeeper = false }
     }
 
@@ -188,7 +194,6 @@ final class WindowModel {
         // Stays on the same part if this mouse has it.
         if let open, geometry?.part(open) == nil { withPage { self.open = nil; isDeeper = false } }
         if part?.isLocked == true || open != .wheel { isDeeper = false }
-        restingOn = nil
     }
 
     /// The mouse that was shown is gone: another one stands there, and it may not have this part.
@@ -205,9 +210,7 @@ final class WindowModel {
 
     func pressed(_ button: Int) {
         guard let geometry, let part = MouseParts.part(forButton: button, in: geometry.parts) else { return }
-        // A list that's open stays: the press may just be how someone holds their mouse.
-        guard openWord == nil else { return }
-        if open == part.kind { pulses += 1 } else { go(to: part.kind) }
+        if open == part.kind { closeList(); pulses += 1 } else { go(to: part.kind) }
         pickedButton = button
     }
 

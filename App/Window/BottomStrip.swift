@@ -22,6 +22,8 @@ struct BottomStrip: View {
         .frame(width: WindowSize.window.width, height: WindowSize.foot)
         .background(theme.base)
         .overlay(alignment: .top) { Rectangle().fill(theme.hair).frame(height: 1) }
+        // It says where you are, so it's never halfway.
+        .transaction { $0.animation = nil }
     }
 
     private func hint(_ text: String) -> some View { Text(text).font(.window13).foregroundStyle(theme.softText) }
@@ -74,7 +76,7 @@ struct BottomStrip: View {
 extension WindowModel {
     /// "Left alone: Built-in Trackpad". Nil when there's nothing Glyo leaves alone.
     var leftAlone: String? {
-        let names = app.deviceLines().filter { $0.kind != .mouse }.map(\.name)
+        let names = devices.devices.filter(\.isUntouched).map { $0.connection == .builtIn ? "Built-in Trackpad" : store.displayName($0) }
         return names.isEmpty ? nil : "Left alone: " + names.joined(separator: ", ")
     }
 }

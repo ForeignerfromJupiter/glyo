@@ -12,14 +12,18 @@ import WindowLogic
 /// saves pictures. With a script nothing real is involved: the mice connected to this Mac aren't opened, Glyo stays out of
 /// the event path, and everything goes to this app's own queue. `-GlyoCalm YES` is the look with Reduce Motion.
 ///
-/// Commands: `open` (behind every other window), `front` (needed for `measure`), `mouse A,B…` (mx, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
+/// A script that starts with `real` shows the mice connected to this Mac instead. It only runs in safe mode, so nothing is
+/// written to them.
+///
+/// Commands: `open` (behind every other window), `close`, `front` (needed for `measure`), `mouse A,B…` (mx, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
 /// `state active|paused|permission`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
-/// `go PART`, `press N` (a button on the mouse), `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
+/// `go PART`, `rest next|previous|off`, `press N` (a button on the mouse), `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
 /// `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`.
 @MainActor
 enum DevWindow {
     static let isAsked = UserDefaults.standard.bool(forKey: "GlyoNewWindow") || script != nil
     static let script = UserDefaults.standard.string(forKey: "GlyoWindowScript")
+    static let isReal = script?.hasPrefix("real") == true
     private static let folder = URL(fileURLWithPath: UserDefaults.standard.string(forKey: "GlyoWindowFolder") ?? NSTemporaryDirectory())
     private static var words: [String] = []
     private static weak var app: AppDelegate?
@@ -32,7 +36,8 @@ enum DevWindow {
         self.app = app
         self.controller = controller
         guard let script else { controller.show(); return }
-        app.resume()   // a script never starts the event path, so "paused by safe mode" would only hide what's being tried
+        if isReal, !app.isInSafeMode { say("real mice only in safe mode"); NSApp.terminate(nil); return }
+        if !isReal { app.resume() }   // a script never starts the event path, so "paused by safe mode" would only hide what's being tried
         words = script.split(separator: " ").map(String.init)
         next(after: 0.5)
     }
@@ -52,15 +57,17 @@ enum DevWindow {
         func number() -> Double { Double(word()) ?? 0 }
         func point() -> CGPoint { let x = number(); return CGPoint(x: x, y: number()) }
         switch command {
-        case "mouse": app.devices.setDemoDevices(mice(word(), database: app.devices.database))
+        case "mouse" where !isReal: app.devices.setDemoDevices(mice(word(), database: app.devices.database))
         case "settings": app.settings.settings = word() == "drawn" ? drawn(app.settings.settings) : GlyoSettings()
-        case "state":
+        case "real": break
+        case "state" where !isReal:
             switch word() {
             case "paused": app.pause(for: .untilResumed)
             case "permission": app.resume(); DevMenu.pretendStatus = .needsPermission; app.reconcile()
             default: DevMenu.pretendStatus = .active; app.resume()
             }
         case "open": controller.showBehind(); delay = 0.8
+        case "close": window?.performClose(nil); window?.close(); delay = 0.3
         case "front": controller.show(); delay = 0.8
         case "click": click([.mouseMoved, .leftMouseDown, .leftMouseUp], at: point())
         case "hover": click([.mouseMoved], at: point()); delay = 0.2
@@ -79,6 +86,7 @@ enum DevWindow {
         case "flick": controller.model.addForTesting(flick())
         case "quick": for _ in 0..<Int(number()) { controller.model.next() }
         case "go": MousePart.Kind(rawValue: word()).map { controller.model.go(to: $0) }
+        case "rest": controller.model.restingWay = ["next": 1, "previous": -1][word()]
         case "wait": delay = number()
         case "shot": shoot(word()); delay = 0.5
         case "film":
@@ -92,6 +100,7 @@ enum DevWindow {
         case "measured": report()
         case "print":
             let m = controller.model
+            say("memory \(Int(PerformanceSampler.memoryMB())) MB, window \(window == nil ? "closed" : "open")")
             say("open \(m.open.map(\.rawValue) ?? "-") deeper \(m.isDeeper) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' back \(m.justPutBack) parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices)")
         default: say("unknown command \(command)")
         }

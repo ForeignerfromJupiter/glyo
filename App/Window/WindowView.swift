@@ -51,7 +51,8 @@ struct WindowView: View {
         .environment(model)
         .ignoresSafeArea()
         .onChange(of: model.live.lastPressed?.at) {
-            if let button = model.live.lastPressed?.button { model.pressed(button) }
+            // Only with the pointer over this window. Anywhere else the press is for the app you're in.
+            if let button = model.live.lastPressed?.button, model.takesPresses() { model.pressed(button) }
         }
         .onChange(of: model.mice.map(\.id)) { model.devicesChanged() }
     }

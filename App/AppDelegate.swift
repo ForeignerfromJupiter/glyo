@@ -96,8 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         deviceLines: { [weak self] in self?.deviceLines() ?? [] },
         mayWriteToMouse: { [weak self] in
             guard let self, !self.optionsDetector.isRunning else { return false }
-            if case .safeMode = self.pauseReason { return false }
-            return true
+            return !self.isInSafeMode
         },
         openSettings: { [weak self] in self?.showSettings() })))
     #endif
@@ -222,7 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.notice("A previous run left Logitech controls taken over; they're released as each mouse connects")
         }
         #if DEBUG
-        if DevDemo.script != nil { devices.startWithDemoMouse() } else if DevMenu.script == nil, DevWindow.script == nil { devices.start() }
+        if DevDemo.script != nil { devices.startWithDemoMouse() } else if DevMenu.script == nil, DevWindow.script == nil || DevWindow.isReal { devices.start() }
         #else
         devices.start()
         #endif
@@ -675,6 +674,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Resumes from any pause, including safe mode and stepping aside.
+    /// Glyo writes nothing to a mouse then.
+    var isInSafeMode: Bool { if case .safeMode = pauseReason { true } else { false } }
+
     func resume() {
         pauseReason = nil
         steppedAside = false

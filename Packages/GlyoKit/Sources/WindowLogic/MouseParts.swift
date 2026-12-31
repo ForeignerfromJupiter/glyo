@@ -61,7 +61,7 @@ public enum MouseParts {
     /// - Parameters:
     ///   - drawn: the names of the parts in this mouse's drawing.
     ///   - controls: what its device file says it has. Nil: not set up yet, so the usual buttons.
-    ///   - speaksHIDPP: the mouse answers Glyo, so its own special buttons can be used.
+    ///   - speaksHIDPP: false once the mouse has said that it can't hand its own special buttons to Glyo.
     public static func make(drawn: [String], controls: [DeviceEntry.Control]?, speaksHIDPP: Bool) -> [MousePart] {
         func number(_ id: String) -> Int? {
             guard let controls else { return ["middle": 2, "back": 3, "forward": 4][id] }

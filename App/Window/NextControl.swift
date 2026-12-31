@@ -7,8 +7,8 @@ struct NextControl: View {
     @Environment(\.windowIsCalm) private var calm
     @Environment(WindowModel.self) private var model
     let geometry: MouseGeometry
-    @State private var overNext = false
-    @State private var overPrevious = false
+    private var overNext: Bool { model.restingWay == 1 }
+    private var overPrevious: Bool { model.restingWay == -1 }
 
     private static let width = 262.0
 
@@ -29,9 +29,7 @@ struct NextControl: View {
             .help("Esc")
             nextAndPrevious.offset(x: 176)
         }
-        .onDisappear { model.restingOn = nil }
-        // Without moving the pointer, a new part is under it after a click.
-        .onChange(of: model.open) { if overNext { rest(on: 1) } else if overPrevious { rest(on: -1) } }
+        .onDisappear { model.restingWay = nil }
     }
 
     @ViewBuilder
@@ -46,7 +44,7 @@ struct NextControl: View {
                             .frame(width: 34, height: 40).contentShape(Rectangle())
                     }
                     .buttonStyle(QuietPress())
-                    .onHover { overPrevious = $0; rest(on: $0 ? -1 : nil) }
+                    .onHover { rest($0, -1) }
                     .help("←")
                     .accessibilityLabel("Previous: \(previous.name)")
                     Rectangle().fill(theme.hair).frame(width: 1, height: 20)
@@ -71,7 +69,7 @@ struct NextControl: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(NextPress())
-                .onHover { overNext = $0; rest(on: $0 ? 1 : nil) }
+                .onHover { rest($0, 1) }
                 .help("→")
                 .accessibilityLabel("Next: \(next.name)")
             }
@@ -98,7 +96,9 @@ struct NextControl: View {
         }
     }
 
-    private func rest(on way: Int?) { model.restingOn = way.flatMap { model.neighbour($0)?.kind } }
+    private func rest(_ isOver: Bool, _ way: Int) {
+        if isOver { model.restingWay = way } else if model.restingWay == way { model.restingWay = nil }
+    }
 }
 
 private struct IsPressedKey: EnvironmentKey { static let defaultValue = false }

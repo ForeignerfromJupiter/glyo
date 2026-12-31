@@ -75,8 +75,8 @@ func entry(_ id: String) throws -> [DeviceEntry.Control] {
         #expect(parts[1].buttons == [.init(spot: "extra1", number: 6, name: "Button 4")])
     }
 
-    /// Without permission to talk to the mouse, its own buttons can't be reached.
-    @Test func logitechButtonsNeedTheMouseToAnswer() throws {
+    /// A mouse that says it can't hand over its own buttons keeps them.
+    @Test func logitechButtonsNeedAMouseThatHandsThemOver() throws {
         let parts = MouseParts.make(drawn: Drawn.mx, controls: try entry("logitech-mx-master-3s"), speaksHIDPP: false)
         #expect(parts.first { $0.kind == .thumbButton }?.isLocked == true)
     }

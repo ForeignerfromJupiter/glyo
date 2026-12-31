@@ -10,7 +10,11 @@ final class WindowController: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
     private var monitor: Any?
 
-    init(model: WindowModel) { self.model = model }
+    init(model: WindowModel) {
+        self.model = model
+        super.init()
+        model.takesPresses = { [weak self] in self?.holdsBackJobs == true }
+    }
 
     func show() {
         if window == nil { make() }

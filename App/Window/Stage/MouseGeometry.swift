@@ -17,7 +17,9 @@ struct MouseGeometry {
 
     init(device: PointingDevice) {
         let layout = DeviceDiagram.layout(for: device)
-        let hidpp = device.hidpp.map { $0.has(.reprogControlsV4) || $0.has(.thumbWheel) } ?? false
+        // Not heard from it yet (asleep, just connected, no permission): believe its device file, or every button would say
+        // it can't be changed until the mouse answers.
+        let hidpp = device.hidpp.map { $0.has(.reprogControlsV4) || $0.has(.thumbWheel) } ?? true
         let parts = MouseParts.make(drawn: layout.hotspots.map(\.id), controls: device.entry?.controls, speaksHIDPP: hidpp)
         let silhouette = layout.art.silhouette, body = silhouette.boundingRect
         let rects = Dictionary(layout.hotspots.map { ($0.id, $0.rect) }, uniquingKeysWith: { a, _ in a })
