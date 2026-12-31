@@ -1,0 +1,208 @@
+#if DEBUG
+import AppKit
+import DeviceDatabase
+import DeviceKit
+import GlyoModel
+import HIDPP
+import SwiftUI
+import WindowLogic
+
+/// Developer-only: `-GlyoNewWindow YES` opens the main window that's being built (`docs/plans/new-window.md`), and
+/// `-GlyoWindowScript "mouse mx settings drawn wait 1 shot home click 800 142 wait 1 shot wheel"` plays clicks and keys to it and
+/// saves pictures. With a script nothing real is involved: the mice connected to this Mac aren't opened, Glyo stays out of
+/// the event path, and everything goes to this app's own queue. `-GlyoCalm YES` is the look with Reduce Motion.
+///
+/// Commands: `open` (behind every other window), `front` (needed for `measure`), `mouse A,B…` (mx, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
+/// `state active|paused|permission`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
+/// `go PART`, `press N` (a button on the mouse), `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
+/// `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`.
+@MainActor
+enum DevWindow {
+    static let isAsked = UserDefaults.standard.bool(forKey: "GlyoNewWindow") || script != nil
+    static let script = UserDefaults.standard.string(forKey: "GlyoWindowScript")
+    private static let folder = URL(fileURLWithPath: UserDefaults.standard.string(forKey: "GlyoWindowFolder") ?? NSTemporaryDirectory())
+    private static var words: [String] = []
+    private static weak var app: AppDelegate?
+    private static var controller: WindowController?
+    private static var window: NSWindow? { controller?.window }
+    private static var frames: [(time: CFTimeInterval, work: CFTimeInterval)] = []
+    private static var measuring = ""
+
+    static func run(_ app: AppDelegate, controller: WindowController) {
+        self.app = app
+        self.controller = controller
+        guard let script else { controller.show(); return }
+        app.resume()   // a script never starts the event path, so "paused by safe mode" would only hide what's being tried
+        words = script.split(separator: " ").map(String.init)
+        next(after: 0.5)
+    }
+
+    private static func say(_ text: String) { print(text); fflush(stdout) }
+
+    private static func next(after delay: Double) {
+        let timer = Timer(timeInterval: delay, repeats: false) { _ in MainActor.assumeIsolated { step() } }
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private static func step() {
+        guard let app, let controller, !words.isEmpty else { say("done"); NSApp.terminate(nil); return }
+        var delay = 0.05
+        let command = words.removeFirst()
+        func word() -> String { words.isEmpty ? "" : words.removeFirst() }
+        func number() -> Double { Double(word()) ?? 0 }
+        func point() -> CGPoint { let x = number(); return CGPoint(x: x, y: number()) }
+        switch command {
+        case "mouse": app.devices.setDemoDevices(mice(word(), database: app.devices.database))
+        case "settings": app.settings.settings = word() == "drawn" ? drawn(app.settings.settings) : GlyoSettings()
+        case "state":
+            switch word() {
+            case "paused": app.pause(for: .untilResumed)
+            case "permission": app.resume(); DevMenu.pretendStatus = .needsPermission; app.reconcile()
+            default: DevMenu.pretendStatus = .active; app.resume()
+            }
+        case "open": controller.showBehind(); delay = 0.8
+        case "front": controller.show(); delay = 0.8
+        case "click": click([.mouseMoved, .leftMouseDown, .leftMouseUp], at: point())
+        case "hover": click([.mouseMoved], at: point()); delay = 0.2
+        case "drag":
+            let from = point(), to = point()
+            click([.mouseMoved, .leftMouseDown], at: from)
+            for i in 1...12 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.03) {
+                    click([.leftMouseDragged], at: CGPoint(x: from.x + (to.x - from.x) * Double(i) / 12, y: from.y + (to.y - from.y) * Double(i) / 12))
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { click([.leftMouseUp], at: to) }
+            delay = 0.6
+        case "key": key(word())
+        case "press": controller.model.pressed(Int(number()))
+        case "flick": controller.model.addForTesting(flick())
+        case "quick": for _ in 0..<Int(number()) { controller.model.next() }
+        case "go": MousePart.Kind(rawValue: word()).map { controller.model.go(to: $0) }
+        case "wait": delay = number()
+        case "shot": shoot(word()); delay = 0.5
+        case "film":
+            let name = word()
+            for i in 0..<Int(number()) { DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.04) { shoot("\(name)-\(i)") } }
+            delay = 0
+        case "measure":
+            measuring = word()
+            frames = []
+            stage(window?.contentView)?.onFrame = { time, work in frames.append((time, work)) }
+        case "measured": report()
+        case "print":
+            let m = controller.model
+            say("open \(m.open.map(\.rawValue) ?? "-") deeper \(m.isDeeper) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' back \(m.justPutBack) parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices)")
+        default: say("unknown command \(command)")
+        }
+        next(after: delay)
+    }
+
+    // MARK: Measuring
+
+    private static func stage(_ view: NSView?) -> MouseStageView? {
+        guard let view else { return nil }
+        if let stage = view as? MouseStageView { return stage }
+        for child in view.subviews { if let found = stage(child) { return found } }
+        return nil
+    }
+
+    private static func report() {
+        // Gaps over 0.1 s are the pauses between moves, when nothing is drawn.
+        let gaps = zip(frames, frames.dropFirst()).map { $1.time - $0.time }.filter { $0 < 0.1 }.sorted()
+        let work = frames.map(\.work).sorted()
+        guard gaps.count > 10 else { say("\(measuring): too few frames (\(frames.count)). Is the window visible?"); return }
+        func ms(_ v: Double) -> String { String(format: "%.2f", v * 1000) }
+        func at(_ list: [Double], _ p: Double) -> Double { list[min(Int(Double(list.count) * p), list.count - 1)] }
+        let mean = gaps.reduce(0, +) / Double(gaps.count), late = gaps.count { $0 > 1.0 / 60 + 0.002 }
+        say("\(measuring): \(frames.count) frames, \(String(format: "%.0f", 1 / mean)) a second, longest gap \(ms(gaps.last!)) ms, \(late) over 1/60 s; work per frame p50 \(ms(at(work, 0.5))) p99 \(ms(at(work, 0.99))) max \(ms(work.last!)) ms")
+    }
+
+    // MARK: Playing to the window
+
+    private static func click(_ types: [NSEvent.EventType], at point: CGPoint) {
+        guard let window else { say("no window"); return }
+        for type in types {
+            if let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: point.x, y: window.frame.height - point.y), modifierFlags: [],
+                                              timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                              eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) { NSApp.postEvent(event, atStart: false) }
+        }
+    }
+
+    private static func key(_ name: String) {
+        let keys: [String: (UInt16, String)] = ["down": (125, "\u{F701}"), "up": (126, "\u{F700}"), "left": (123, "\u{F702}"), "right": (124, "\u{F703}"),
+                                                "return": (36, "\r"), "esc": (53, "\u{1B}"), "undo": (6, "z")]
+        guard let (code, text) = keys[name] else { return }
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: name == "undo" ? .command : [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: window?.windowNumber ?? 0, context: nil, characters: text, charactersIgnoringModifiers: text,
+                                            isARepeat: false, keyCode: code) { NSApp.postEvent(event, atStart: false) }
+        }
+    }
+
+    /// macOS's own capture tool, of Glyo's window only. Works while it's behind other windows.
+    private static func shoot(_ name: String) {
+        guard let window, window.windowNumber > 0 else { say("no window for \(name)"); return }
+        let tool = Process()
+        tool.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        tool.arguments = ["-x", "-o", "-l\(window.windowNumber)", folder.appendingPathComponent(name + ".png").path]
+        do { try tool.run() } catch { say("no picture for \(name)") }
+    }
+
+    // MARK: Stand-ins
+
+    /// The jobs of the drawings (`.akatsuki/app-3/01-opening.png`).
+    private static func drawn(_ old: GlyoSettings) -> GlyoSettings {
+        var s = GlyoSettings()
+        s.ring = old.ring
+        s.scrolling.tuning.speed = 1.25
+        s.scrolling.modifiers = ScrollModifiers(precision: .option, turbo: .control, horizontal: .shift)
+        s.buttons = [ButtonBinding(button: 2, click: .system(.spotlight)), ButtonBinding(button: 3, click: .actionRing),
+                     ButtonBinding(button: 4, click: .system(.missionControl), hold: .system(.showDesktop)),
+                     ButtonBinding(button: 24, click: .system(.missionControl), dragLeft: .system(.spaceLeft), dragRight: .system(.spaceRight))]
+        return s
+    }
+
+    private static func flick() -> LastFlick {
+        var f = LastFlick()
+        for i in 0..<18 { f.add(at: 1 + Double(i) * 0.016, points: (30 + 60 * Double(i) / 18) * (0.85 + 0.15 * cos(Double(i) * 1.6)), gliding: false) }
+        for i in 0..<70 { f.add(at: 1.29 + Double(i) * 0.016, points: 90 * exp(-Double(i) * 0.016 / 0.24), gliding: true) }
+        return f
+    }
+
+    private static func mice(_ names: String, database: DeviceDatabase) -> [(PointingDevice, LogitechDeviceState?)] {
+        names.split(separator: ",").enumerated().compactMap { i, name in
+            let sender = UInt64(i + 1)
+            @MainActor func template(_ id: String, _ title: String) -> (PointingDevice, LogitechDeviceState?)? {
+                guard var entry = database.templates.first(where: { $0.id == id || $0.template == id }) else { say("no template \(id)"); return nil }
+                // What setup finds on a mouse with many buttons: five that macOS sees, the rest type keys inside the mouse.
+                if id == "mmo" {
+                    entry.controls = entry.controls?.map { c in
+                        var c = c
+                        if c.id.hasPrefix("side"), let n = Int(c.id.dropFirst(4)), n <= 5 { c.cgButton = n + 2 }
+                        return c
+                    }
+                }
+                return (DeviceMonitor.demoMouse(id: id, name: title, entry: entry, features: [], sender: sender), nil)
+            }
+            var state = LogitechDeviceState()
+            switch name {
+            case "mx":
+                state.battery = .init(percent: 50, level: nil, charging: false)
+                state.wheel = .init(freeSpinning: false, autoDisengage: 16, autoDisengageDefault: 16)
+                state.hiRes = .init(enabled: false, multiplier: 15)
+                return (DeviceMonitor.demoMouse(id: "mx", name: "MX Master 3S", entry: database.entries.first { $0.id == "logitech-mx-master-3s" },
+                                                features: [.reprogControlsV4, .smartShiftEnhanced, .hiResWheel, .thumbWheel, .adjustableDPI], sender: sender), state)
+            case "g304", "low":
+                state.battery = .init(percent: name == "low" ? 12 : 75, level: nil, charging: false)
+                return (DeviceMonitor.demoMouse(id: "g304", name: "G304", entry: database.entries.first { $0.id == "logitech-g304" },
+                                                features: [.adjustableDPI, .reportRate], sender: sender), state)
+            case "mmo": return template("mmo", "Games mouse")
+            case "new": return (DeviceMonitor.demoMouse(id: "new", name: "USB Optical Mouse", entry: nil, features: [], sender: sender), nil)
+            case "none": return nil
+            default: return template(String(name), name.prefix(1).uppercased() + name.dropFirst() + " mouse")
+            }
+        }
+    }
+}
+#endif

@@ -89,6 +89,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glyo", size: NSSize(width: 540, height: 400)) { [permissions] in
         PermissionGuideView(monitor: permissions)
     }
+    #if DEBUG
+    /// The main window that will replace Settings (`docs/plans/new-window.md`). Only opens with `-GlyoNewWindow YES`.
+    private lazy var newWindow = WindowController(model: WindowModel(store: settings, devices: devices, live: live, runtime: runtime, app: .init(
+        out: { [weak self] in self?.status ?? .active },
+        deviceLines: { [weak self] in self?.deviceLines() ?? [] },
+        mayWriteToMouse: { [weak self] in
+            guard let self, !self.optionsDetector.isRunning else { return false }
+            if case .safeMode = self.pauseReason { return false }
+            return true
+        },
+        openSettings: { [weak self] in self?.showSettings() })))
+    #endif
     private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,
                      openSetup: { [weak self] id in self?.openSetup(deviceID: id) })
@@ -114,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var status: GlyoStatus {
         if let pauseReason { return .paused(pauseReason) }
         #if DEBUG
-        if DevMenu.script != nil { return DevMenu.pretendStatus }
+        if DevMenu.script != nil || DevWindow.script != nil { return DevMenu.pretendStatus }
         #endif
         if !permissions.allGranted { return .needsPermission }
         if steppedAside { return .unstable }
@@ -154,6 +166,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions.startMonitoring()
         // Device detection only reads from devices, so it runs in safe mode too.
         input.onAction = { [weak self] action in
+            #if DEBUG
+            // Over the new window, a press only shows which button it is.
+            if DevWindow.isAsked, self?.newWindow.holdsBackJobs == true { return }
+            #endif
             self?.actions.perform(action)
             self?.live.noteAction(action)
         }
@@ -206,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             log.notice("A previous run left Logitech controls taken over; they're released as each mouse connects")
         }
         #if DEBUG
-        if DevDemo.script != nil { devices.startWithDemoMouse() } else if DevMenu.script == nil { devices.start() }
+        if DevDemo.script != nil { devices.startWithDemoMouse() } else if DevMenu.script == nil, DevWindow.script == nil { devices.start() }
         #else
         devices.start()
         #endif
@@ -286,8 +302,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         #if DEBUG
         // Screenshot runs have no permissions and don't need any: never ask the person at the Mac for them.
-        let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil && DevDemo.script == nil && DevMenu.script == nil
-        let wantsSafeModeAlert = DevDemo.script == nil && DevMenu.script == nil
+        let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil && DevDemo.script == nil && DevMenu.script == nil && !DevWindow.isAsked
+        let wantsSafeModeAlert = DevDemo.script == nil && DevMenu.script == nil && !DevWindow.isAsked
         #else
         let wantsGuide = true, wantsSafeModeAlert = true
         #endif
@@ -297,6 +313,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if case .safeMode(let reason) = pauseReason, wantsSafeModeAlert {
             showSafeModeAlert(reason: reason)
         }
+        #if DEBUG
+        if DevWindow.isAsked { DevWindow.run(self, controller: newWindow) }
+        #endif
         PerformanceSampler.noteLaunchFinished()
         if let seconds = PerformanceSampler.launchSeconds {
             log.notice("Launched in \(Int(seconds * 1000)) ms, memory \(Int(PerformanceSampler.memoryMB())) MB")
@@ -394,7 +413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func offerSetupIfNeeded() {
         guard setupWindow == nil, permissions.allGranted else { return }
         #if DEBUG
-        if DevMenu.script != nil { return }
+        if DevMenu.script != nil || DevWindow.isAsked { return }
         #endif
         guard let device = devices.configurableDevices.first(where: {
             $0.identification == .needsSetup && $0.isOnline && $0.receiverSlot == nil
@@ -517,7 +536,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func reconcile() {
         var shouldRun = pauseReason == nil && permissions.allGranted && !steppedAside
         #if DEBUG
-        if DevMenu.script != nil { shouldRun = false }
+        if DevMenu.script != nil || DevWindow.script != nil { shouldRun = false }
         #endif
         if shouldRun, input.state != .running {
             input.start()

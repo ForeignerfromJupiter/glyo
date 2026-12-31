@@ -1,0 +1,258 @@
+import GlyoModel
+import SwiftUI
+
+/// Small things every page of the main window is made of.
+enum WindowSize {
+    static let window = CGSize(width: 1040, height: 730)
+    static let foot = 74.0
+    /// Where the settings of a part begin, beside the drawing.
+    static let column = 478.0, columnWidth = 522.0
+    static var stage: CGSize { CGSize(width: window.width, height: window.height - foot) }
+}
+
+extension Font {
+    static let window13 = Font.system(size: 13)
+    static let window13Bold = Font.system(size: 13, weight: .semibold)
+    static let window12 = Font.system(size: 12)
+}
+
+func windowShape(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
+
+/// A button without a look of its own, that answers a press.
+struct QuietPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
+/// White box with a fine edge.
+struct WindowBox<Content: View>: View {
+    @Environment(\.windowTheme) private var theme
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(spacing: 0) { content }
+            .frame(maxWidth: .infinity)
+            .background(windowShape(11).fill(theme.panel))
+            .overlay(windowShape(11).strokeBorder(theme.hair, lineWidth: 1))
+    }
+}
+
+struct WindowHair: View {
+    @Environment(\.windowTheme) private var theme
+    var inset = 0.0
+    var body: some View { Rectangle().fill(theme.hair).frame(height: 1).padding(.leading, inset).accessibilityHidden(true) }
+}
+
+struct PushButton: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    let title: String
+    var icon: String?
+    var isMain = false
+    var height = 30.0
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).font(.system(size: 12, weight: .medium)) }
+                Text(title)
+            }
+            .font(.system(size: 13, weight: isMain ? .semibold : .medium))
+            .foregroundStyle(isMain ? theme.onAction : theme.text)
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .frame(height: height)
+            .background(windowShape(8).fill(isMain ? theme.action : theme.tile))
+        }
+        .buttonStyle(QuietPress())
+        .opacity(isEnabled ? 1 : 0.45)
+    }
+}
+
+struct WindowSwitch: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let title: String
+    let isOn: Bool
+    let change: (Bool) -> Void
+
+    var body: some View {
+        Button { change(!isOn) } label: {
+            Capsule().fill(isOn ? theme.action : theme.switchOff)
+                .frame(width: 29, height: 17)
+                .overlay(alignment: isOn ? .trailing : .leading) { Capsule().fill(theme.knob).padding(1.6).frame(width: 18.5) }
+                .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: isOn)
+                .contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(title, isOn: Binding(get: { isOn }, set: { change($0) })) }
+    }
+}
+
+/// Like the Mac's own slider: it also works with the click that brings the window to the front.
+private struct TakesFirstClick: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) { content.allowsWindowActivationEvents(true) } else { content }
+    }
+}
+
+/// The page's own slider. `change` runs while it moves, `ended` once, when it's let go.
+struct WindowSlider: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let title: String
+    /// What it says now: "57%".
+    var value: String?
+    let low: String, high: String
+    /// 0 to 1.
+    let position: Double
+    /// One press of an arrow key.
+    var step = 0.02
+    var isOn: Bool?
+    var toggle: ((Bool) -> Void)?
+    let change: (Double) -> Void
+    var ended: () -> Void = {}
+    @Environment(WindowModel.self) private var model
+    @FocusState private var focused: Bool
+    @State private var dragging = false
+    /// Where on the knob it was taken, so it doesn't jump to the pointer.
+    @State private var grab = 0.0
+
+    private static let knob = 24.0
+
+    var body: some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 8) {
+                Text(title).font(.window13).foregroundStyle(theme.text)
+                if let isOn, let toggle { WindowSwitch(title: title, isOn: isOn, change: toggle) }
+                Spacer(minLength: 4)
+                if let value {
+                    Text(value).font(.window12).monospacedDigit().foregroundStyle(theme.softText)
+                        .contentTransition(reduceMotion || dragging ? .identity : .numericText())
+                }
+            }
+            // The same height with a switch and without, so two sliders beside each other line up.
+            .frame(height: 17)
+            GeometryReader { proxy in
+                let travel = proxy.size.width - Self.knob, x = travel * min(max(position, 0), 1)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(theme.well).frame(height: 5)
+                    Capsule().fill(theme.action).frame(width: x + Self.knob / 2, height: 5)
+                    Capsule().fill(theme.knob).frame(width: Self.knob, height: 17)
+                        .shadow(color: theme.knobShadow, radius: 1.6, y: 0.8)
+                        .overlay { if focused { Capsule().strokeBorder(theme.action, lineWidth: 2) } }
+                        .offset(x: x)
+                }
+                .frame(height: 17)
+                .contentShape(Rectangle().inset(by: -4))
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        if !dragging {
+                            dragging = true
+                            let on = drag.startLocation.x - x
+                            grab = (0...Self.knob).contains(on) ? on : Self.knob / 2
+                        }
+                        change(min(max((drag.location.x - grab) / travel, 0), 1))
+                    }
+                    .onEnded { _ in dragging = false; ended() })
+                .modifier(TakesFirstClick())
+                .animation(reduceMotion || dragging ? nil : .smooth(duration: 0.25), value: position)
+            }
+            .frame(height: 17)
+            // By the keyboard only, like the Mac’s own slider.
+            .focusable(interactions: .activate)
+            .focused($focused)
+            .focusEffectDisabled()
+            .onMoveCommand { direction in
+                switch direction {
+                case .left, .down: move(-1)
+                case .right, .up: move(1)
+                @unknown default: break
+                }
+            }
+            .accessibilityRepresentation {
+                Slider(value: Binding(get: { position }, set: { change($0); ended() }), in: 0...1, step: step) { Text(title) }
+                    .accessibilityValue(value ?? "\(Int((position * 100).rounded()))%")
+            }
+            HStack { Text(low); Spacer(); Text(high) }.font(.window12).foregroundStyle(theme.softText).accessibilityHidden(true)
+        }
+        .opacity(isOn == false ? 0.6 : 1)
+        .onChange(of: focused) { if focused { model.focusedSlider = title } else if model.focusedSlider == title { model.focusedSlider = nil } }
+        .onDisappear { if model.focusedSlider == title { model.focusedSlider = nil } }
+    }
+
+    private func move(_ by: Double) {
+        change(min(max(position + by * step, 0), 1))
+        ended()
+    }
+}
+
+/// Filled: Glyo does it. Hollow: as the mouse came. The sign besides the colour.
+struct WindowDot: View {
+    @Environment(\.windowTheme) private var theme
+    let byGlyo: Bool
+    var size = 8.0
+    var body: some View {
+        Group {
+            if byGlyo { Circle().fill(theme.mark) } else { Circle().strokeBorder(theme.softText, lineWidth: 1.5) }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// What the filled and the hollow dot mean. While Glyo is out, one line says why nothing is filled.
+struct DotLegend: View {
+    @Environment(\.windowTheme) private var theme
+    let glyoIsOut: String?
+    var body: some View {
+        HStack(spacing: 14) {
+            if let glyoIsOut {
+                HStack(spacing: 5) { WindowDot(byGlyo: false); Text(glyoIsOut) }
+            } else {
+                HStack(spacing: 5) { WindowDot(byGlyo: true); Text("Glyo does it") }
+                HStack(spacing: 5) { WindowDot(byGlyo: false); Text("As the mouse came") }
+            }
+        }
+        .font(.window13)
+        .foregroundStyle(theme.softText)
+        .fixedSize()
+    }
+}
+
+/// The shape of a scroll: how fast the page moves after a flick, and how it comes to rest.
+struct FeelCurve: View {
+    let kind: ScrollPreset
+    let ink: Color
+    var fill = 0.16
+
+    private func speed(_ x: Double) -> Double {
+        let rise = x / 0.07
+        switch kind {
+        case .precise: return x < 0.07 ? rise * 0.55 : 0.55 * exp(-(x - 0.07) / 0.09)
+        case .natural: return x < 0.07 ? rise * 0.72 : 0.72 * exp(-(x - 0.07) / 0.23)
+        case .fast: return x < 0.07 ? rise : exp(-(x - 0.07) / 0.42)
+        case .noGlide: return x < 0.07 ? rise * 0.66 : x < 0.34 ? 0.66 : max(0, 0.66 - (x - 0.34) / 0.05)
+        }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            var line = Path()
+            for i in 0...120 {
+                let x = Double(i) / 120, point = CGPoint(x: size.width * x, y: size.height - 1.5 - (size.height - 4) * speed(x))
+                if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
+            }
+            var area = line
+            area.addLine(to: CGPoint(x: size.width, y: size.height))
+            area.addLine(to: CGPoint(x: 0, y: size.height))
+            area.closeSubpath()
+            context.fill(area, with: .color(ink.opacity(fill)))
+            context.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
+        }
+        .accessibilityHidden(true)
+    }
+}

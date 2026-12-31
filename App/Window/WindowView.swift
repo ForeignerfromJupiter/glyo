@@ -1,0 +1,176 @@
+import DeviceKit
+import SwiftUI
+import WindowLogic
+
+/// The main window: the mouse behind everything, and on it either the names round the whole mouse or the page of one part.
+struct WindowView: View {
+    let model: WindowModel
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var calm: Bool {
+        #if DEBUG
+        reduceMotion || UserDefaults.standard.bool(forKey: "GlyoCalm")
+        #else
+        reduceMotion
+        #endif
+    }
+
+    var body: some View {
+        let theme = WindowTheme(dark: colorScheme == .dark), size = WindowSize.window
+        ZStack(alignment: .topLeading) {
+            theme.page
+            if let geometry = model.geometry {
+                MouseStage(geometry: geometry, theme: theme, scene: scene(geometry), select: model.go)
+                    .frame(width: size.width, height: WindowSize.stage.height)
+                    .accessibilityHidden(true)
+                HomeNames(geometry: geometry)
+                    .opacity(model.open == nil ? 1 : 0)
+                    .animation(calm ? .easeOut(duration: 0.18) : model.open == nil ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: model.open == nil)
+                    .allowsHitTesting(model.open == nil)
+                    .accessibilityHidden(model.open != nil)
+                if let part = model.part {
+                    PageHolder(part: part)
+                        .id("\(part.kind.rawValue) \(model.isDeeper)")
+                        .transition(PageMove(from: calm ? 0 : model.slide, delay: calm ? 0 : model.slideDelay))
+                    NextControl(geometry: geometry)
+                        .offset(x: 20, y: 602)
+                        .transition(.opacity.animation(.easeOut(duration: 0.12)))
+                }
+            } else {
+                NoMouseView()
+            }
+            TopBar()
+            BottomStrip().offset(y: WindowSize.stage.height)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .overlayPreferenceValue(WordFrameKey.self, alignment: .topLeading) { WordListOverlay(anchor: $0) }
+        .coordinateSpace(.named("window"))
+        .environment(\.windowTheme, theme)
+        .environment(\.windowIsCalm, calm)
+        .environment(model)
+        .ignoresSafeArea()
+        .onChange(of: model.live.lastPressed?.at) {
+            if let button = model.live.lastPressed?.button { model.pressed(button) }
+        }
+        .onChange(of: model.mice.map(\.id)) { model.devicesChanged() }
+    }
+
+    private func scene(_ geometry: MouseGeometry) -> MouseStage.Scene {
+        MouseStage.Scene(
+            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(colorScheme == .dark)", open: model.open,
+            filled: Set(geometry.parts.filter { model.summary($0).isFilled }.map(\.kind)),
+            next: model.restingOn, pressed: model.pressedParts,
+            numbered: Set((geometry.part(.sideButtons)?.buttons ?? []).filter { button in
+                button.number.map { !ButtonJobs.make($0, settings: model.store.settings).isEmpty } ?? false
+            }.compactMap { Int($0.spot.dropFirst(4)) }),
+            pulses: model.pulses, calm: calm)
+    }
+}
+
+private struct WindowIsCalmKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// Reduce Motion: things fade, nothing travels.
+    var windowIsCalm: Bool {
+        get { self[WindowIsCalmKey.self] }
+        set { self[WindowIsCalmKey.self] = newValue }
+    }
+}
+
+/// The old page is gone at once; the new one comes from the side the part came from, and works right away.
+struct PageMove: Transition {
+    let from: Double
+    let delay: Double
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .animation(phase == .didDisappear ? .easeOut(duration: 0.08) : .easeOut(duration: 0.16).delay(0.05 + delay)) {
+                $0.opacity(phase.isIdentity ? 1 : 0)
+            }
+            .animation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.28).delay(delay)) {
+                $0.offset(x: phase == .willAppear ? from : 0)
+            }
+            .allowsHitTesting(phase != .didDisappear)
+    }
+}
+
+/// Which page belongs to a part.
+struct PageHolder: View {
+    @Environment(WindowModel.self) private var model
+    let part: MousePart
+    var body: some View {
+        Group {
+            switch part.kind {
+            case .wheel: if model.isDeeper { WheelMorePage() } else { WheelPage() }
+            default: PartPage(part: part)
+            }
+        }
+        .frame(width: WindowSize.columnWidth, alignment: .leading)
+        .offset(x: WindowSize.column, y: model.isDeeper ? 62 : 78)
+    }
+}
+
+/// Title, one line about it, then the things to change.
+struct PageColumn<Content: View>: View {
+    @Environment(\.windowTheme) private var theme
+    var back: (title: String, action: () -> Void)?
+    let title: String
+    var detail: String?
+    var gap = 14.0
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: gap) {
+            VStack(alignment: .leading, spacing: 3) {
+                if let back {
+                    Button(action: back.action) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
+                            Text(back.title).font(.window13Bold)
+                        }
+                        .foregroundStyle(theme.mark)
+                    }
+                    .buttonStyle(QuietPress())
+                    .accessibilityLabel("Back to \(back.title)")
+                }
+                Text(title).font(.system(size: 26, weight: .bold)).foregroundStyle(theme.text).accessibilityAddTraits(.isHeader)
+                if let detail {
+                    Text(detail).font(.system(size: 14)).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.bottom, 2)
+            content
+        }
+    }
+}
+
+/// Nothing to change without a mouse, so it says what to do.
+struct NoMouseView: View {
+    @Environment(\.windowTheme) private var theme
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Canvas { context, _ in
+                context.translateBy(x: 52, y: 56)
+                context.scaleBy(x: 1.4, y: 1.4)
+                context.stroke(MouseArt.make(.productivity).silhouette, with: .color(theme.softText.opacity(0.7)),
+                               style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [5, 6]))
+            }
+            .frame(width: WindowSize.column, height: WindowSize.stage.height)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 14) {
+                Image(systemName: "computermouse").font(.system(size: 19, weight: .semibold)).foregroundStyle(theme.text)
+                    .frame(width: 46, height: 46).background(Circle().fill(theme.tile)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Connect a mouse").font(.system(size: 26, weight: .bold)).foregroundStyle(theme.text)
+                    Text("Plug in its cable or receiver, or pair it with Bluetooth. It appears here by itself. Your buttons and scrolling are still saved.")
+                        .font(.system(size: 14.5)).lineSpacing(3).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+                }
+                PushButton(title: "Open Bluetooth Settings…", isMain: true, height: 36) {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") { NSWorkspace.shared.open(url) }
+                }
+            }
+            .frame(width: 440, alignment: .leading)
+            .offset(x: 540, y: 224)
+        }
+    }
+}
