@@ -67,9 +67,8 @@ struct WordList: View {
             }
             VStack(spacing: 2) {
                 ForEach(Array(options.enumerated()), id: \.offset) { i, option in
-                    Button { model.choose(word, option: i) } label: { row(option, isLit: model.litOption == i) }
-                        .buttonStyle(QuietPress())
-                        .onHover { if $0 { model.litOption = i } else if model.litOption == i { model.litOption = nil } }
+                    Button { model.choose(word, option: i) } label: { row(option, hasKeyboard: model.litOption == i) }
+                        .buttonStyle(Pressable(option.isOn ? .picked : .row))
                         .accessibilityAddTraits(option.isOn ? .isSelected : [])
                 }
             }
@@ -102,7 +101,7 @@ struct WordList: View {
         .accessibilityAction(.escape) { model.closeList() }
     }
 
-    private func row(_ option: WindowLogic.Option, isLit: Bool) -> some View {
+    private func row(_ option: WindowLogic.Option, hasKeyboard: Bool) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(option.title).font(.system(size: 13, weight: option.isOn ? .semibold : .medium)).foregroundStyle(option.isOn ? theme.onAction : theme.text)
@@ -112,12 +111,11 @@ struct WordList: View {
                 }
             }
             Spacer(minLength: 6)
-            if option.isOn { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.onAction).accessibilityHidden(true) }
+            if option.isOn { Tick() }
         }
         .padding(.horizontal, 10)
         .frame(height: Self.row(option))
-        .background(windowShape(8).fill(option.isOn ? theme.action : isLit ? theme.tile : .clear))
-        .overlay { if option.isOn, isLit { windowShape(8).strokeBorder(theme.onAction.opacity(0.7), lineWidth: 1.5).padding(1.5) } }
+        .overlay { if hasKeyboard { windowShape(11).strokeBorder(theme.focus, lineWidth: 2).padding(-3) } }
     }
 }
 

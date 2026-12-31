@@ -5,6 +5,8 @@ import SwiftUI
 enum WindowSize {
     static let window = CGSize(width: 1040, height: 730)
     static let foot = 74.0
+    /// Where the white sheet begins, in light.
+    static let sheet = 452.0
     /// Where the settings of a part begin, beside the drawing.
     static let column = 478.0, columnWidth = 522.0
     static var stage: CGSize { CGSize(width: window.width, height: window.height - foot) }
@@ -17,15 +19,6 @@ extension Font {
 }
 
 func windowShape(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
-
-/// A button without a look of its own, that answers a press.
-struct QuietPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.65 : 1)
-    }
-}
 
 /// White box with a fine edge.
 struct WindowBox<Content: View>: View {
@@ -62,34 +55,54 @@ struct PushButton: View {
                 Text(title)
             }
             .font(.system(size: 13, weight: isMain ? .semibold : .medium))
-            .foregroundStyle(isMain ? theme.onAction : theme.text)
+            .foregroundStyle(isMain ? (isEnabled ? theme.onAction : theme.onActionOff) : isEnabled ? theme.text : theme.offText)
             .fixedSize()
             .padding(.horizontal, 14)
             .frame(height: height)
-            .background(windowShape(8).fill(isMain ? theme.action : theme.tile))
         }
-        .buttonStyle(QuietPress())
-        .opacity(isEnabled ? 1 : 0.45)
+        .buttonStyle(Pressable(isMain ? .picked : .quiet))
     }
 }
 
+/// On: orange with a black knob. Off: hollow, like everything that's as it came.
 struct WindowSwitch: View {
-    @Environment(\.windowTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let isOn: Bool
     let change: (Bool) -> Void
 
     var body: some View {
-        Button { change(!isOn) } label: {
-            Capsule().fill(isOn ? theme.action : theme.switchOff)
+        Button { change(!isOn) } label: { Color.clear.frame(width: 29, height: 17) }
+            .buttonStyle(Face(isOn: isOn))
+            .accessibilityRepresentation { Toggle(title, isOn: Binding(get: { isOn }, set: { change($0) })) }
+    }
+
+    private struct Face: ButtonStyle {
+        let isOn: Bool
+        func makeBody(configuration: Configuration) -> some View { Picture(isOn: isOn, isPressed: configuration.isPressed) }
+    }
+
+    private struct Picture: View {
+        @Environment(\.windowTheme) private var theme
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        let isOn: Bool, isPressed: Bool
+        @State private var isOver = false
+
+        var body: some View {
+            let touch: WindowTheme.Touch = !isEnabled ? .off : isPressed ? .down : isOver ? .over : .rest
+            let quiet = isEnabled ? theme.softText : theme.offText
+            Capsule().fill(theme.fill(isOn ? .picked : .row, touch))
+                .overlay { if !isOn { Capsule().strokeBorder(quiet, lineWidth: 1.5) } }
                 .frame(width: 29, height: 17)
-                .overlay(alignment: isOn ? .trailing : .leading) { Capsule().fill(theme.knob).padding(1.6).frame(width: 18.5) }
+                .overlay(alignment: isOn ? .trailing : .leading) {
+                    Capsule().fill(isOn ? (isEnabled ? theme.onAction : theme.onActionOff) : quiet)
+                        .frame(width: isOn ? 15 : 11, height: isOn ? 13 : 9).padding(.horizontal, isOn ? 2 : 4)
+                }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: isOn)
                 .contentShape(Rectangle().inset(by: -6))
+                .modifier(KeyboardLine(radius: 8.5))
+                .onHover { isOver = $0 }
         }
-        .buttonStyle(.plain)
-        .accessibilityRepresentation { Toggle(title, isOn: Binding(get: { isOn }, set: { change($0) })) }
     }
 }
 
@@ -119,6 +132,7 @@ struct WindowSlider: View {
     @Environment(WindowModel.self) private var model
     @FocusState private var focused: Bool
     @State private var dragging = false
+    @State private var isOver = false
     /// Where on the knob it was taken, so it doesn't jump to the pointer.
     @State private var grab = 0.0
 
@@ -141,14 +155,12 @@ struct WindowSlider: View {
                 let travel = proxy.size.width - Self.knob, x = travel * min(max(position, 0), 1)
                 ZStack(alignment: .leading) {
                     Capsule().fill(theme.well).frame(height: 5)
-                    Capsule().fill(theme.action).frame(width: x + Self.knob / 2, height: 5)
-                    Capsule().fill(theme.knob).frame(width: Self.knob, height: 17)
-                        .shadow(color: theme.knobShadow, radius: 1.6, y: 0.8)
-                        .overlay { if focused { Capsule().strokeBorder(theme.actionLine, lineWidth: 2) } }
-                        .offset(x: x)
+                    Capsule().fill(isOn == false ? theme.barOff : dragging ? theme.actionDown : isOver ? theme.actionOver : theme.action).frame(width: x + Self.knob / 2, height: 5)
+                    knob.offset(x: x)
                 }
                 .frame(height: 17)
                 .contentShape(Rectangle().inset(by: -4))
+                .onHover { isOver = $0 }
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { drag in
                         if !dragging {
@@ -180,9 +192,20 @@ struct WindowSlider: View {
             }
             HStack { Text(low); Spacer(); Text(high) }.font(.window12).foregroundStyle(theme.softText).accessibilityHidden(true)
         }
-        .opacity(isOn == false ? 0.6 : 1)
         .onChange(of: focused) { if focused { model.focusedSlider = title } else if model.focusedSlider == title { model.focusedSlider = nil } }
         .onDisappear { if model.focusedSlider == title { model.focusedSlider = nil } }
+    }
+
+    /// Black in light, white in dark. Its ring says what the pointer does with it.
+    private var knob: some View {
+        let isOff = isOn == false
+        return Capsule().fill(isOff ? theme.offText : theme.knob).frame(width: Self.knob, height: 17)
+            .overlay { if let edge = theme.knobEdge { Capsule().strokeBorder(edge, lineWidth: 2) } }
+            .shadow(color: theme.knobShadow, radius: 1.6, y: 0.8)
+            .overlay { if focused { Capsule().strokeBorder(theme.focus, lineWidth: 2).padding(-4) } }
+            .background {
+                if !isOff, dragging || isOver { Capsule().fill(dragging ? theme.actionDown : theme.actionOver).padding(dragging ? -4.5 : -3) }
+            }
     }
 
     private func move(_ by: Double) {
@@ -194,11 +217,14 @@ struct WindowSlider: View {
 /// Filled: Glyo does it. Hollow: as the mouse came. The sign besides the colour.
 struct WindowDot: View {
     @Environment(\.windowTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
     let byGlyo: Bool
     var size = 8.0
     var body: some View {
         Group {
-            if byGlyo { Circle().fill(theme.dotSmall) } else { Circle().strokeBorder(theme.softText, lineWidth: 1.5) }
+            if byGlyo {
+                Circle().fill(isEnabled ? theme.dotSmall : theme.onActionOff).overlay { if let edge = theme.dotSmallEdge, isEnabled { Circle().strokeBorder(edge, lineWidth: 1.25) } }
+            } else { Circle().strokeBorder(theme.softText, lineWidth: 1.5) }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -227,8 +253,8 @@ struct DotLegend: View {
 /// The shape of a scroll: how fast the page moves after a flick, and how it comes to rest.
 struct FeelCurve: View {
     let kind: ScrollPreset
-    let ink: Color
-    var fill = 0.16
+    let ink: Color, area: Color
+    var width = 1.75
 
     private func speed(_ x: Double) -> Double {
         let rise = x / 0.07
@@ -247,12 +273,12 @@ struct FeelCurve: View {
                 let x = Double(i) / 120, point = CGPoint(x: size.width * x, y: size.height - 1.5 - (size.height - 4) * speed(x))
                 if i == 0 { line.move(to: point) } else { line.addLine(to: point) }
             }
-            var area = line
-            area.addLine(to: CGPoint(x: size.width, y: size.height))
-            area.addLine(to: CGPoint(x: 0, y: size.height))
-            area.closeSubpath()
-            context.fill(area, with: .color(ink.opacity(fill)))
-            context.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 1.75, lineJoin: .round))
+            var under = line
+            under.addLine(to: CGPoint(x: size.width, y: size.height))
+            under.addLine(to: CGPoint(x: 0, y: size.height))
+            under.closeSubpath()
+            context.fill(under, with: .color(area))
+            context.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: width, lineJoin: .round))
         }
         .accessibilityHidden(true)
     }

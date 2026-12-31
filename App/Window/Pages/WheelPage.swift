@@ -59,32 +59,29 @@ struct WheelPage: View {
     private var press: some View {
         if let number = model.part?.buttons.first?.number {
             let jobs = model.buttonWords.rows(number).filter(\.byGlyo)
+            let isPressed = model.justPressed == number
             Button { model.show(.button(number)) } label: {
-                WindowBox {
-                    HStack(spacing: 9) {
-                        Text("Press the wheel").font(.window13).foregroundStyle(theme.text)
+                HStack(spacing: 9) {
+                        Text("Press the wheel").font(.window13).foregroundStyle(isPressed ? theme.onAction : theme.text)
                         Spacer(minLength: 8)
+                        if !jobs.isEmpty, !isPressed { WindowDot(byGlyo: true) }
                         Text(jobs.isEmpty ? "Middle click" : jobs.count > 1 ? "\(jobs.count) jobs" : jobs[0].way == .press ? jobs[0].what : "\(jobs[0].how): \(jobs[0].what)")
-                            .font(.window13).foregroundStyle(jobs.isEmpty ? theme.softText : theme.mark).lineLimit(1)
-                        Text("Change").font(.window13).foregroundStyle(theme.softText).padding(.leading, 6)
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.softText)
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 40)
-                    .background(model.justPressed == number ? theme.softFill : .clear)
+                            .font(.system(size: 13, weight: jobs.isEmpty ? .regular : .medium)).foregroundStyle(isPressed ? theme.onAction : jobs.isEmpty ? theme.softText : theme.mark).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(isPressed ? theme.onAction : theme.softText)
                 }
+                .padding(.horizontal, 12)
+                .frame(height: 40)
             }
-            .buttonStyle(QuietPress())
+            .buttonStyle(Pressable(isPressed ? .picked : .tile, radius: 11))
             .accessibilityElement(children: .combine)
         }
     }
 
     private var door: some View {
         Button { model.show(.wheelMore) } label: {
-            WindowBox {
                 HStack(spacing: 11) {
-                    Image(systemName: "text.alignleft").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.mark)
-                        .frame(width: 34, height: 34).background(Circle().fill(theme.softFill))
+                    Image(systemName: "text.alignleft").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
+                        .frame(width: 34, height: 34).background(Circle().fill(theme.tile))
                     VStack(alignment: .leading, spacing: 1) {
                         Text("More about the wheel").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text)
                         Text("How it clicks and spins, videos, direction, special keys").font(.window12).foregroundStyle(theme.softText)
@@ -94,9 +91,8 @@ struct WheelPage: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 56)
-            }
         }
-        .buttonStyle(QuietPress())
+        .buttonStyle(Pressable(.tile, radius: 11))
         .accessibilityElement(children: .combine)
     }
 }
@@ -115,17 +111,15 @@ private struct FeelPicker: View {
                 let isOn = preset == now
                 Button { model.make(model.words.choosing(feel: preset)) } label: {
                     VStack(spacing: 8) {
-                        FeelCurve(kind: preset, ink: isOn ? theme.onAction : theme.softText, fill: isOn ? 0.28 : 0.16).padding(.horizontal, 9).padding(.top, 11)
+                        FeelCurve(kind: preset, ink: isOn ? theme.onAction : theme.softText, area: isOn ? theme.onActionArea : theme.softText.opacity(0.16)).padding(.horizontal, 9).padding(.top, 11)
                         Text(preset.displayName).font(.system(size: 12.5, weight: isOn ? .semibold : .regular))
                             .foregroundStyle(isOn ? theme.onAction : theme.text).padding(.bottom, 9)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 90)
-                    .background(windowShape(11).fill(isOn ? theme.action : theme.panel))
-                    .overlay(windowShape(11).strokeBorder(isOn ? .clear : theme.hair, lineWidth: 1))
-                    .animation(.easeOut(duration: 0.08), value: isOn)
+                    .overlay(alignment: .topTrailing) { if isOn { Tick().padding(8) } }
                 }
-                .buttonStyle(QuietPress())
+                .buttonStyle(Pressable(isOn ? .picked : .tile, radius: 11))
                 .accessibilityLabel(preset.displayName)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
@@ -177,7 +171,7 @@ private struct FlickBox: View {
                 .frame(width: 142, alignment: .leading)
                 ZStack {
                     if let curve {
-                        FlickCurve(heights: AnimatableHeights(curve.heights), split: curve.split ?? 0, line: theme.curve, soft: theme.softText)
+                        FlickCurve(heights: AnimatableHeights(curve.heights), split: curve.split ?? 0, line: theme.curve, width: theme.curveWidth, area: theme.curveArea, soft: theme.softText)
                             .animation(calm ? nil : .smooth(duration: 0.3), value: curve)
                             .transition(.opacity)
                     } else {
@@ -216,7 +210,7 @@ struct AnimatableHeights: VectorArithmetic {
 private struct FlickCurve: View, Animatable {
     var heights: AnimatableHeights
     var split: Double
-    let line: Color, soft: Color
+    let line: Color, width: Double, area: [Color], soft: Color
 
     nonisolated var animatableData: AnimatablePair<AnimatableHeights, Double> {
         get { MainActor.assumeIsolated { AnimatablePair(heights, split) } }
@@ -232,12 +226,12 @@ private struct FlickCurve: View, Animatable {
                 let p = CGPoint(x: size.width * Double(i) / Double(values.count - 1), y: floor - (floor - 6) * min(max(v, 0), 1) * 0.96)
                 if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
             }
-            var area = path
-            area.addLine(to: CGPoint(x: size.width, y: floor))
-            area.addLine(to: CGPoint(x: 0, y: floor))
-            area.closeSubpath()
-            context.fill(area, with: .linearGradient(Gradient(colors: [line.opacity(0.30), line.opacity(0.03)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-            context.stroke(path, with: .color(line), style: StrokeStyle(lineWidth: 2.25, lineJoin: .round))
+            var under = path
+            under.addLine(to: CGPoint(x: size.width, y: floor))
+            under.addLine(to: CGPoint(x: 0, y: floor))
+            under.closeSubpath()
+            context.fill(under, with: .linearGradient(Gradient(colors: area), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            context.stroke(path, with: .color(line), style: StrokeStyle(lineWidth: width, lineJoin: .round))
             let x = size.width * split
             var mark = Path()
             mark.move(to: CGPoint(x: x, y: 2))

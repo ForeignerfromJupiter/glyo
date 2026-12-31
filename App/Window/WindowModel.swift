@@ -67,10 +67,12 @@ final class WindowModel {
     private(set) var change: SettingChange?
     /// Right after Undo.
     private(set) var justPutBack = false
-    /// The part Next goes to, while the pointer rests on it.
-    var restingOn: MousePart.Kind? { open == nil ? restingName : restingWay.flatMap { neighbour($0)?.kind } }
+    /// The part you point at, or the one Next goes to while the pointer rests on it.
+    var restingOn: MousePart.Kind? { restingWay.flatMap { neighbour($0)?.kind } ?? restingPart ?? (open == nil ? restingName : nil) }
     /// The name under the pointer, beside the whole mouse.
     var restingName: MousePart.Kind?
+    /// The part of the drawing under the pointer.
+    var restingPart: MousePart.Kind?
     /// The pointer is on Next (1) or previous (-1). After a click it's on the one after that, without moving.
     var restingWay: Int?
     /// Which side button was pressed last.

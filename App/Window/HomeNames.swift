@@ -16,7 +16,7 @@ struct HomeNames: View {
                         name(PartSummary.title(of: part), model.summary(part), isLeft: label.isLeft)
                             .contentShape(Rectangle().inset(by: -8))
                     }
-                    .buttonStyle(QuietPress())
+                    .buttonStyle(.bare)
                     .onHover { if $0 { model.restingName = part.kind } else if model.restingName == part.kind { model.restingName = nil } }
                     .frame(width: 300, height: 60, alignment: label.isLeft ? .trailing : .leading)
                     .offset(x: label.isLeft ? HomeColumns.left - 300 : HomeColumns.right, y: label.y - 30)
@@ -62,19 +62,23 @@ struct JobPicture: View {
     @Environment(WindowModel.self) private var model
     let summary: PartSummary
     var size = 34.0
+    /// On a line that's all orange: a black circle with an orange sign.
+    var isTurned = false
 
-    private var ink: Color { summary.isFilled ? theme.onAction : theme.softText }
+    private var ink: Color { isTurned ? theme.action : summary.isFilled ? theme.onAction : theme.softText }
 
     var body: some View {
         ZStack {
-            if summary.isFilled {
+            if isTurned {
+                Circle().fill(theme.onAction)
+            } else if summary.isFilled {
                 Circle().fill(theme.action)
+                if let edge = theme.actionEdge { Circle().strokeBorder(edge, lineWidth: 1) }
             } else {
-                Circle().fill(theme.page)
-                Circle().strokeBorder(theme.dotHollowEdge.opacity(0.75), lineWidth: 1.5)
+                Circle().strokeBorder(theme.softText, lineWidth: 1.5)
             }
             switch summary.picture {
-            case let .feel(preset): FeelCurve(kind: preset, ink: ink, fill: summary.isFilled ? 0.28 : 0.16).frame(width: 21, height: 17)
+            case let .feel(preset): FeelCurve(kind: preset, ink: ink, area: summary.isFilled ? theme.onActionArea : theme.softText.opacity(0.16)).frame(width: 21, height: 17)
             case let .symbol(name): symbol(name)
             case let .action(.openApp(path)): Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: size * 0.65, height: size * 0.65)
             case let .action(action): symbol(action.symbol)

@@ -16,7 +16,7 @@ Until then Settings stays the window that opens. The new one opens only in a deb
 
 ## The order
 
-1. **This part:** the opening window, moving in and from part to part, the wheel's two pages, Undo.
+1. The opening window, moving in and from part to part, the wheel's two pages, Undo.
 2. Button pages, and the list where you pick a job (all jobs, search, press a key, menu commands, two buttons together).
 3. Thumb wheel, pointer, button behind the wheel.
 4. The ring.
@@ -26,6 +26,29 @@ Until then Settings stays the window that opens. The new one opens only in a deb
 8. Every state: no mouse, several mice, paused, no permission, turned off, low battery, another mouse app running. Then the switch: the menu opens the new window, and the old one goes.
 
 Parts 2 to 7 each add pages; the moving, Undo and the lists stay as they are.
+
+## Where it stands (Jan 1, 2027, paused on the lead's word)
+
+**Done**
+
+- Part 1: the opening window, moving in, the wheel's two pages, Undo (merged into `new-app`).
+- Button pages and the job picker with every trigger (`d78e829`).
+- Thumb wheel, pointer, and the button behind the wheel (`c9137f8`). The Pointer page has room for a "How it looks" row, which isn't built: it comes from `.akatsuki/app-pointer/looks.md`.
+
+**Half done: the Marigold colours of the window** (the work-in-progress commit after `c9137f8`). Values from `.akatsuki/look-light/colours.md`, all in `WindowTheme.swift`.
+
+- In place, seen in light and dark on the whole mouse, the wheel and a button page: the mouse is black in both, the white sheet from x 452, lines in ink beside the mouse and orange on it, ticks, black knobs, the row of a pressed button, the dot and the name of the part you point at.
+- Built but not looked at: the other pages, an open list, the picker and its marked letters, side buttons, the red battery pill, the "!", the line for the keyboard, greyed things, Increase Contrast, Reduce Motion, paused.
+- Known fault: in light the Next button reaches a few points over the edge of the sheet.
+- Still to do: measure contrast in pictures of the running app, save the light and dark pictures in `.akatsuki/app-build/2/`, turn it into a finished commit.
+
+**Next, in this order**
+
+1. Finish the colours above.
+2. The same colours in the new menu bar menu (`App/MenuBar`), a commit of its own. Old Settings keeps its look.
+3. The ring: opened from its place on the first screen, editing as drawn. First a failing test, then the fix, for the known bug: a ring set for one mouse is saved but never opens, because `AppDelegate.openRing` asks only for the app in front, not for the mouse and the display.
+4. Small gaps: the arrow in the mouse tab with more than one mouse, "Resume now" at the top while paused, and the apps under "Works in" if they come easily (otherwise with step 5 above).
+5. Checks: every test, a Release build, pictures of each page, and what holds the memory. The window used 97 to 106 MB in these runs, more than the 90 MB of part 1; the pictures of the mouse (12 MB each, up to 4 kept) and the app icons are the likely reason, not measured yet.
 
 ## What it uses that's already there
 

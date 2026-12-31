@@ -24,7 +24,8 @@ struct MousePictures {
     let glows: [Light: Glow]
 
     private struct Key: Hashable { let id: String, theme: Bool }
-    /// The last few, so going back to a mouse or to the other look doesn't draw again.
+    /// The last few, so going back to a mouse or to the other look doesn't draw again. The mouse is black in both looks, only
+    /// its shadow isn't the same.
     private static var recent: [(key: Key, pictures: MousePictures)] = []
 
     static func make(_ geometry: MouseGeometry, theme: WindowTheme) -> MousePictures {
@@ -42,11 +43,11 @@ struct MousePictures {
 
     private init(_ geometry: MouseGeometry, theme: WindowTheme) {
         func render(_ view: some View) -> CGImage? {
-            let renderer = ImageRenderer(content: view.environment(\.colorScheme, theme.dark ? .dark : .light))
+            let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark))
             renderer.scale = 2
             return renderer.cgImage
         }
-        mouse = render(MouseDiagram(layout: geometry.layout).frame(width: Self.size.width, height: Self.size.height))
+        mouse = render(MouseDiagram(layout: geometry.layout, castsShadow: !theme.dark).frame(width: Self.size.width, height: Self.size.height))
         var glows: [Light: Glow] = [:]
         let lights = geometry.parts.filter { !$0.spots.isEmpty }.flatMap { part in
             [(Light(kind: part.kind), part.spots)] + (part.kind == .sideButtons ? part.spots.map { (Light(kind: part.kind, spot: $0), [$0]) } : [])

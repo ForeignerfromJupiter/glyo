@@ -146,9 +146,8 @@ private struct WordBox: View {
             .fixedSize()
             .padding(.horizontal, 9)
             .frame(height: 28)
-            .background(windowShape(7).fill(isOpen ? theme.action : byGlyo ? theme.softFill : theme.tile))
         }
-        .buttonStyle(QuietPress())
+        .buttonStyle(Pressable(isOpen ? .picked : byGlyo ? .glyosWord : .ownWord, radius: 7))
         .anchorPreference(key: WordFrameKey.self, value: .bounds) { isOpen ? $0 : nil }
         .accessibilityLabel(text)
         .accessibilityHint("In “\(spoken)” Opens the choices.")

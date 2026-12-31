@@ -39,7 +39,7 @@ struct PartnerPage: View {
                                 .padding(.horizontal, 10)
                                 .frame(height: 34)
                             }
-                            .buttonStyle(QuietPress())
+                            .buttonStyle(Pressable(.row))
                         }
                     }
                 }
@@ -68,13 +68,12 @@ struct ChoiceBox: View {
                                 if !option.detail.isEmpty { Text(option.detail).font(.window12).foregroundStyle(option.isOn ? theme.onActionSoft : theme.softText) }
                             }
                             Spacer()
-                            if option.isOn { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.onAction) }
+                            if option.isOn { Tick() }
                         }
                         .padding(.horizontal, 10)
                         .frame(height: option.detail.isEmpty ? 34 : 48)
-                        .background(windowShape(8).fill(option.isOn ? theme.action : .clear))
                     }
-                    .buttonStyle(QuietPress())
+                    .buttonStyle(Pressable(option.isOn ? .picked : .row))
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(option.isOn ? .isSelected : [])
                 }
@@ -89,7 +88,7 @@ struct ChoiceBox: View {
                         .padding(.horizontal, 10)
                         .frame(height: 30)
                     }
-                    .buttonStyle(QuietPress())
+                    .buttonStyle(Pressable(.row))
                 }
             }
             .padding(6)

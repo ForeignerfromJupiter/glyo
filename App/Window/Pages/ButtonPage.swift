@@ -40,7 +40,7 @@ struct ButtonPage: View {
                     .font(.window13)
                     .foregroundStyle(theme.softText)
                 }
-                .buttonStyle(QuietPress())
+                .buttonStyle(.bare)
             }
         }
     }
@@ -103,7 +103,7 @@ private struct HowItTurns: View {
                 .background(windowShape(9).fill(theme.tile))
             }
             if words.flickForce != nil { WheelSliders(withStrength: false).padding(.top, 4) }
-            if let problem = model.mouseProblem { NoteBox(icon: "exclamationmark.triangle", text: problem) }
+            if let problem = model.mouseProblem { NoteBox(text: problem) }
         }
         .task {
             // The mouse doesn't tell when its own button switched the wheel, so the page asks while it's open.
@@ -130,24 +130,23 @@ struct JobButton: View {
         let byGlyo = row.byGlyo && model.out == nil
         Button(action: action) {
             HStack(spacing: 12) {
-                JobPicture(summary: PartSummary([.init("", byGlyo: byGlyo)], picture: picture), size: 36)
+                JobPicture(summary: PartSummary([.init("", byGlyo: byGlyo)], picture: picture), size: 36, isTurned: isPressed)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(row.how).font(.window12).foregroundStyle(theme.softText)
-                        if isPressed { Text("You just pressed it").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(theme.mark) }
+                        Text(row.how).font(.window12).foregroundStyle(isPressed ? theme.onActionSoft : theme.softText)
+                        if isPressed { Text("You just pressed it").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(theme.onAction) }
                     }
-                    Text(row.what).font(.system(size: 16, weight: .semibold)).foregroundStyle(byGlyo ? theme.mark : theme.text).lineLimit(1)
+                    Text(row.what).font(.system(size: 16, weight: .semibold)).foregroundStyle(isPressed ? theme.onAction : byGlyo ? theme.mark : theme.text).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text("Change").font(.window13).foregroundStyle(theme.softText)
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.softText)
+                Text("Change").font(.window13).foregroundStyle(isPressed ? theme.onActionSoft : theme.softText)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(isPressed ? theme.onAction : theme.softText)
             }
             .padding(.horizontal, 14)
             .frame(height: 62)
-            .background(isPressed ? theme.softFill : .clear)
-            .background(theme.flash.opacity(isNew ? 1 : 0))
+            .background(theme.flash.opacity(isNew && !isPressed ? 1 : 0))
         }
-        .buttonStyle(QuietPress())
+        .buttonStyle(Pressable(isPressed ? .picked : .boxRow, radius: 0))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.how): \(row.what)")
         .accessibilityValue(byGlyo ? "Glyo does it" : "As the mouse came")
@@ -205,13 +204,13 @@ struct DashedJob: View {
                 }
                 .lineLimit(1)
                 Spacer(minLength: 4)
-                Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.mark)
+                Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.text)
             }
             .padding(.horizontal, 11)
             .frame(height: 58)
             .overlay(windowShape(11).strokeBorder(theme.edge, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         }
-        .buttonStyle(QuietPress())
+        .buttonStyle(Pressable(.boxRow, radius: 11))
         .accessibilityElement(children: .combine)
         .accessibilityHint("Gives it a job")
     }

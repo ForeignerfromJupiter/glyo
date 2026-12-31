@@ -46,19 +46,19 @@ struct BottomStrip: View {
     private var apps: some View {
         HStack(spacing: 8) {
             hint(lead).fixedSize().padding(.trailing, 4)
-            Text("Every app").font(.window13Bold).foregroundStyle(theme.onAction)
+            HStack(spacing: 7) { Tick(); Text("Every app").font(.window13Bold).foregroundStyle(theme.onAction) }
                 .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(theme.action))
+                .overlay { if let edge = theme.actionEdge { Capsule().strokeBorder(edge, lineWidth: 1) } }
             // Comes with a later part. Plainly off until then.
             Button {} label: {
                 HStack(spacing: 7) {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.softText)
-                    Text("App or display").font(.window13Bold).foregroundStyle(theme.text)
+                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.offText)
+                    Text("App or display").font(.window13Bold).foregroundStyle(theme.offText)
                 }
-                .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(theme.tile))
+                .padding(.horizontal, 12).frame(height: 34)
             }
-            .buttonStyle(QuietPress())
+            .buttonStyle(Pressable(.quiet, radius: 17))
             .disabled(true)
-            .opacity(0.4)
             .help("Settings for one app or display aren’t ready here yet")
         }
         .fixedSize()

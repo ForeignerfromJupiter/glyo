@@ -88,6 +88,7 @@ enum DevWindow {
         case "flick": controller.model.addForTesting(flick())
         case "quick": for _ in 0..<Int(number()) { controller.model.next() }
         case "go": MousePart.Kind(rawValue: word()).map { controller.model.go(to: $0) }
+        case "point": controller.model.restingPart = MousePart.Kind(rawValue: word())
         case "rest":
             let on = word()
             controller.model.restingWay = ["next": 1, "previous": -1][on]

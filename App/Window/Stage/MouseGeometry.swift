@@ -71,8 +71,6 @@ struct PartPicture: View {
     let geometry: MouseGeometry
     let part: MousePart
     var size = 32.0
-    /// Resting on the button that goes there.
-    var isLit = false
 
     var body: some View {
         Canvas { context, _ in draw(in: context) }
@@ -85,7 +83,7 @@ struct PartPicture: View {
     private func draw(in base: GraphicsContext) {
         let art = geometry.layout.art, cut = geometry.cutOut(for: part), scale = size / cut.side
         let square = CGRect(x: cut.center.x - cut.side / 2, y: cut.center.y - cut.side / 2, width: cut.side, height: cut.side)
-        let ink = theme.softText, picked = isLit ? theme.glow : theme.text
+        let ink = theme.pictureLine, picked = theme.glow
         var c = base
         c.scaleBy(x: scale, y: scale)
         c.translateBy(x: -square.minX, y: -square.minY)

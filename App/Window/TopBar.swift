@@ -37,7 +37,7 @@ struct TopBar: View {
                              isOff: MouseSwitch(devices: model.devices, store: model.store).offNow.contains(mouse.id),
                              isAway: !mouse.isOnline, isTight: list.count > 2)
                 }
-                .buttonStyle(QuietPress())
+                .buttonStyle(Pressable(isPicked ? .quiet : .row, radius: 18))
                 .accessibilityAddTraits(isPicked ? .isSelected : [])
             }
         }
@@ -49,7 +49,7 @@ struct TopBar: View {
         ZStack(alignment: .trailing) {
             if let change = model.visibleChange {
                 HStack(spacing: 8) {
-                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.mark).accessibilityHidden(true)
+                    TickCircle()
                     Text(change.text).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(theme.text).lineLimit(1).truncationMode(.tail)
                         .help(change.text)
                     Button(action: model.undo) {
@@ -62,24 +62,23 @@ struct TopBar: View {
                         .fixedSize()
                         .padding(.horizontal, 11)
                         .frame(height: 26)
-                        .background(Capsule().fill(theme.panel))
-                        .overlay(Capsule().strokeBorder(theme.edge, lineWidth: 0.75))
                     }
-                    .buttonStyle(QuietPress())
+                    .buttonStyle(UndoPress())
                     .keyboardShortcut("z", modifiers: .command)
                     .accessibilityLabel("Undo: \(change.text)")
                 }
-                .padding(.leading, 13)
+                .padding(.leading, 7)
                 .padding(.trailing, 4)
                 .modifier(TopPill())
                 .id(change.text.split(separator: " ").prefix(3).joined())
                 .transition(ComesDown(calm: calm))
             } else if model.justPutBack {
                 HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).foregroundStyle(theme.mark).accessibilityHidden(true)
+                    TickCircle()
                     Text("Put back").font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
                 }
-                .padding(.horizontal, 13)
+                .padding(.leading, 7)
+                .padding(.trailing, 13)
                 .modifier(TopPill())
                 .transition(ComesDown(calm: calm))
             }
@@ -97,7 +96,22 @@ struct TopBar: View {
 private struct TopPill: ViewModifier {
     @Environment(\.windowTheme) private var theme
     func body(content: Content) -> some View {
-        content.frame(height: 34).background(Capsule().fill(theme.tile)).background(Capsule().fill(theme.page.opacity(0.9)))
+        content.frame(height: 34).background(Capsule().fill(theme.tile))
+    }
+}
+
+private struct UndoPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Face(label: configuration.label, isPressed: configuration.isPressed) }
+
+    private struct Face<Label: View>: View {
+        @Environment(\.windowTheme) private var theme
+        let label: Label, isPressed: Bool
+        @State private var isOver = false
+        var body: some View {
+            label.background(Capsule().fill(isPressed ? theme.panelDown : isOver ? theme.panelOver : theme.panel))
+                .overlay(Capsule().strokeBorder(isPressed || isOver ? theme.hairOver : theme.edge, lineWidth: 0.75))
+                .contentShape(Capsule()).modifier(KeyboardLine(radius: 13)).onHover { isOver = $0 }
+        }
     }
 }
 
@@ -118,12 +132,10 @@ struct RoundTopButton: View {
     let title: String
     var body: some View {
         Button {} label: {
-            Image(systemName: icon).font(.system(size: 15)).foregroundStyle(theme.softText)
-                .frame(width: 34, height: 34).background(Circle().fill(theme.tile))
+            Image(systemName: icon).font(.system(size: 15)).foregroundStyle(theme.offText).frame(width: 34, height: 34)
         }
-        .buttonStyle(QuietPress())
+        .buttonStyle(Pressable(.quiet, radius: 17))
         .disabled(true)
-        .opacity(0.4)
         .help("\(title) isn’t ready yet")
         .accessibilityLabel(title)
     }
@@ -141,7 +153,7 @@ private struct MouseTab: View {
             Image(systemName: "computermouse.fill").font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(isOff ? theme.softText : theme.onAction)
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(isOff ? theme.well : theme.action))
+                .background { if isOff { Circle().strokeBorder(theme.softText, lineWidth: 1.5) } else { Circle().fill(theme.action) } }
             Text(name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text).lineLimit(1)
                 .frame(maxWidth: isTight ? 110 : 220, alignment: .leading).fixedSize(horizontal: !isTight, vertical: false)
             if isOff {
@@ -149,13 +161,16 @@ private struct MouseTab: View {
             } else if isAway {
                 Text("Asleep").font(.window12).foregroundStyle(theme.softText)
             } else if let battery {
-                if battery.isLow { Text("Battery low").font(.window12).foregroundStyle(theme.warning) }
+                if battery.isLow { Text("Battery low").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.warning) }
                 HStack(spacing: 4) {
                     Text(battery.text).font(.window12).monospacedDigit()
                     Image(systemName: symbol(battery)).font(.system(size: 13))
                 }
                 .fontWeight(battery.isLow ? .semibold : .regular)
-                .foregroundStyle(battery.isLow ? theme.warning : theme.softText)
+                .foregroundStyle(battery.isLow ? theme.onWarning : theme.softText)
+                .padding(.horizontal, battery.isLow ? 7 : 0)
+                .frame(height: battery.isLow ? 22 : nil)
+                .background { if battery.isLow { Capsule().fill(theme.warningFill) } }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Battery \(battery.text)\(battery.charging ? ", charging" : "")")
             }
@@ -164,9 +179,8 @@ private struct MouseTab: View {
         .padding(.leading, 5)
         .padding(.trailing, 12)
         .frame(height: 36)
-        .background(Capsule().fill(isPicked ? theme.tile : .clear))
-        .background(Capsule().fill(theme.page.opacity(0.9)))
-        .contentShape(Capsule())
+        // The mouse can stand behind it.
+        .background { if !isPicked { Capsule().fill(theme.page.opacity(0.92)) } }
     }
 
     private func symbol(_ b: DeviceLine.Battery) -> String {

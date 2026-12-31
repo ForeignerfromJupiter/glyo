@@ -41,7 +41,7 @@ struct MovesPage: View {
                     HStack(spacing: 7) { Image(systemName: "arrow.uturn.backward").font(.system(size: 11, weight: .semibold)); Text("No job for pressing and moving") }
                         .font(.window13).foregroundStyle(theme.softText)
                 }
-                .buttonStyle(QuietPress())
+                .buttonStyle(.bare)
             }
         }
     }
@@ -56,10 +56,8 @@ struct MovesPage: View {
             }
             .frame(width: 160, height: 100)
             .background(windowShape(11).fill(theme.flash.opacity(model.justChosen == place ? 1 : 0)))
-            .background(windowShape(11).fill(theme.panel))
-            .overlay(windowShape(11).strokeBorder(theme.hair, lineWidth: 1))
         }
-        .buttonStyle(QuietPress())
+        .buttonStyle(Pressable(.tile, radius: 11))
         .onHover { if $0 { model.restingMove = move.direction } else if model.restingMove == move.direction { model.restingMove = nil } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(move.how): \(move.what)")

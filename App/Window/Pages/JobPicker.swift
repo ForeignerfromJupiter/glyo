@@ -58,7 +58,7 @@ struct JobList: View {
             ScrollView {
                 LazyVStack(spacing: 3) {
                     ForEach(found, id: \.self) { action in
-                        Button { choose(action) } label: { FoundRow(action: action, isNow: action == now) }.buttonStyle(QuietPress())
+                        Button { choose(action) } label: { FoundRow(action: action, isNow: action == now) }.buttonStyle(Pressable(action == now ? .picked : .row))
                     }
                 }
             }
@@ -75,13 +75,13 @@ struct JobList: View {
                 Button { choose(.openApp(path: app.path)) } label: {
                     VStack(spacing: 4) {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().interpolation(.high).frame(width: 34, height: 34)
-                        Text(app.name).font(.system(size: 12, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.mark : theme.text).lineLimit(1)
+                        Text(app.name).font(.system(size: 12, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.onAction : theme.text).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 56)
-                    .background(windowShape(8).fill(isNow ? theme.softFill : .clear))
+                    .overlay(alignment: .topTrailing) { if isNow { Tick().padding(6) } }
                 }
-                .buttonStyle(QuietPress())
+                .buttonStyle(Pressable(isNow ? .picked : .row))
                 .accessibilityLabel("Open \(app.name)")
                 .accessibilityAddTraits(isNow ? .isSelected : [])
             }
@@ -94,7 +94,7 @@ struct JobList: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 56)
             }
-            .buttonStyle(QuietPress())
+            .buttonStyle(Pressable(.row))
             .accessibilityLabel("Open another app")
         }
         smallTitle("Used most")
@@ -107,13 +107,13 @@ struct JobList: View {
                         Image(systemName: group.symbol).font(.system(size: 12.5)).foregroundStyle(theme.softText).frame(width: 18)
                         Text(group.title).font(.window13).foregroundStyle(theme.text)
                         Spacer()
-                        if let now, holds(group, now) { Text(JobCatalog.title(now)).font(.window13).foregroundStyle(theme.mark).lineLimit(1) }
+                        if let now, holds(group, now) { WindowDot(byGlyo: true); Text(JobCatalog.title(now)).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.mark).lineLimit(1) }
                         Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.softText)
                     }
                     .padding(.horizontal, 8)
                     .frame(height: 25)
                 }
-                .buttonStyle(QuietPress())
+                .buttonStyle(Pressable(.row))
             }
         }
         if let without {
@@ -127,7 +127,7 @@ struct JobList: View {
                 .padding(.horizontal, 8)
                 .frame(height: 25)
             }
-            .buttonStyle(QuietPress())
+            .buttonStyle(Pressable(.row))
         }
     }
 
@@ -172,13 +172,12 @@ struct JobTiles: View {
                         Image(systemName: action.symbol).font(.system(size: 12)).foregroundStyle(isNow ? theme.onAction : theme.softText).frame(width: 18)
                         Text(JobCatalog.title(action)).font(.system(size: 13, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.onAction : theme.text).lineLimit(1)
                         Spacer(minLength: 2)
-                        if isNow { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.onAction) }
+                        if isNow { Tick() }
                     }
                     .padding(.horizontal, 9)
                     .frame(height: height)
-                    .background(windowShape(8).fill(isNow ? theme.action : theme.tile))
                 }
-                .buttonStyle(QuietPress())
+                .buttonStyle(Pressable(isNow ? .picked : .quiet))
                 .help(detail(action))
                 .accessibilityLabel(JobCatalog.title(action))
                 .accessibilityAddTraits(isNow ? .isSelected : [])
@@ -191,6 +190,7 @@ struct JobTiles: View {
 
 private struct FoundRow: View {
     @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
     let action: GlyoAction
     let isNow: Bool
 
@@ -202,17 +202,37 @@ private struct FoundRow: View {
                 Image(systemName: action.symbol).font(.system(size: 13)).foregroundStyle(isNow ? theme.onAction : theme.softText).frame(width: 26)
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(JobCatalog.title(action)).font(.window13Bold).foregroundStyle(isNow ? theme.onAction : theme.text)
+                Found(text: JobCatalog.title(action), letters: isNow ? "" : model.search).foregroundStyle(isNow ? theme.onAction : theme.text)
                 if case let .system(a) = action { Text(a.detail).font(.system(size: 11.5)).foregroundStyle(isNow ? theme.onActionSoft : theme.softText) }
             }
             .lineLimit(1)
             Spacer(minLength: 4)
-            if isNow { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.onAction) }
+            if isNow { Tick() }
         }
         .padding(.horizontal, 8)
         .frame(height: 38)
-        .background(windowShape(8).fill(isNow ? theme.action : .clear))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A line that was found, with the letters you typed marked.
+private struct Found: View {
+    @Environment(\.windowTheme) private var theme
+    let text: String, letters: String
+
+    var body: some View {
+        let typed = letters.trimmingCharacters(in: .whitespaces)
+        if !typed.isEmpty, let r = text.range(of: typed, options: [.caseInsensitive, .diacriticInsensitive]) {
+            HStack(spacing: 0) {
+                Text(text[..<r.lowerBound])
+                Text(text[r]).foregroundStyle(theme.onAction).background(RoundedRectangle(cornerRadius: 3).fill(theme.action))
+                    .overlay(alignment: .bottom) { if theme.strong { Rectangle().fill(theme.text).frame(height: 1.5) } }
+                Text(text[r.upperBound...])
+            }
+            .font(.window13Bold)
+        } else {
+            Text(text).font(.window13Bold)
+        }
     }
 }
 
@@ -237,7 +257,7 @@ struct WindowField: View {
         .padding(.vertical, isTall ? 8 : 0)
         .frame(minHeight: 28)
         .background(windowShape(8).fill(theme.tile))
-        .overlay { if focused { windowShape(8).strokeBorder(theme.actionLine, lineWidth: 1.5) } }
+        .overlay { if focused { windowShape(8).strokeBorder(theme.focus, lineWidth: 1.5) } }
         .onTapGesture { focused = true }
     }
 }

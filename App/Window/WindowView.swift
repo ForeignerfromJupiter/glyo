@@ -7,6 +7,7 @@ struct WindowView: View {
     let model: WindowModel
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var calm: Bool {
         #if DEBUG
@@ -17,11 +18,11 @@ struct WindowView: View {
     }
 
     var body: some View {
-        let theme = WindowTheme(dark: colorScheme == .dark), size = WindowSize.window
+        let theme = WindowTheme(dark: colorScheme == .dark, strong: contrast == .increased), size = WindowSize.window
         ZStack(alignment: .topLeading) {
             theme.page
             if let geometry = model.geometry {
-                MouseStage(geometry: geometry, theme: theme, scene: scene(geometry), select: model.go)
+                MouseStage(geometry: geometry, theme: theme, scene: scene(geometry, theme), select: model.go) { model.restingPart = $0 }
                     .frame(width: size.width, height: WindowSize.stage.height)
                     .accessibilityHidden(true)
                 HomeNames(geometry: geometry)
@@ -33,6 +34,7 @@ struct WindowView: View {
                     PageHolder(part: part)
                         .id("\(part.kind.rawValue) \(model.page)")
                         .transition(PageMove(from: calm ? 0 : model.slide, delay: calm ? 0 : model.slideDelay))
+                    PointedName(geometry: geometry)
                     NextControl(geometry: geometry)
                         .offset(x: 20, y: 602)
                         .transition(.opacity.animation(.easeOut(duration: 0.12)))
@@ -49,6 +51,8 @@ struct WindowView: View {
         .environment(\.windowTheme, theme)
         .environment(\.windowIsCalm, calm)
         .environment(model)
+        // The window draws its own line round what has the keyboard.
+        .focusEffectDisabled()
         .ignoresSafeArea()
         .onChange(of: model.live.lastPressed?.at) {
             // Only with the pointer over this window. Anywhere else the press is for the app you're in.
@@ -62,9 +66,9 @@ struct WindowView: View {
         return model.restingMove.map { .only($0) } ?? .all
     }
 
-    private func scene(_ geometry: MouseGeometry) -> MouseStage.Scene {
+    private func scene(_ geometry: MouseGeometry, _ theme: WindowTheme) -> MouseStage.Scene {
         MouseStage.Scene(
-            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(colorScheme == .dark)", open: model.open,
+            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(theme.dark)", open: model.open,
             filled: Set(geometry.parts.filter { model.summary($0).isFilled }.map(\.kind)),
             next: model.restingOn, pressed: model.pressedParts,
             numbered: Set((geometry.part(.sideButtons)?.buttons ?? []).filter { button in
@@ -72,6 +76,29 @@ struct WindowView: View {
             }.compactMap { Int($0.spot.dropFirst(4)) }),
             picked: geometry.part(.sideButtons)?.buttons.first { $0.number != nil && $0.number == model.pickedButton }?.spot,
             pulses: model.pulses, arrows: arrows, calm: calm)
+    }
+}
+
+/// The name of the part you point at, beside its dot. Beside the whole mouse every name is there already.
+private struct PointedName: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+    let geometry: MouseGeometry
+
+    var body: some View {
+        if let open = model.open, let kind = model.restingPart, kind != open, let part = geometry.part(kind), let dot = geometry.dots[kind] {
+            let spot = geometry.camera(for: open).point(dot), isRight = spot.x < 250
+            Text(PartSummary.title(of: part)).font(.window13Bold).foregroundStyle(theme.text).lineLimit(1)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(windowShape(8).fill(theme.panel))
+                .overlay(windowShape(8).strokeBorder(theme.edge, lineWidth: 0.75))
+                .fixedSize()
+                .frame(width: 0, height: 26, alignment: isRight ? .leading : .trailing)
+                .offset(x: spot.x + (isRight ? 20 : -20), y: spot.y - 13)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -160,9 +187,9 @@ struct PageColumn<Content: View>: View {
                             Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
                             Text(back.title).font(.window13Bold)
                         }
-                        .foregroundStyle(theme.mark)
+                        .foregroundStyle(theme.text)
                     }
-                    .buttonStyle(QuietPress())
+                    .buttonStyle(.bare)
                     .accessibilityLabel("Back to \(back.title)")
                 }
                 Text(title).font(.system(size: 26, weight: .bold)).foregroundStyle(theme.text).accessibilityAddTraits(.isHeader)

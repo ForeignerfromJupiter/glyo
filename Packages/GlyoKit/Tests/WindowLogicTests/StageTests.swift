@@ -160,3 +160,34 @@ private enum Art {
         #expect(up.curve(points: 40) == down.curve(points: 40))
     }
 }
+
+/// The line from a name to its part has another colour on the mouse than beside it.
+struct LineOnTheMouseTests {
+    private let mouse = CGRect(x: 100, y: 0, width: 100, height: 100)
+
+    @Test func theLineIsCutWhereTheMouseBegins() throws {
+        let cut = Stage.cut([CGPoint(x: 0, y: 50), CGPoint(x: 40, y: 50), CGPoint(x: 150, y: 50)]) { mouse.contains($0) }
+        #expect(cut.outside.count == 3 && cut.inside.count == 2)
+        #expect(abs(try #require(cut.outside.last).x - 100) < 0.1)
+        #expect(cut.outside.last == cut.inside.first)
+        #expect(cut.inside.last == CGPoint(x: 150, y: 50))
+    }
+
+    @Test func aBendOnTheMouseStaysInTheLine() {
+        let cut = Stage.cut([CGPoint(x: 50, y: 50), CGPoint(x: 150, y: 50), CGPoint(x: 150, y: 90)]) { mouse.contains($0) }
+        #expect(cut.inside.count == 3)
+        #expect(cut.inside[1] == CGPoint(x: 150, y: 50))
+    }
+
+    @Test func aLineThatNeverMeetsTheMouseIsAllOutside() {
+        let points = [CGPoint(x: 0, y: 200), CGPoint(x: 150, y: 200)]
+        let cut = Stage.cut(points) { mouse.contains($0) }
+        #expect(cut.outside == points && cut.inside.isEmpty)
+    }
+
+    @Test func aLineThatStartsOnTheMouseIsAllInside() {
+        let points = [CGPoint(x: 120, y: 20), CGPoint(x: 150, y: 50)]
+        let cut = Stage.cut(points) { mouse.contains($0) }
+        #expect(cut.inside == points && cut.outside.isEmpty)
+    }
+}

@@ -90,32 +90,33 @@ private struct SideButtonGrid: View {
     @ViewBuilder
     private func cell(_ button: MousePart.Button) -> some View {
         if let n = button.number {
-            Button { model.show(.button(n)) } label: { face(button) }.buttonStyle(QuietPress()).accessibilityElement(children: .combine)
+            Button { model.show(.button(n)) } label: { face(button) }.buttonStyle(Pressable(isPicked(button) ? .picked : .tile, radius: 11)).accessibilityElement(children: .combine)
         } else {
-            face(button).accessibilityElement(children: .combine)
+            face(button).background(windowShape(11).fill(theme.panel)).overlay(windowShape(11).strokeBorder(theme.hair, lineWidth: 1)).accessibilityElement(children: .combine)
         }
     }
 
+    /// The one that was pressed.
+    private func isPicked(_ button: MousePart.Button) -> Bool { button.number != nil && button.number == model.pickedButton }
+
     private func face(_ button: MousePart.Button) -> some View {
         let words = model.buttonWords, rows = button.number.map(words.rows) ?? [], jobs = rows.filter(\.byGlyo)
-        let isOn = !jobs.isEmpty && model.out == nil, isPicked = button.number != nil && button.number == model.pickedButton
+        let isOn = !jobs.isEmpty && model.out == nil, isPicked = isPicked(button)
         let what = jobs.count > 1 ? "\(jobs.count) jobs" : jobs.first?.what ?? rows.first?.what ?? "As the mouse came"
         return HStack(spacing: 10) {
-            Text(String(button.spot.dropFirst(4))).font(.system(size: 13, weight: .bold)).foregroundStyle(isOn ? theme.onAction : theme.softText)
+            Text(String(button.spot.dropFirst(4))).font(.system(size: 13, weight: .bold)).foregroundStyle(isPicked ? theme.action : isOn ? theme.onAction : theme.softText)
                 .frame(width: 28, height: 28)
-                .background(Circle().fill(isOn ? theme.action : .clear))
-                .overlay(Circle().strokeBorder(isOn ? .clear : theme.softText, lineWidth: 1.5))
-            Text(what).font(.system(size: 13, weight: isOn ? .semibold : .regular)).foregroundStyle(isOn ? theme.mark : theme.softText).lineLimit(1)
+                .background(Circle().fill(isPicked ? theme.onAction : isOn ? theme.action : .clear))
+                .overlay(Circle().strokeBorder(isOn || isPicked ? .clear : theme.softText, lineWidth: 1.5))
+            Text(what).font(.system(size: 13, weight: isOn || isPicked ? .semibold : .regular)).foregroundStyle(isPicked ? theme.onAction : isOn ? theme.mark : theme.softText).lineLimit(1)
             Spacer(minLength: 0)
             if button.number == nil {
                 Image(systemName: "lock.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.softText).accessibilityLabel("Can’t be changed")
             } else {
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.softText).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(isPicked ? theme.onAction : theme.softText).accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 12)
         .frame(height: 48)
-        .background(windowShape(11).fill(theme.panel))
-        .overlay(windowShape(11).strokeBorder(isPicked ? theme.actionLine : theme.hair, lineWidth: isPicked ? 2 : 1))
     }
 }

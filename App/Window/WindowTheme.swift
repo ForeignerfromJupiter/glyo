@@ -1,105 +1,217 @@
 import AppKit
 import SwiftUI
 
-/// Every colour of the main window, by the job it does, each with a light and a dark value. A new theme is this file:
-/// nothing else in `App/Window` names a colour.
+/// Every colour of the main window and of the menu bar menu, by the job it does, each with a light and a dark value. A new
+/// theme is this file: nothing else in `App/Window` or `App/MenuBar` names a colour.
 ///
-/// The mouse drawing itself is grey and comes from `MouseDiagram`; what lights up on it is `glow`.
+/// Five rules hold it together:
+/// 1. Orange fills and lights. In light it never writes: words and thin lines are ink, the black of the mouse.
+/// 2. What's on orange is ink, in light and dark.
+/// 3. Picked is orange, a tick and semibold, so it also reads without colour.
+/// 4. A line around something means the keyboard is there, and nothing else.
+/// 5. Red is only for a low battery.
+///
+/// The mouse is the same black drawing in both, so what's drawn on it has the same colours in both.
 struct WindowTheme: Equatable {
     let dark: Bool
+    /// Increase Contrast.
+    var strong = false
 
     // MARK: Glyo's colour
-    //
-    // One colour, but three tones, because one that's right for an area can be too weak as a line or a word: `action` for
-    // areas, `actionLine` for thin lines, `mark` for words and symbols.
 
-    /// The main thing to press, what's picked, and every filled circle: Glyo does this.
-    var action: Color { pick(Self.brand, Self.brand) }
-    /// Lights up what was just changed, once.
-    var flash: Color { pick(Self.brand.with(0.16), Self.brandLight.with(0.20)) }
-    /// Text and symbols on `action`.
-    var onAction: Color { pick(.white, .white) }
-    /// The weaker line of text on `action`.
-    var onActionSoft: Color { pick(.white(0.92), .white(0.92)) }
-    /// A soft area behind something that's Glyo's work.
-    var softFill: Color { pick(Self.brand.with(0.10), Tone(0.55, 0.52, 1, 0.20)) }
-    /// The thin edge round what's picked or has the keyboard, on `page` and `panel`.
-    var actionLine: Color { pick(Self.brand, Self.brand) }
-    /// The small filled dot before a word: Glyo does it.
-    var dotSmall: Color { pick(Self.brand, Self.brandLight) }
-    /// Words and symbols in Glyo's colour, readable on `page`, `panel` and `softFill`.
-    var mark: Color { pick(Self.brand, Self.brandLight) }
+    /// What's picked, the main button, a sign's circle, the filled part of a slider, a switch that's on.
+    var action: Color { Self.brand.color }
+    var actionOver: Color { Tone(0xFEC13E).color }
+    var actionDown: Color { Tone(0xFB9800).color }
+    var actionOff: Color { pick(0xD3D5DA, 0x3B3E44) }
+    /// Words, signs and the tick on it.
+    var onAction: Color { Self.ink.color }
+    /// The weaker line of text on it: the same ink, regular instead of semibold.
+    var onActionSoft: Color { Self.ink.color }
+    var onActionOff: Color { pick(0x55575E, 0xB4B6BC) }
+    /// The area under the little curve on a picked tile.
+    var onActionArea: Color { .white.opacity(0.5) }
+    /// Round everything orange, with Increase Contrast.
+    var actionEdge: Color? { strong && !dark ? Self.ink.color : nil }
+    var softFillEdge: Color? { strong ? pick(Self.ink, .white) : nil }
 
-    // MARK: On the drawing
+    /// Behind a word Glyo set.
+    var softFill: Color { pick(0xFFE6B0, 0x27292D) }
+    var softFillOver: Color { pick(0xFFD782, 0x2F3237) }
+    var softFillDown: Color { pick(0xFFC95A, 0x36393F) }
+    /// Words that say what Glyo does.
+    var mark: Color { pick(Self.ink, Self.brand) }
+    /// Lights up the line that was just changed, once.
+    var flash: Color { pick(Tone(0xFFE6B0), Self.brand.with(0.22)) }
+    /// The small filled dot, and what holds it on white.
+    var dotSmall: Color { action }
+    var dotSmallEdge: Color? { dark ? nil : Self.ink.color }
+    /// The line for the keyboard: 2 points, 2 points away from the thing.
+    var focus: Color { pick(Self.ink, Self.paper) }
 
-    /// The light on a part of the mouse: pressed, open, or where Next would go.
-    var glow: Color { pick(Self.brand, Self.brandLight) }
-    /// The four ways to move while a button is held.
-    var arrow: Color { pick(Self.brand, Self.brandLight) }
-    /// The line from a part to its name.
-    var line: Color { pick(Self.brand.with(0.55), Self.brandLight.with(0.55)) }
+    // MARK: On the mouse, and to it
+
+    /// The light on the part that's open or pressed.
+    var glow: Color { action }
+    /// From a part to its name, outside the mouse.
+    var line: Color { pick(Self.ink, Self.brand.with(0.60)) }
+    var lineOnMouse: Color { pick(Self.brand.with(0.85), Self.brand.with(0.60)) }
     /// The same for a part Glyo leaves as it came.
-    var lineSoft: Color { pick(.black(0.62 * 0.35), .white(0.66 * 0.35)) }
-    /// The dot of a part Glyo works on, and its edge.
+    var lineSoft: Color { pick(Tone(0x5A5C63).with(0.60), Self.silver.with(0.40)) }
+    var lineSoftOnMouse: Color { pick(Self.silver.with(0.60), Self.silver.with(0.40)) }
+    /// The dot of a part Glyo works on, and of the open part.
     var dot: Color { action }
-    var dotEdge: Color { onAction }
-    /// The dot of a part that's as it came, and its edge.
-    var dotHollow: Color { pick(.white, .grey(0.2)) }
-    /// Close up, the parts that aren't open.
-    var dotQuiet: Color { pick(.white, .white) }
-    var dotHollowEdge: Color { pick(.black(0.62), .white(0.66)) }
-    /// Your last flick.
+    var dotEdge: Color { Tone(0x0F1012).color }
+    /// A part as it came, and close up the parts that aren't open.
+    var dotHollow: Color { Tone(0x111214).color }
+    var dotHollowEdge: Color { Self.silver.color }
+    var onDotHollow: Color { Self.paper.color }
+    /// The part you point at, or where Next would go: its dot, the ring round it, and its shape.
+    var dotOverEdge: Color { action }
+    var dotOverRing: Color { Self.brand.with(0.45).color }
+    var partOver: Color { Self.brand.with(0.22).color }
+    var partOverEdge: Color { action }
+    /// The four ways to move while a button is held.
+    var arrow: Color { action }
+
+    // MARK: Your last flick
+
     var curve: Color { mark }
+    var curveWidth: Double { dark ? 2.25 : 1.75 }
+    /// Under it, from top to bottom.
+    var curveArea: [Color] { dark ? [Self.brand.with(0.38).color, Self.brand.with(0.04).color] : [action, action] }
 
     // MARK: Surfaces
 
+    /// Behind the mouse.
+    var page: Color { pick(0xF1F2F4, 0x111214) }
+    /// Behind the settings. In light it meets the mouse with a crisp edge; in dark the mouse fades into it.
+    var sheet: Color { pick(0xFFFFFF, 0x111214) }
+    var sheetEdge: Color? { dark ? nil : Tone(0xE0E1E5).color }
+    var hasCrispSheet: Bool { !dark }
     /// The bottom line.
-    var base: Color { pick(.white, .grey(0.135)) }
-    /// Behind the mouse and the settings.
-    var page: Color { pick(.grey(0.985), .grey(0.115)) }
+    var base: Color { pick(0xFFFFFF, 0x18191C) }
     /// Boxes, lists and floating buttons.
-    var panel: Color { pick(.white, .grey(0.215)) }
-    /// The small round pictures of a part: behind the mouse, and the mouse itself.
-    var picture: Color { pick(.grey(0.93), .grey(0.16)) }
-    var pictureBody: Color { pick(.grey(0.975), .grey(0.20)) }
-    /// Quiet buttons.
-    var tile: Color { pick(.black(0.05), .white(0.08)) }
-    /// The empty part of a slider or a switch.
-    var well: Color { pick(.black(0.08), .white(0.13)) }
-    var switchOff: Color { pick(.black(0.62 * 0.4), .white(0.66 * 0.4)) }
-    /// The knob of a slider or a switch.
-    var knob: Color { pick(.white, .white) }
-    var knobShadow: Color { pick(.black(0.28), .black(0.28)) }
-    /// Lines between things.
-    var hair: Color { pick(.black(0.09), .white(0.10)) }
-    /// Round something that floats.
-    var edge: Color { pick(.black(0.13), .white(0.18)) }
-    var shadow: Color { pick(.black(0.10), .black(0.30)) }
-    var listShadow: Color { pick(.black(0.24), .black(0.50)) }
+    var panel: Color { pick(0xFFFFFF, 0x18191C) }
+    var panelOver: Color { pick(0xF6F7F9, 0x202226) }
+    var panelDown: Color { pick(0xEBECF0, 0x27292D) }
+    /// Quiet buttons, and an app that isn't picked.
+    var tile: Color { pick(0xE6E7EA, 0x27292D) }
+    /// Also the row under the pointer in lists.
+    var tileOver: Color { pick(0xDADCE1, 0x2F3237) }
+    var tileDown: Color { pick(0xD2D5DA, 0x36393F) }
+    /// Over the Next half of its button: with the pointer, and pressed.
+    var nextOver: Color { pick(Self.ink.with(0.06), Self.paper.with(0.06)) }
+    var nextDown: Color { pick(Self.ink.with(0.13), Self.paper.with(0.13)) }
+    /// The empty part of a slider.
+    var well: Color { pick(Self.ink.with(0.13), Tone.white.with(0.15)) }
+    /// The filled part, greyed.
+    var barOff: Color { pick(0xB4B6BC, 0x5A5D64) }
+    /// The knob of a slider, and the line that holds it on orange.
+    var knob: Color { pick(Self.ink, .white) }
+    var knobEdge: Color? { dark ? nil : .white }
+    var knobShadow: Color { .black.opacity(0.28) }
+    /// Lines between things, and round boxes.
+    var hair: Color { strong ? pick(0x6E7076, 0x8A8C93) : pick(0xE0E1E5, 0x2B2D31) }
+    var hairOver: Color { strong ? hair : pick(0xA9ACB3, 0x5A5D64) }
+    /// Round what floats.
+    var edge: Color { strong ? pick(0x3A3C42, 0xB4B6BC) : pick(0xCDCFD4, 0x44464C) }
+    /// The small picture of a part in Next: always the black mouse.
+    var picture: Color { Tone(0x17181B).color }
+    var pictureBody: Color { Tone(0x17181B).color }
+    var pictureLine: Color { Self.silver.color }
+    /// The menu bar menu.
+    var menu: Color { pick(0xFFFFFF, 0x1D1E21) }
+    var shadow: Color { .black.opacity(dark ? 0.30 : 0.10) }
+    var listShadow: Color { .black.opacity(dark ? 0.50 : 0.24) }
 
     // MARK: Words
 
-    var text: Color { pick(.black(0.88), .white(0.94)) }
-    var softText: Color { pick(.black(0.62), .white(0.66)) }
-    var warning: Color { pick(Tone(0.76, 0.13, 0.10), Tone(1, 0.52, 0.46)) }
+    var text: Color { strong ? pick(0x000000, 0xFFFFFF) : pick(Self.ink, Self.paper) }
+    var softText: Color { strong ? pick(0x3A3C42, 0xD2D4D9) : pick(0x5A5C63, 0xA0A2A9) }
+    /// Greyed.
+    var offText: Color { pick(0x85878E, 0x7C7E85) }
 
-    // MARK: Glyo's colour itself
+    // MARK: Low battery, and something that needs you
 
-    private static let brand = Tone(0.353, 0.294, 0.941)
-    /// The same on dark, light enough to read.
-    private static let brandLight = Tone(0.68, 0.67, 1)
+    var warning: Color { pick(0xC8102E, 0xFF7088) }
+    /// The pill behind "12%".
+    var warningFill: Color { pick(0xD11536, 0xDE2445) }
+    var onWarning: Color { .white }
+    /// The "!". Not red, not orange.
+    var notice: Color { pick(Self.ink, Self.paper) }
+    var onNotice: Color { pick(.white, Tone(0x111214)) }
+
+    // MARK: Things you can press
+
+    enum Look: Equatable {
+        /// Orange, with a tick or as the main button.
+        case picked
+        /// A white tile with a fine edge.
+        case tile
+        /// A row in a white box that has an edge of its own.
+        case boxRow
+        /// A grey button, or an app that isn't picked.
+        case quiet
+        /// A line in a list: nothing until you point at it.
+        case row
+        /// A word in a sentence: Glyo set it, or it's as it came.
+        case glyosWord, ownWord
+        /// Only the words of it.
+        case bare
+    }
+
+    enum Touch { case rest, over, down, off }
+
+    func fill(_ look: Look, _ touch: Touch) -> Color {
+        switch (look, touch) {
+        case (.picked, .rest): action
+        case (.picked, .over): actionOver
+        case (.picked, .down): actionDown
+        case (.picked, .off): actionOff
+        case (.tile, .over), (.boxRow, .over): panelOver
+        case (.tile, .down), (.boxRow, .down): panelDown
+        case (.tile, _): panel
+        case (.quiet, .over), (.row, .over): tileOver
+        case (.quiet, .down), (.row, .down): tileDown
+        case (.quiet, _), (.glyosWord, .off): tile
+        case (.glyosWord, .rest): softFill
+        case (.glyosWord, .over): softFillOver
+        case (.glyosWord, .down): softFillDown
+        case (.ownWord, .over): pick(Tone(0xF6F7F9), Tone(0x2F3237))
+        case (.ownWord, .down): pick(Tone(0xEBECF0), Tone(0x36393F))
+        case (.ownWord, _): pick(Tone(0xFFFFFF), Tone(0x27292D))
+        case (.boxRow, _), (.row, _), (.bare, _): .clear
+        }
+    }
+
+    func edge(_ look: Look, _ touch: Touch) -> Color? {
+        switch look {
+        case .tile: touch == .over || touch == .down ? hairOver : hair
+        case .ownWord: dark ? (strong ? edge : nil) : touch == .over || touch == .down ? hairOver : edge
+        case .picked: touch == .off ? nil : actionEdge
+        case .glyosWord: touch == .off ? nil : softFillEdge
+        default: nil
+        }
+    }
+
+    // MARK: The tones themselves
+
+    private static let brand = Tone(0xFFB014), ink = Tone(0x121316), paper = Tone(0xF4F4F5), silver = Tone(0xA0A2A9)
 
     private func pick(_ light: Tone, _ night: Tone) -> Color { (dark ? night : light).color }
+    private func pick(_ light: Int, _ night: Int) -> Color { pick(Tone(light), Tone(night)) }
 }
 
 private struct Tone {
     var r, g, b, a: Double
-    init(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) { (self.r, self.g, self.b, self.a) = (r, g, b, a) }
-    static let white = Tone(1, 1, 1)
-    static func white(_ a: Double) -> Tone { Tone(1, 1, 1, a) }
-    static func black(_ a: Double) -> Tone { Tone(0, 0, 0, a) }
-    static func grey(_ w: Double) -> Tone { Tone(w, w, w) }
-    func with(_ a: Double) -> Tone { Tone(r, g, b, a) }
+    /// 0xFFB014.
+    init(_ hex: Int, _ a: Double = 1) {
+        (r, g, b) = (Double(hex >> 16 & 0xFF) / 255, Double(hex >> 8 & 0xFF) / 255, Double(hex & 0xFF) / 255)
+        self.a = a
+    }
+    static let white = Tone(0xFFFFFF)
+    func with(_ a: Double) -> Tone { var t = self; t.a = a; return t }
     var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: a) }
 }
 

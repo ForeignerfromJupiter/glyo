@@ -30,11 +30,14 @@ struct MouseStage: NSViewRepresentable {
     let theme: WindowTheme
     let scene: Scene
     let select: (MousePart.Kind) -> Void
+    /// The part under the pointer.
+    let point: (MousePart.Kind?) -> Void
 
     func makeNSView(context: Context) -> MouseStageView { MouseStageView() }
 
     func updateNSView(_ view: MouseStageView, context: Context) {
         view.select = select
+        view.point = point
         view.show(scene, geometry: geometry, theme: theme)
     }
 
@@ -45,6 +48,7 @@ struct MouseStage: NSViewRepresentable {
 /// moves. A new place takes over halfway, at the speed the drawing has.
 final class MouseStageView: NSView {
     var select: (MousePart.Kind) -> Void = { _ in }
+    var point: (MousePart.Kind?) -> Void = { _ in }
     /// For measuring: called for every frame with the time it's meant for and the time spent on it.
     var onFrame: ((CFTimeInterval, CFTimeInterval) -> Void)?
 
@@ -63,11 +67,17 @@ final class MouseStageView: NSView {
 
     private let mouse = CALayer()
     private var glows: [MousePictures.Light: CALayer] = [:]
-    private let homeLines = CAShapeLayer(), homeLinesSoft = CAShapeLayer()
+    /// Beside the mouse, and over it.
+    private let homeLines = CAShapeLayer(), homeLinesSoft = CAShapeLayer(), homeLinesOn = CAShapeLayer(), homeLinesSoftOn = CAShapeLayer()
     private var dots: [MousePart.Kind: CALayer] = [:]
     private var numbers: [(center: CGPoint, layer: CATextLayer)] = []
-    private let rightFade = CAGradientLayer(), rightCover = CALayer(), topFade = CAGradientLayer()
-    private let line = CAShapeLayer(), dot = CALayer(), halo = CALayer()
+    private let rightFade = CAGradientLayer(), rightCover = CALayer(), sheetEdge = CALayer(), topFade = CAGradientLayer()
+    private let line = CAShapeLayer(), lineOn = CAShapeLayer(), dot = CALayer(), halo = CALayer(), overDot = CALayer()
+    /// The shape of the part you point at.
+    private let over = CAShapeLayer()
+    /// The outline of the mouse, in the drawing's units.
+    private var silhouette: CGPath?
+    private var pointed: MousePart.Kind?
     private let arrows = CALayer()
     private var arrow: [MoveDirection: CAShapeLayer] = [:]
 
@@ -85,11 +95,19 @@ final class MouseStageView: NSView {
         topFade.startPoint = CGPoint(x: 0.5, y: 0)
         topFade.endPoint = CGPoint(x: 0.5, y: 1)
         topFade.locations = [0.075, 0.17]
-        for shape in [homeLines, homeLinesSoft, line] { shape.fillColor = nil; shape.lineWidth = 1 }
-        line.lineWidth = 1.25
+        for shape in lines { shape.fillColor = nil; shape.lineWidth = 1 }
+        for shape in [line, lineOn] { shape.lineWidth = 1.25 }
+        // The hollow dot with its edge covers the one that's there, and the ring goes round it.
+        halo.bounds = CGRect(x: 0, y: 0, width: 23, height: 23)
+        halo.cornerRadius = 11.5
         halo.borderWidth = 4
-        halo.opacity = 0
-        for l in [mouse, homeLinesSoft, homeLines, rightFade, rightCover, topFade, halo, line, arrows, dot] as [CALayer] { root.addSublayer(l) }
+        overDot.frame = CGRect(x: 4, y: 4, width: 15, height: 15)
+        overDot.cornerRadius = 7.5
+        overDot.borderWidth = 2
+        halo.addSublayer(overDot)
+        for l in [halo, over] { l.opacity = 0 }
+        mouse.addSublayer(over)
+        for l in [mouse, homeLinesSoft, homeLinesSoftOn, homeLines, homeLinesOn, halo, rightFade, rightCover, sheetEdge, topFade, line, lineOn, arrows, dot] as [CALayer] { root.addSublayer(l) }
         for d in MoveDirection.allCases {
             let l = CAShapeLayer(), path = CGMutablePath()
             // Points up; turned into its own direction below.
@@ -108,6 +126,9 @@ final class MouseStageView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    private var homes: [CAShapeLayer] { [homeLines, homeLinesSoft, homeLinesOn, homeLinesSoftOn] }
+    private var lines: [CAShapeLayer] { homes + [line, lineOn] }
 
     override var isFlipped: Bool { true }
     override var intrinsicContentSize: NSSize { WindowSize.stage }
@@ -173,18 +194,19 @@ final class MouseStageView: NSView {
             l.contents = glow.image
             l.frame = CGRect(x: glow.frame.minX * k, y: glow.frame.minY * k, width: glow.frame.width * k, height: glow.frame.height * k)
             l.opacity = 0
-            mouse.addSublayer(l)
+            mouse.insertSublayer(l, below: over)
             return l
         }
+        silhouette = geometry.layout.art.silhouette.cgPath
         dots = [:]
         for part in geometry.parts where geometry.dots[part.kind] != nil {
             let l = CALayer(), own = CALayer(), quiet = CALayer()
-            quiet.backgroundColor = theme.dotQuiet.cg
+            quiet.backgroundColor = theme.dotHollow.cg
             quiet.borderColor = theme.dotHollowEdge.cg
             quiet.borderWidth = 1.5
             l.addSublayer(own)
             l.addSublayer(quiet)
-            root.insertSublayer(l, below: rightFade)
+            root.insertSublayer(l, below: halo)
             dots[part.kind] = l
         }
         // Every side button has its number on it, once you're close.
@@ -201,41 +223,57 @@ final class MouseStageView: NSView {
             l.borderWidth = 1.5
             // The text sits in the middle of its circle.
             l.bounds.origin.y = -5
-            root.insertSublayer(l, below: rightFade)
+            root.insertSublayer(l, below: halo)
             return (CGPoint(x: rect.midX, y: rect.midY), l)
         }
-        let stage = WindowSize.stage, column = WindowSize.column
+        let stage = WindowSize.stage, column = WindowSize.column, crisp = theme.hasCrispSheet, sheet = crisp ? WindowSize.sheet : column - 0.5
         rightFade.frame = CGRect(x: 0, y: 0, width: column, height: stage.height)
-        rightCover.frame = CGRect(x: column - 0.5, y: 0, width: stage.width - column + 0.5, height: stage.height)
+        for l in [rightFade, topFade] { l.isHidden = crisp }
+        rightCover.frame = CGRect(x: sheet, y: 0, width: stage.width - sheet, height: stage.height)
+        sheetEdge.frame = CGRect(x: sheet - 1, y: 0, width: 1, height: stage.height)
+        sheetEdge.backgroundColor = theme.sheetEdge?.cg
+        sheetEdge.isHidden = theme.sheetEdge == nil
         topFade.frame = CGRect(x: 0, y: 0, width: column, height: stage.height)
         let page = theme.page, clear = page.opacity(0)
         rightFade.colors = [clear.cg, page.cg]
-        rightCover.backgroundColor = page.cg
+        rightCover.backgroundColor = theme.sheet.cg
         topFade.colors = [page.cg, clear.cg]
         homeLines.strokeColor = theme.line.cg
         homeLinesSoft.strokeColor = theme.lineSoft.cg
+        homeLinesOn.strokeColor = theme.lineOnMouse.cg
+        homeLinesSoftOn.strokeColor = theme.lineSoftOnMouse.cg
         line.strokeColor = theme.line.cg
+        lineOn.strokeColor = theme.lineOnMouse.cg
         dot.backgroundColor = theme.dot.cg
         dot.borderColor = theme.dotEdge.cg
-        halo.borderColor = theme.glow.opacity(0.35).cg
+        halo.borderColor = theme.dotOverRing.cg
+        overDot.backgroundColor = theme.dotHollow.cg
+        overDot.borderColor = theme.dotOverEdge.cg
+        over.fillColor = theme.partOver.cg
+        over.strokeColor = theme.partOverEdge.cg
         for l in arrow.values { l.strokeColor = theme.arrow.cg; l.contentsScale = scale }
         for l in dots.values { l.contentsScale = scale }
-        for shape in [homeLines, homeLinesSoft, line] { shape.contentsScale = scale }
+        for shape in lines + [over] { shape.contentsScale = scale }
     }
 
     private func styleDots() {
         guard let geometry, let scene else { return }
-        let on = CGMutablePath(), off = CGMutablePath()
+        let paths = homes.map { _ in CGMutablePath() }
         for label in geometry.labels {
             guard let (points, l) = homeLine(label.kind).flatMap({ p in dots[label.kind]?.sublayers?.first.map { (p, $0) } }) else { continue }
             let filled = scene.filled.contains(label.kind)
-            (filled ? on : off).addLines(between: points)
+            let cut = Stage.cut(points) { isOnMouse($0, .home) }
+            paths[filled ? 0 : 1].addLines(between: cut.outside)
+            paths[filled ? 2 : 3].addLines(between: cut.inside)
             l.backgroundColor = filled ? theme.dot.cg : theme.dotHollow.cg
             l.borderColor = filled ? theme.dotEdge.cg : theme.dotHollowEdge.cg
-            l.borderWidth = filled ? 2 : 1.5
+            l.borderWidth = 1.5
         }
-        homeLines.path = on
-        homeLinesSoft.path = off
+        for (l, path) in zip(homes, paths) { l.path = path }
+    }
+
+    private func isOnMouse(_ p: CGPoint, _ at: StageCamera) -> Bool {
+        silhouette?.contains(CGPoint(x: (p.x - at.x) / at.scale, y: (p.y - at.y) / at.scale)) ?? false
     }
 
     private func styleNumbers() {
@@ -244,7 +282,7 @@ final class MouseStageView: NSView {
             let on = scene.numbered.contains(Int(n.layer.string as? String ?? "") ?? 0)
             n.layer.backgroundColor = on ? theme.dot.cg : theme.dotHollow.cg
             n.layer.borderColor = on ? theme.dotEdge.cg : theme.dotHollowEdge.cg
-            n.layer.foregroundColor = on ? theme.onAction.cg : theme.text.cg
+            n.layer.foregroundColor = on ? theme.onAction.cg : theme.onDotHollow.cg
         }
     }
 
@@ -284,7 +322,7 @@ final class MouseStageView: NSView {
             camera.target = target
         }
         let home = next.open == nil
-        for l in [homeLines, homeLinesSoft] { fade(l, to: home ? 1 : 0, in: home ? 0.18 : 0.09, after: home ? 0.1 : 0, calm: next.calm) }
+        for l in homes { fade(l, to: home ? 1 : 0, in: home ? 0.18 : 0.09, after: home ? 0.1 : 0, calm: next.calm) }
         place(seconds: 0)
         if !(camera.isResting && lead.isResting) { start() }
     }
@@ -297,12 +335,19 @@ final class MouseStageView: NSView {
                 if l.opacity != 0 { fade(l, to: 0, in: 0.12, after: 0, calm: calm) }
                 continue
             }
-            let strength: Float = scene.pressed.contains(kind) ? 1.6 : scene.open == kind ? 1 : scene.next == kind ? 0.42 : 0
+            let strength: Float = scene.pressed.contains(kind) ? 1.6 : scene.open == kind ? 1 : 0
             let now = min(strength, 1)
             if l.opacity != now { fade(l, to: now, in: 0.12, after: 0, calm: calm) }
         }
-        let next = scene.next.flatMap { geometry?.dots[$0] }
-        fade(halo, to: next == nil || scene.open == nil ? 0 : 1, in: 0.12, after: 0, calm: calm)
+        // Where you point, or where Next goes: its shape gets an edge and its dot a ring.
+        let next = scene.next == scene.open ? nil : scene.next, spot = next.flatMap { geometry?.dots[$0] }
+        if let geometry, let next, spot != nil, old?.next != next || over.path == nil {
+            let shape = CGMutablePath(), spots = geometry.part(next)?.spots ?? []
+            for h in geometry.layout.hotspots where spots.contains(h.id) { shape.addPath(h.path.cgPath) }
+            var k = CGAffineTransform(scaleX: StageCamera.closest, y: StageCamera.closest)
+            over.path = shape.copy(using: &k)
+        }
+        for l in [halo, over] { fade(l, to: spot == nil ? 0 : 1, in: 0.12, after: 0, calm: calm) }
         place(seconds: 0)
     }
 
@@ -394,13 +439,13 @@ final class MouseStageView: NSView {
         let v = camera.value, at = StageCamera(scale: v.x, x: v.y, y: v.z), near = min(max(v.w, 0), 1)
         let k = at.scale / StageCamera.closest
         mouse.transform = CATransform3DMakeAffineTransform(CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: at.x, ty: at.y))
-        for l in [rightFade, rightCover, topFade] as [CALayer] { l.opacity = Float(near) }
+        for l in [rightFade, rightCover, sheetEdge, topFade] as [CALayer] { l.opacity = Float(near) }
 
         // On the way back the dot and the line come along until the whole mouse stands still.
         let shown = scene.open ?? (camera.isResting ? nil : lineFrom), numbered = shown == .sideButtons
         for (kind, l) in dots {
             guard let spot = geometry.dots[kind] else { continue }
-            let size = 12 + 3 * near
+            let size = 13.0
             l.bounds = CGRect(x: 0, y: 0, width: size, height: size)
             // Close up only the open part has colour: the others are just places to go.
             for (face, opacity) in zip(l.sublayers ?? [], [1 - near, near]) {
@@ -417,9 +462,8 @@ final class MouseStageView: NSView {
             n.layer.opacity = numbered ? Float(near) : 0
         }
         if let next = scene.next, let spot = geometry.dots[next] {
-            halo.bounds = CGRect(x: 0, y: 0, width: 22, height: 22)
-            halo.cornerRadius = 11
             halo.position = at.point(spot)
+            over.lineWidth = 1.75 / k
         }
 
         // Out of the open part's dot, or out of the number of one side button.
@@ -428,22 +472,27 @@ final class MouseStageView: NSView {
 
         let drawn = shown.map { geometry.dots[$0] != nil } ?? false
         dot.isHidden = !drawn || numbered
-        line.isHidden = !drawn || numbered
+        for l in [line, lineOn] { l.isHidden = !drawn || numbered }
         // On the way back it hands over to the line of the whole mouse, so there are never two.
-        line.opacity = scene.open == nil ? Float(min(near * 2.5, 1)) : 1
+        for l in [line, lineOn] { l.opacity = scene.open == nil ? Float(min(near * 2.5, 1)) : 1 }
         guard drawn else { return }
-        let q = at.point(CGPoint(x: lead.value.x, y: lead.value.y)), size = 12 + 4 * near
+        let q = at.point(CGPoint(x: lead.value.x, y: lead.value.y)), size = 13 + 4 * near
         dot.bounds = CGRect(x: 0, y: 0, width: size, height: size)
         dot.cornerRadius = size / 2
-        dot.borderWidth = 2 + 0.5 * near
+        dot.borderWidth = 1.5
         dot.position = q
         // One end on the dot, the other goes from the part's name to the title of its settings.
         let title = CGPoint(x: WindowSize.column - 14, y: 96), bend = CGPoint(x: 404, y: 96)
         let from = lineFrom.flatMap(homeLine) ?? [title, bend, q]
         func between(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * near, y: a.y + (b.y - a.y) * near) }
-        let path = CGMutablePath()
-        path.addLines(between: [q, between(from[1], bend), between(from[0], title)])
-        line.path = path
+        // Under the sheet there's no mouse to be on.
+        let edge = theme.hasCrispSheet && near > 0.5 ? WindowSize.sheet : .infinity
+        let cut = Stage.cut([between(from[0], title), between(from[1], bend), q]) { $0.x < edge && isOnMouse($0, at) }
+        for (l, points) in [(line, cut.outside), (lineOn, cut.inside)] {
+            let path = CGMutablePath()
+            path.addLines(between: points)
+            l.path = path
+        }
     }
 
     // MARK: Clicking a part
@@ -455,10 +504,25 @@ final class MouseStageView: NSView {
         select(kind)
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) { rest(on: part(at: convert(event.locationInWindow, from: nil))) }
+    override func mouseExited(with event: NSEvent) { rest(on: nil) }
+
+    private func rest(on part: MousePart.Kind?) {
+        guard part != pointed else { return }
+        pointed = part
+        point(part)
+    }
+
     private func part(at point: CGPoint) -> MousePart.Kind? {
         guard let geometry, let scene else { return nil }
         // Close up, the drawing ends where the settings begin.
-        if scene.open != nil, point.x > WindowSize.column * 0.9 { return nil }
+        if scene.open != nil, point.x > (theme.hasCrispSheet ? WindowSize.sheet : WindowSize.column * 0.9) { return nil }
         let v = camera.value
         return geometry.part(at: CGPoint(x: (point.x - v.y) / v.x, y: (point.y - v.z) / v.x))
     }

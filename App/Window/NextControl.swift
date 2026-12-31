@@ -23,9 +23,8 @@ struct NextControl: View {
                 .fixedSize()
                 .padding(.horizontal, 13)
                 .frame(height: 32)
-                .modifier(FloatingPill())
             }
-            .buttonStyle(QuietPress())
+            .buttonStyle(FloatingPress())
             .help("Esc")
             nextAndPrevious.offset(x: 176)
         }
@@ -43,7 +42,7 @@ struct NextControl: View {
                         Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.text)
                             .frame(width: 34, height: 40).contentShape(Rectangle())
                     }
-                    .buttonStyle(QuietPress())
+                    .buttonStyle(NextPress(isOver: overPrevious))
                     .onHover { rest($0, -1) }
                     .help("←")
                     .accessibilityLabel("Previous: \(previous.name)")
@@ -51,7 +50,7 @@ struct NextControl: View {
                 }
                 Button(action: model.next) {
                     HStack(spacing: 0) {
-                        PartPicture(geometry: geometry, part: next, isLit: overNext).modifier(PressSmaller()).padding(.trailing, 8)
+                        PartPicture(geometry: geometry, part: next).modifier(PressSmaller()).padding(.trailing, 8)
                         VStack(alignment: .leading, spacing: 0) {
                             Text("Next").font(.system(size: 11)).foregroundStyle(theme.softText)
                             Text(next.name).font(.window13Bold).foregroundStyle(theme.text).lineLimit(1)
@@ -65,10 +64,9 @@ struct NextControl: View {
                     .padding(.trailing, 11)
                     .frame(maxWidth: .infinity)
                     .frame(height: 40)
-                    .background(overNext ? theme.tile : .clear)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(NextPress())
+                .buttonStyle(NextPress(isOver: overNext))
                 .onHover { rest($0, 1) }
                 .help("→")
                 .accessibilityLabel("Next: \(next.name)")
@@ -80,7 +78,7 @@ struct NextControl: View {
             .overlay(alignment: .topLeading) {
                 if overPrevious, both {
                     HStack(spacing: 8) {
-                        PartPicture(geometry: geometry, part: previous, size: 26, isLit: true)
+                        PartPicture(geometry: geometry, part: previous, size: 26)
                         Text(previous.name).font(.window13Bold).foregroundStyle(theme.text).fixedSize()
                     }
                     .padding(.leading, 5)
@@ -109,9 +107,34 @@ private extension EnvironmentValues {
     }
 }
 
+/// One half of the button: a little darker under the pointer, and more when it's pressed.
 private struct NextPress: ButtonStyle {
+    let isOver: Bool
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.environment(\.isNextPressed, configuration.isPressed)
+        Face(label: configuration.label, isPressed: configuration.isPressed, isOver: isOver).environment(\.isNextPressed, configuration.isPressed)
+    }
+
+    private struct Face<Label: View>: View {
+        @Environment(\.windowTheme) private var theme
+        let label: Label, isPressed: Bool, isOver: Bool
+        var body: some View {
+            label.background(isPressed ? theme.nextDown : isOver ? theme.nextOver : .clear).modifier(KeyboardLine(radius: 18, gap: -4))
+        }
+    }
+}
+
+/// A button that floats over the mouse.
+private struct FloatingPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Face(label: configuration.label, isPressed: configuration.isPressed) }
+
+    private struct Face<Label: View>: View {
+        @Environment(\.windowTheme) private var theme
+        let label: Label, isPressed: Bool
+        @State private var isOver = false
+        var body: some View {
+            label.background(Capsule().fill(isPressed ? theme.nextDown : isOver ? theme.nextOver : .clear)).modifier(FloatingPill())
+                .modifier(KeyboardLine(radius: 16)).onHover { isOver = $0 }
+        }
     }
 }
 

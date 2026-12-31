@@ -66,10 +66,10 @@ private struct RecordKeys: View {
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 96)
-                .background(windowShape(11).fill(isRecording ? theme.softFill : theme.panel))
-                .overlay(windowShape(11).strokeBorder(isRecording ? theme.actionLine : theme.hair, lineWidth: isRecording ? 1.5 : 1))
+                // While it listens the keyboard is here.
+                .overlay { if isRecording { windowShape(11).strokeBorder(theme.focus, lineWidth: 1.5) } }
             }
-            .buttonStyle(QuietPress())
+            .buttonStyle(Pressable(isRecording ? .glyosWord : .tile, radius: 11))
             .accessibilityHint("Then press the keys of the shortcut")
             Text("Glyo presses these keys for you, in the app that’s in front.").font(.window13).foregroundStyle(theme.softText)
             PushButton(title: "Use These Keys", isMain: true) { if let keys { choose(.keyboardShortcut(keys)) } }.disabled(keys == nil || isRecording)
@@ -158,7 +158,7 @@ private struct PickMenuCommand: View {
                 ScrollView {
                     LazyVStack(spacing: 2) {
                         ForEach(shown) { item in
-                            Button { use(item) } label: { row(item) }.buttonStyle(QuietPress())
+                            Button { use(item) } label: { row(item) }.buttonStyle(Pressable(isNow(item) ? .picked : .row, radius: 7))
                         }
                     }
                     .padding(8)
@@ -173,18 +173,22 @@ private struct PickMenuCommand: View {
         Text(text).font(.window13).foregroundStyle(theme.softText).multilineTextAlignment(.center).frame(maxWidth: 340).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func isNow(_ item: MenuNode) -> Bool {
+        if case let .menuCommand(c)? = now { c.path == item.path && (c.app == nil || c.app == app?.bundleIdentifier) } else { false }
+    }
+
     private func row(_ item: MenuNode) -> some View {
-        let isNow: Bool = if case let .menuCommand(c)? = now { c.path == item.path && (c.app == nil || c.app == app?.bundleIdentifier) } else { false }
+        let isNow = isNow(item)
         return HStack(spacing: 8) {
             Text(item.title).font(.system(size: 13, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.onAction : theme.text)
             Text(item.path.dropLast().joined(separator: ", ")).font(.window12).foregroundStyle(isNow ? theme.onActionSoft : theme.softText)
             Spacer(minLength: 4)
             if let keys = item.shortcut { Text(keys).font(.window12).foregroundStyle(isNow ? theme.onActionSoft : theme.softText) }
+            if isNow { Tick() }
         }
         .lineLimit(1)
         .padding(.horizontal, 8)
         .frame(height: 27)
-        .background(windowShape(7).fill(isNow ? theme.action : .clear))
         .accessibilityElement(children: .combine)
     }
 
@@ -289,12 +293,14 @@ struct PillChoice: View {
             ForEach(Array(choices.enumerated()), id: \.offset) { i, title in
                 let isPicked = i == picked
                 Button { choose(i) } label: {
-                    Text(title).font(.system(size: 13, weight: isPicked ? .semibold : .medium)).foregroundStyle(isPicked ? theme.onAction : theme.text)
+                    HStack(spacing: 6) {
+                        if isPicked { Tick() }
+                        Text(title).font(.system(size: 13, weight: isPicked ? .semibold : .medium)).foregroundStyle(isPicked ? theme.onAction : theme.text)
+                    }
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
-                        .background(windowShape(7).fill(isPicked ? theme.action : .clear))
                 }
-                .buttonStyle(QuietPress())
+                .buttonStyle(Pressable(isPicked ? .picked : .row, radius: 7))
                 .accessibilityAddTraits(isPicked ? .isSelected : [])
             }
         }

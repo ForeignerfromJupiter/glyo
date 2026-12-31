@@ -61,6 +61,24 @@ public enum Stage {
         return CGPoint(x: body.midX, y: body.midY)
     }
 
+    /// A line that ends on the mouse, cut where it first meets it. Walks in small steps, then finds the edge exactly.
+    public static func cut(_ points: [CGPoint], isInside: (CGPoint) -> Bool) -> (outside: [CGPoint], inside: [CGPoint]) {
+        guard let first = points.first else { return ([], []) }
+        if isInside(first) { return ([], points) }
+        for i in 1..<max(points.count, 1) {
+            let a = points[i - 1], b = points[i], steps = max(Int(hypot(b.x - a.x, b.y - a.y) / 5), 1)
+            func at(_ t: Double) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
+            guard let step = (1...steps).first(where: { isInside(at(Double($0) / Double(steps))) }) else { continue }
+            var out = Double(step - 1) / Double(steps), into = Double(step) / Double(steps)
+            for _ in 0..<8 {
+                let middle = (out + into) / 2
+                if isInside(at(middle)) { into = middle } else { out = middle }
+            }
+            return (Array(points[..<i]) + [at(into)], [at(into)] + points[i...])
+        }
+        return (points, [])
+    }
+
     /// The first and last row a name may stand in. On the right, the ring has the row below.
     private static let top = 142.0, bottomLeft = 542.0, bottomRight = 442.0
     public static let ringRow = 542.0

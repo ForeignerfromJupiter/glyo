@@ -25,7 +25,7 @@ struct PointerPage: View {
             if words.feel == .steady { steady(words) }
             if words.dpi != nil { sensorBox(words) }
             if let note = words.noSensorNote { NoteBox(icon: "computermouse", text: note) }
-            if let problem = model.mouseProblem { NoteBox(icon: "exclamationmark.triangle", text: problem) }
+            if let problem = model.mouseProblem { NoteBox(text: problem) }
             if let reports = words.reports {
                 VStack(alignment: .leading, spacing: 6) {
                     SentenceView(sentence: reports)
@@ -56,10 +56,9 @@ struct PointerPage: View {
                     .frame(height: 32, alignment: .top).padding(.bottom, 8)
             }
             .frame(maxWidth: .infinity)
-            .background(windowShape(11).fill(isOn ? theme.action : theme.panel))
-            .overlay(windowShape(11).strokeBorder(isOn ? .clear : theme.hair, lineWidth: 1))
+            .overlay(alignment: .topTrailing) { if isOn { Tick().padding(8) } }
         }
-        .buttonStyle(QuietPress())
+        .buttonStyle(Pressable(isOn ? .picked : .tile, radius: 11))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(detail.replacingOccurrences(of: "\n", with: " "))
@@ -91,7 +90,7 @@ struct PointerPage: View {
             if words.pointsToSensor {
                 WindowHair()
                 HStack(spacing: 8) {
-                    Image(systemName: "arrow.down").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.mark).accessibilityHidden(true)
+                    Image(systemName: "arrow.down").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.text).accessibilityHidden(true)
                     Text("That’s the top. To go faster, raise the sensor speed below.").font(.window13).foregroundStyle(theme.softText)
                     Spacer(minLength: 0)
                 }
@@ -140,13 +139,19 @@ private struct ReachPicture: View {
     }
 }
 
-/// Something to know, in a quiet box.
+/// Something to know, in a quiet box. Without a picture of its own it needs you: a black "!", not a red one.
 struct NoteBox: View {
     @Environment(\.windowTheme) private var theme
-    let icon: String, text: String
+    var icon: String?
+    let text: String
     var body: some View {
         HStack(spacing: 11) {
-            Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.softText).frame(width: 20).accessibilityHidden(true)
+            if let icon {
+                Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.softText).frame(width: 20).accessibilityHidden(true)
+            } else {
+                Image(systemName: "exclamationmark").font(.system(size: 12, weight: .heavy)).foregroundStyle(theme.onNotice)
+                    .frame(width: 24, height: 24).background(Circle().fill(theme.notice)).accessibilityLabel("Needs you")
+            }
             Text(text).font(.window13).lineSpacing(2).foregroundStyle(theme.text).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
