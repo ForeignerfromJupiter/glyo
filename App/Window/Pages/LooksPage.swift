@@ -12,7 +12,7 @@ struct LooksPage: View {
 
     var body: some View {
         let words = model.lookWords
-        PageColumn(back: ("Pointer", model.back), title: "How it looks", detail: "Pick one and move the mouse. It’s on your pointer at once.", gap: 20) {
+        PageColumn(back: ("Pointer", model.back), title: "How it looks", detail: words.detail, gap: 20) {
             VStack(alignment: .leading, spacing: 10) {
                 GroupHeading(title: "The arrow", place: .everyMouse)
                 arrows(words)

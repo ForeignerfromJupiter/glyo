@@ -41,7 +41,12 @@ struct TopBar: View {
             ForEach(MouseRow.narrowing(count: list.count, picked: list.firstIndex { $0.id == model.device?.id }), id: \.self) { row in
                 HStack(spacing: 4) {
                     ForEach(row.shown, id: \.self) { i in tab(list[i], lines[list[i].id]?.battery, isOff: off.contains(list[i].id), row.names) }
-                    if row.hidden > 0 { more(row.hidden) }
+                    if row.hidden > 0 {
+                        let isLow = list.indices.contains { i in
+                            !row.shown.contains(i) && !off.contains(list[i].id) && list[i].isOnline && lines[list[i].id]?.battery?.isLow == true
+                        }
+                        more(row.hidden, isLow: isLow)
+                    }
                 }
             }
         }
@@ -61,7 +66,7 @@ struct TopBar: View {
             .anchorPreference(key: PopupFrameKey.self, value: .bounds) { isPicked && model.popup?.isAtTheName == true ? $0 : nil }
     }
 
-    private func more(_ count: Int) -> some View {
+    private func more(_ count: Int, isLow: Bool) -> some View {
         Button { model.toggle(.moreMice) } label: {
             HStack(spacing: 6) {
                 Text("\(count) more").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text)
@@ -71,9 +76,12 @@ struct TopBar: View {
             .padding(.horizontal, 12)
             .frame(height: 36)
             .background { Capsule(style: .circular).fill(theme.page) }
+            .overlay(alignment: .topTrailing) {
+                if isLow { Circle().fill(theme.warningFill).frame(width: 10, height: 10).overlay(Circle().strokeBorder(theme.page, lineWidth: 1.5)).offset(x: -3, y: 3) }
+            }
         }
         .buttonStyle(Pressable(.row, radius: 18))
-        .accessibilityLabel("\(count) more \(count == 1 ? "mouse" : "mice")")
+        .accessibilityLabel("\(count) more \(count == 1 ? "mouse" : "mice")\(isLow ? ", battery low" : "")")
         .anchorPreference(key: PopupFrameKey.self, value: .bounds) { model.popup == .moreMice ? $0 : nil }
     }
 
@@ -218,7 +226,7 @@ struct RoundTopButton: View {
     }
 }
 
-/// One mouse: its name, and its battery. With little room the name is cut, then it's only a sign.
+/// One mouse: its name, and its battery. With little room the name is cut.
 private struct MouseTab: View {
     @Environment(\.windowTheme) private var theme
     let name: String
@@ -229,12 +237,12 @@ private struct MouseTab: View {
     /// With a page open there's less room: the other mice only say what you have to know.
     let isBesideAPage: Bool
 
-    /// How wide the name may be. Nil: no name.
-    private var most: Double? {
-        switch names { case .whole: 220; case .short: 110; case .shorter: 72; case .onlyPicked: isPicked ? 110 : nil }
+    /// How wide the name may be.
+    private var most: Double {
+        switch names { case .whole: 220; case .short: 110; case .shorter: 72 }
     }
     /// Only what matters most beside the name.
-    private var isBrief: Bool { names == .shorter || names == .onlyPicked }
+    private var isBrief: Bool { names == .shorter }
 
     /// Everything it says when there's room, also for VoiceOver.
     var spoken: String {
@@ -254,36 +262,31 @@ private struct MouseTab: View {
                 .frame(width: 26, height: 26)
                 .background { if isOff { Circle().strokeBorder(theme.softText, lineWidth: 1.5) } else { OrangeCircle() } }
                 .opacity(isAway && isBrief ? 0.5 : 1)
-                .overlay(alignment: .topTrailing) {
-                    if low, most == nil { Circle().fill(theme.warningFill).frame(width: 10, height: 10).overlay(Circle().strokeBorder(theme.page, lineWidth: 1.5)).offset(x: 2, y: -2) }
+            let font = NSFont.systemFont(ofSize: 13.5, weight: .semibold), width = (name as NSString).size(withAttributes: [.font: font]).width
+            Text(name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text).lineLimit(1).truncationMode(.tail)
+                .frame(width: min(width.rounded(.up) + 1, most), alignment: .leading)
+            if isOff {
+                if !isBrief { Text("Glyo is off").font(.window12).foregroundStyle(theme.softText) }
+            } else if isAway {
+                if !isBrief { Text("Off or asleep").font(.window12).foregroundStyle(theme.softText) }
+            } else if let battery, low || (!isBrief && (isPicked || !isBesideAPage)) {
+                if low, names == .whole { Text("Battery low").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.warning) }
+                HStack(spacing: 4) {
+                    Text(battery.text).font(.window12).monospacedDigit()
+                    Image(systemName: symbol(battery)).font(.system(size: 13))
                 }
-            if let most {
-                let font = NSFont.systemFont(ofSize: 13.5, weight: .semibold), width = (name as NSString).size(withAttributes: [.font: font]).width
-                Text(name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text).lineLimit(1).truncationMode(.tail)
-                    .frame(width: min(width.rounded(.up) + 1, most), alignment: .leading)
-                if isOff {
-                    if !isBrief { Text("Glyo is off").font(.window12).foregroundStyle(theme.softText) }
-                } else if isAway {
-                    if !isBrief { Text("Off or asleep").font(.window12).foregroundStyle(theme.softText) }
-                } else if let battery, low || (!isBrief && (isPicked || !isBesideAPage)) {
-                    if low, names == .whole { Text("Battery low").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.warning) }
-                    HStack(spacing: 4) {
-                        Text(battery.text).font(.window12).monospacedDigit()
-                        Image(systemName: symbol(battery)).font(.system(size: 13))
-                    }
-                    .fontWeight(low ? .semibold : .regular)
-                    .foregroundStyle(low ? theme.onWarning : theme.softText)
-                    .padding(.horizontal, low ? 7 : 0)
-                    .frame(height: low ? 22 : nil)
-                    .background { if low { Capsule(style: .circular).fill(theme.warningFill) } }
-                }
-                if isNew, !isOff { Text("New").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text) }
+                .fontWeight(low ? .semibold : .regular)
+                .foregroundStyle(low ? theme.onWarning : theme.softText)
+                .padding(.horizontal, low ? 7 : 0)
+                .frame(height: low ? 22 : nil)
+                .background { if low { Capsule(style: .circular).fill(theme.warningFill) } }
             }
+            if isNew, !isOff { Text("New").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text) }
             if isPicked { Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.softText).padding(.leading, -2) }
         }
         .fixedSize()
         .padding(.leading, 5)
-        .padding(.trailing, most == nil ? 5 : 12)
+        .padding(.trailing, 12)
         .frame(height: 36)
         // The mouse can stand behind it.
         .background { if !isPicked { Capsule(style: .circular).fill(theme.page.opacity(0.92)) } }

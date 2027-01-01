@@ -682,7 +682,8 @@ final class WindowModel {
         case .unknownOriginals: .unknownOriginals
         case .notBack: .notBack
         }
-        return LookWords(settings: store.settings, worn: runtime.pointersWorn, trouble: trouble, escapeWorks: runtime.escapeWorks)
+        return LookWords(settings: store.settings, worn: runtime.pointersWorn, trouble: trouble, escapeWorks: runtime.escapeWorks,
+                         isWaiting: runtime.status != .active)
     }
 
     func toggle(_ effect: PointerEffect) {

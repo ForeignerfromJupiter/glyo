@@ -17,6 +17,13 @@ import Testing
         #expect(words(.init(arrow: .glass, effects: [.glow, .thread, .scroll])).row == "Glass with Thread, Scroll and Glow")
     }
 
+    @Test func whilePausedNothingIsPromisedAtOnce() {
+        var w = words()
+        #expect(w.detail.hasSuffix("at once."))
+        w.isWaiting = true
+        #expect(w.detail == "Pick one. It’s on your pointer when Glyo works again.")
+    }
+
     @Test func escIsOnlyPromisedWhenItReachesGlyo() {
         var w = words(.init(effects: [.spotlight]))
         w.escapeWorks = false

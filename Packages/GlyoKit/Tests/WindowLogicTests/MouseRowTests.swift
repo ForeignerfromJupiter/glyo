@@ -3,11 +3,11 @@ import Testing
 
 /// The mice at the top: what gives way first when there's little room. Search, the gear and Resume now never do.
 @Suite struct MouseRowTests {
-    @Test func namesGiveWayBeforeMice() {
+    @Test func namesAreCutThenMiceGoInTheList() {
         let all = MouseRow.narrowing(count: 3, picked: 1)
-        #expect(all.map(\.names) == [.whole, .short, .shorter, .onlyPicked, .onlyPicked, .onlyPicked])
-        #expect(all.map(\.shown) == [[0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1], [1]])
-        #expect(all.map(\.hidden) == [0, 0, 0, 0, 1, 2])
+        #expect(all.map(\.names) == [.whole, .short, .shorter, .shorter, .shorter])
+        #expect(all.map(\.shown) == [[0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1], [1]])
+        #expect(all.map(\.hidden) == [0, 0, 0, 1, 2])
     }
 
     /// Never more than four, and the one you look at is always one of them.

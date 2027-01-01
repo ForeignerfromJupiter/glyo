@@ -12,8 +12,11 @@ public struct LookWords: PageWords, Equatable, Sendable {
     public var trouble: Trouble?
     /// Another app can have taken the Esc key.
     public var escapeWorks: Bool
+    /// Glyo is paused, or waits for something: nothing shows on the pointer until it works again.
+    public var isWaiting: Bool
 
-    public init(settings: GlyoSettings, worn: Int = 0, trouble: Trouble? = nil, escapeWorks: Bool = true) {
+    public init(settings: GlyoSettings, worn: Int = 0, trouble: Trouble? = nil, escapeWorks: Bool = true, isWaiting: Bool = false) {
+        self.isWaiting = isWaiting
         self.escapeWorks = escapeWorks
         self.settings = settings
         self.worn = worn
@@ -21,6 +24,10 @@ public struct LookWords: PageWords, Equatable, Sendable {
     }
 
     public var look: PointerLook { settings.pointerLook }
+
+    public var detail: String {
+        isWaiting ? "Pick one. It’s on your pointer when Glyo works again." : "Pick one and move the mouse. It’s on your pointer at once."
+    }
 
     public static func name(_ arrow: PointerArrow?) -> String {
         switch arrow {
