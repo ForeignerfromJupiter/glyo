@@ -1,3 +1,4 @@
+import GlyoModel
 import Testing
 @testable import WindowLogic
 
@@ -66,6 +67,28 @@ private let asks: [(Int, String)] = [
         for ask in ["bigger pointer", "pointer size", "pointer colour"] { #expect(found(ask).first?.numbers == [94], "\(found(ask).map(\.title))") }
         for ask in ["can't find my pointer", "crosshair"] { #expect(found(ask).first?.numbers == [95], "\(found(ask).map(\.title))") }
         for ask in ["pointer size", "bigger cursor"] { #expect(!found(ask).contains { $0.numbers.contains(43) || $0.numbers.contains(14) }, "\(found(ask).map(\.title))") }
+    }
+
+    /// The names on the tiles, as people type them, also halfway.
+    @Test func everyLookAndEffectByItsName() {
+        for arrow in PointerArrow.allCases { #expect(found(LookWords.name(arrow)).first?.numbers == [94], "\(arrow): \(found(LookWords.name(arrow)).map(\.title))") }
+        for effect in [PointerEffect.thread, .glow, .lines] {
+            let name = LookWords.name(effect), number = effect == .thread ? 96 : 95
+            #expect(found(name).first?.numbers == [number], "\(name): \(found(name).map(\.title))")
+        }
+        // The Mac's own search is called Spotlight too.
+        #expect(found("spotlight").prefix(2).contains { $0.numbers == [95] })
+        // These two are words for other things too.
+        for name in ["clicks", "clicks effect", "scroll effect", "scroll around the pointer"] {
+            #expect(found(name).contains { $0.numbers == [96] }, "\(name): \(found(name).map(\.title))")
+        }
+        #expect(found("thre").first?.numbers == [96])
+    }
+
+    @Test(arguments: [("screen went dark", 95), ("dark", 95), ("why is my screen dark", 95), ("everything is dark", 95), ("dim the screen", 95),
+                      ("normal cursor", 94), ("normal pointer", 94), ("old cursor back", 94), ("mac cursor", 94), ("get my arrow back", 94), ("orange arrow", 94), ("ring around the clicks", 96)])
+    func whatTheLooksDo(_ ask: String, _ number: Int) {
+        #expect(found(ask).first?.numbers == [number], "\(found(ask).map(\.title))")
     }
 
     @Test func nothingFitsIsNothing() {

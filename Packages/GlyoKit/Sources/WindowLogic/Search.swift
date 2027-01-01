@@ -238,11 +238,14 @@ extension Finding {
         .init([64], "Sensor speed", .part(.pointer), need: .sensor, "In DPI, kept inside the mouse.", asks: ["dpi", "sensor", "sensitivity", "resolution of the sensor"]),
         .init([65], "How often the mouse tells the Mac where it is", .part(.pointer), .word(.reports), need: .reports, asks: ["report rate", "polling rate", "hz", "1000 times a second", "lag", "laggy", "latency"]),
         .init([94], "How the pointer looks", .looks, "Another arrow, in three sizes, for every mouse and every app.",
-              asks: ["bigger pointer", "pointer size", "bigger cursor", "cursor size", "large pointer", "pointer colour", "pointer color", "orange pointer", "another arrow", "change the cursor", "pointer theme", "arrow"]),
+              asks: ["bigger pointer", "pointer size", "bigger cursor", "cursor size", "large pointer", "pointer colour", "pointer color", "orange pointer", "another arrow", "change the cursor", "pointer theme", "arrow",
+                     "ink", "paper", "fold", "pebble", "glass", "signal", "normal cursor", "normal pointer", "old cursor", "mac cursor", "my arrow back"]),
         .init([95], "Finding the pointer", .looks, "Spotlight, Lines or Glow, around the pointer.",
-              asks: ["can’t find my pointer", "where is my pointer", "lost cursor", "lose the pointer", "find the mouse", "spotlight", "crosshair", "lines through the pointer", "glow", "highlight the pointer"]),
+              asks: ["can’t find my pointer", "where is my pointer", "lost cursor", "lose the pointer", "find the mouse", "spotlight", "crosshair", "lines through the pointer", "glow", "highlight the pointer",
+                     "lines", "screen went dark", "screen is dark", "dark", "dim the screen"]),
         .init([96], "Showing what your hand does", .looks, "Thread, Clicks or Scroll, around the pointer.",
-              asks: ["show my clicks", "presenting", "recording a demo", "pointer trail", "trail behind the cursor", "click effect", "show scrolling on screen"]),
+              asks: ["show my clicks", "presenting", "recording a demo", "pointer trail", "trail behind the cursor", "click effect", "show scrolling on screen",
+                     "thread", "clicks", "ring around clicks", "scroll effect", "scroll around the pointer"]),
     ]
 
     private static let places: [Finding] = [
