@@ -54,7 +54,7 @@ Everything today's Settings can do has its place in the new window, and every pa
 | --- | --- | --- | --- | --- | --- | --- |
 | Before (`52806cb`) | 21 | 86 | 88 | 97 | 80 | 118, and growing each time |
 | After part 2 | 21 | 56 | 61 | 72 | 60 | 74 to 76 |
-| After part 3 | 20 to 21 | 56 | 60 to 61 | 71 to 72 | 59 | 71 to 75 |
+| After part 3 | 20 to 21 | 56 | 60 to 61 | 71 to 72 | 59 to 60 | 71 to 76 |
 
 The last two lines were measured one after the other on Jan 1. The new pages: search 63 to 65, Check this mouse 64, Try on a page 70, the gear 68.
 
