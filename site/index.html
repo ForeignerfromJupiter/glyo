@@ -3,204 +3,330 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Glyo: make any mouse feel at home on your Mac</title>
+<title>Glyo: make your mouse feel at home on your Mac</title>
 <meta name="description" content="A free, open-source Mac app for your mouse. Smooth scrolling, buttons with real jobs, and your apps around the pointer.">
 <link rel="canonical" href="https://foreignerfromjupiter.github.io/glyo/">
 <link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<meta name="theme-color" content="#4b3fd9">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffb82a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Glyo: make any mouse feel at home on your Mac">
+<meta property="og:title" content="Glyo: make your mouse feel at home on your Mac">
 <meta property="og:description" content="Smooth scrolling, buttons with real jobs, and your apps around the pointer. Free and open source.">
 <meta property="og:url" content="https://foreignerfromjupiter.github.io/glyo/">
 <meta property="og:image" content="https://foreignerfromjupiter.github.io/glyo/img/share.png">
-<meta property="og:image:alt" content="A white mouse under a wide arc on indigo, with the words: Make any mouse feel at home on your Mac.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A black mouse in flowing lines on orange, with the words: Make your mouse feel at home on your Mac.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-/* Everything comes from the app icon: its indigo, its white, its arc. System fonts, so nothing loads from anyone else. */
-:root {
-  --indigo: #4b3fd9; --deep: #1d1560; --ink: #1a1340; --soft: #564f78;
-  --mat: #e4e2f2; --paper: #f6f5fc; --white: #fff;
-  --round: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --text: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --edge: clamp(20px, 5vw, 72px); --gap: clamp(72px, 10vw, 136px); --radius: 20px;
+:root{
+  --ground:#fff;--band:#f1f2f4;--ink:#121316;--soft:#55575e;--rule:#dfe0e4;--key:#e5e6ea;
+  --plate:#eaebee;--edge:#d6d8dd;--bubble:#fff;--act:#ffb014;--over:#fec13e;--down:#fb9800;--focus:#121316;
+  --flow:linear-gradient(#ffbc33,#ffa800);--flow-line:rgba(255,243,214,.75);--flow-run:#fff;--flow-soft:#121316;
+  --body:#131315;--slot:#ffb520;--cast:rgba(120,66,0,.42);
+  --big:#121316;--on-big:#fff;--big-over:#2b2d32;--lift:0 30px 70px -24px rgba(18,19,22,.34),0 0 0 1px rgba(18,19,22,.09);
 }
-* { box-sizing: border-box; margin: 0; }
-[hidden] { display: none !important; }
-html { color-scheme: light; -webkit-text-size-adjust: 100%; }
-body { font: 400 1.0625rem/1.6 var(--text); color: var(--ink); background: var(--paper); }
-img, svg, video { display: block; max-width: 100%; }
-img, video { height: auto; }
-h1, h2, h3 { font-family: var(--round); font-weight: 800; letter-spacing: -.025em; line-height: 1.06; text-wrap: balance; }
-h2 { font-size: clamp(2rem, 4.4vw, 3.375rem); }
-h3 { font-size: 1.3125rem; letter-spacing: -.01em; line-height: 1.25; }
-p { text-wrap: pretty; }
-a { color: inherit; text-underline-offset: .2em; }
-:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 8px; }
-.wrap { max-width: 1200px; margin-inline: auto; padding-inline: var(--edge); }
-.lead { font-size: 1.1875rem; color: var(--soft); max-width: 34em; }
-.skip { position: absolute; left: -999px; }
-.skip:focus { left: 16px; top: 16px; z-index: 2; background: #fff; color: var(--ink); padding: 8px 16px; }
+@media (prefers-color-scheme:dark){:root{
+  --ground:#111214;--band:#18191c;--ink:#f4f4f5;--soft:#b4b6bc;--rule:#2f3136;--key:#2a2c31;--plate:#1e1f23;--edge:#3a3c42;--bubble:#27292d;--focus:#f4f4f5;
+  --flow:linear-gradient(#1b1c20,#111214);--flow-line:rgba(255,243,214,.27);--flow-run:#ffb014;--flow-soft:#d3d5da;
+  --body:#ffb014;--slot:#131315;--cast:rgba(0,0,0,.6);
+  --big:#ffb014;--on-big:#121316;--big-over:#fec13e;--lift:0 0 0 1px #34363c;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 19px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}
+a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}
+img{display:block;max-width:100%;height:auto}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1280px,100% - 96px);margin-inline:auto}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:9;background:var(--ink);color:var(--ground);padding:10px 16px}
+h1,h2{font-weight:700;letter-spacing:-.03em;line-height:1.04;text-wrap:balance}
+h1,.end h2{font-size:clamp(44px,5.4vw,86px);letter-spacing:-.038em;line-height:.98}
+h2{font-size:clamp(34px,4.2vw,56px)}
+h3{font-size:19px;font-weight:600;line-height:1.35}
+.lead{color:var(--soft);margin-top:18px;max-width:34em;text-wrap:pretty}
+.small{font-size:16px;color:var(--soft)}
+section{padding:clamp(80px,9vw,128px) 0}
 
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 32px; border: 0; border-radius: 28px;
-  font: 700 1.125rem/1 var(--round); white-space: nowrap; text-decoration: none; cursor: pointer; background: var(--white); color: #3a2fc0; transition: transform .15s; }
-.button:hover { transform: translateY(-2px); }
-.button:active { transform: none; }
-.button.small { min-height: 44px; padding: 0 20px; font-size: 1rem; }
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 28px;border:0;border-radius:16px;background:var(--big);color:var(--on-big);font-weight:600;text-decoration:none;cursor:inherit}
+.button:hover{background:var(--big-over)}
+.button:focus-visible{border-radius:16px}
+.button.slim{min-height:44px;padding:0 18px;border-radius:12px;font-size:16px}
+.button.act{background:var(--act);color:#121316}.button.act:hover{background:var(--over)}.button.act:active{background:var(--down)}
 
-/* First screen: the icon, at the size of the page */
-.hero { background: var(--indigo); color: var(--white); overflow: hidden; }
-.bar { display: flex; align-items: center; justify-content: space-between; min-height: 72px; }
-.name { display: inline-flex; align-items: center; min-height: 44px; font: 800 1.5rem/1 var(--round); letter-spacing: -.02em; text-decoration: none; }
-.bar nav { display: flex; align-items: center; gap: 20px; }
-.bar nav > a:first-child { display: inline-flex; align-items: center; min-height: 44px; }
-.scene { width: 100%; height: clamp(316px, 43vh, 388px); }
-.scene text { font: 600 15px var(--text); fill: #fff; }
-.wheel { cursor: pointer; outline: none; }
-.wheel:focus-visible .halo { stroke: #fff; }
-.pitch { text-align: center; padding-bottom: clamp(48px, 6vw, 72px); }
-.pitch h1 { font-size: clamp(2.375rem, 5.6vw, 4.25rem); max-width: 13em; margin-inline: auto; }
-.pitch .sub { font-size: clamp(1.0625rem, 1.6vw, 1.25rem); max-width: 32em; margin: 16px auto 28px; }
-.get { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-.fine { font-size: .9375rem; margin-top: 14px; }
+/* The lines: everything on the ground is something they flow around. */
+.flow{position:relative;background:var(--flow);overflow:hidden;isolation:isolate}
+.flow canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero{min-height:min(100svh,1040px);display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;justify-content:space-between;height:92px;position:relative;z-index:2}
+.bar .name{font-weight:700;font-size:24px;letter-spacing:-.02em;text-decoration:none}
+.bar nav{display:flex;align-items:center;gap:26px;font-size:16px;font-weight:500}
+.bar nav a:first-child{padding:10px 0}
+.stage{flex:1;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:center;padding-bottom:64px}
+.pitch .sub{font-size:24px;line-height:1.36;letter-spacing:-.01em;margin-top:24px;max-width:22em;text-wrap:pretty}
+.get{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.fine{font-size:16px;margin-top:16px;color:var(--flow-soft)}
+.mouse{justify-self:end;width:min(112%,74svh,720px);margin-right:-64px;aspect-ratio:1;position:relative}
+.mouse svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mouse .shape{fill:var(--body);filter:drop-shadow(0 16px 22px var(--cast))}
+.mouse .slot{fill:var(--slot)}
+.mouse .hit{fill:transparent}
+.turn{position:absolute;left:0;top:0;width:100%;height:100%;background:none;border:0;padding:0;clip-path:polygon(27% 19%,70% 19%,80% 82%,38% 82%);cursor:inherit}
+.mouse:has(.turn:focus-visible) .shape{stroke:var(--focus);stroke-width:8}
+#ridges{opacity:0;transition:opacity .2s}.mouse:has(.turn:hover) #ridges,#ridges.on{opacity:1}
+.ridge{stroke:#131315;stroke-width:5;stroke-linecap:round;opacity:.5}
+@media (prefers-color-scheme:dark){.ridge{stroke:#ffb014}}
 
-/* Most mice */
-.mice { background: var(--mat); padding-block: var(--gap) 0; overflow: hidden; }
-.mice .wrap { display: grid; gap: 16px; }
-.lineup { display: flex; justify-content: center; max-width: 1344px; margin-inline: auto; align-items: flex-end; gap: clamp(16px, 2.6vw, 40px); margin-top: clamp(40px, 6vw, 72px); padding-inline: var(--edge); }
-.lineup img { height: clamp(120px, 15.5vw, 214px); width: auto; max-width: none; margin-bottom: -18px; }
+.window .head{display:grid;grid-template-columns:1.1fr 1fr;gap:32px;align-items:end;margin-bottom:48px}
+.window .lead{margin:0}
+.shot{border-radius:16px;overflow:hidden;box-shadow:var(--lift)}
+.shot img{width:100%}
+.undo{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;margin-top:44px}
+.undo img{width:254px;border-radius:21px}
+.undo p{max-width:36em}
 
-/* The recording, on a MacBook we drew ourselves */
-.ring { padding-block: var(--gap); overflow: hidden; }
-.ring .lead { margin-top: 20px; }
-.ring h2 span { background: linear-gradient(var(--indigo), var(--indigo)) 0 100% / 0 5px no-repeat; padding-bottom: 6px; transition: background-size .25s; }
-.ring h2 .on { background-size: 100% 5px; }
-.desk { position: relative; margin-top: clamp(32px, 5vw, 56px); padding-right: 21%; }
-.screen { background: #14102e; padding: 1.6% 1.6% 1.9%; border-radius: 2.2% / 3.3%; border-radius: clamp(10px, 1.8vw, 22px) clamp(10px, 1.8vw, 22px) 0 0; margin-inline: 6.5%; }
-.screen video { width: 100%; aspect-ratio: 1440 / 936; border-radius: 6px; }
-.base { height: clamp(9px, 1.7vw, 20px); background: #c9c5de; border-radius: 3px 3px 14px 14px; position: relative; }
-.base::before { content: ""; position: absolute; left: 50%; top: 0; width: 13%; height: 38%; transform: translateX(-50%); background: #a9a3c6; border-radius: 0 0 6px 6px; }
-.hand { position: absolute; right: 0; bottom: 0; width: 17.5%; }
-.hand .back { fill: #fff; transition: fill .12s; }
-.hand.held .back { fill: var(--indigo); }
-.play { display: flex; align-items: center; gap: 16px; margin-top: 28px; color: var(--soft); font-size: .9375rem; }
-.play button { font: 700 1rem/1 var(--round); min-height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid var(--ink); background: none; color: var(--ink); cursor: pointer; }
-.jobs { padding-top: var(--gap); }
-.jobs h2 { margin-bottom: 20px; }
+.feel{background:var(--band)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(40px,6vw,88px);align-items:center}
+.two.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.two .get{margin-top:28px}
+.pages{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.page{height:440px;border-radius:16px;background:var(--ground);overflow:hidden;position:relative;box-shadow:inset 0 0 0 1px var(--rule)}
+.page>div{padding:26px 24px;will-change:transform}
+.page b{display:block;font-size:19px;margin:0 0 6px}
+.page p{font-size:16px;line-height:1.5;color:var(--soft);margin-bottom:22px}
+.pages h3{margin-bottom:12px}
+.feels{margin-top:72px;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,72px);align-items:center}
 
-.jobs { padding-bottom: var(--gap); }
-.jobs .lead { margin-bottom: 40px; }
-.jobs figure { background: #fafafb; border-radius: var(--radius); overflow: hidden; }
-.jobs img { width: 100%; }
+.try{text-align:center}
+.try svg{display:block;width:min(100%,520px);margin:0 auto;overflow:visible;touch-action:pan-y}
+.try .plate{fill:var(--plate);stroke:var(--edge);stroke-width:2;filter:drop-shadow(0 14px 22px rgba(18,19,22,.2))}
+.try .spot circle{fill:var(--bubble);stroke:var(--edge);stroke-width:1.5;transition:fill .12s}
+.try .spot path{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.try .spot .dots{fill:none;stroke:var(--soft);stroke-width:2;stroke-dasharray:5 6}
+.try svg.picking .spot:not(.on) path{opacity:.72}
+.try .spot.on circle{fill:var(--act);stroke:none}.try .spot.on path{stroke:#121316}.try .spot.on .dots{fill:none;stroke:#121316}
+.try .spot>g{transition:transform .22s cubic-bezier(.3,1.5,.5,1)}.try .spot.on>g{transform:scale(1.16)}
+.try text{fill:var(--ink);font-size:29px;font-weight:700;letter-spacing:-.01em;text-anchor:middle}
+.try .cancel circle{fill:var(--bubble);stroke:var(--edge);stroke-width:1.5}.try .cancel text{fill:var(--soft);font-size:23px;font-weight:600}
+.try .cancel #dot{fill:var(--act);stroke:#121316;stroke-width:2}
+.try svg.picking .cancel{display:none}
+.try .small{margin-top:20px}
+@media (prefers-reduced-motion:reduce){.try *{transition:none!important}}
+.point{background:var(--band);padding-bottom:clamp(72px,8vw,120px)}
+.arrows{display:grid;grid-template-columns:repeat(6,1fr);margin:52px 0 30px;border:0;padding:0}
+.arrows label{display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 8px 20px;border-radius:20px;font-weight:500;position:relative}
+.arrows input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:inherit}
+.arrows img{width:84px}
+.arrows label:hover{background:var(--key)}
+.arrows label:has(:checked){background:var(--act);color:#121316;font-weight:600}
+.arrows label:has(:checked)::after{content:"";position:absolute;right:18px;top:16px;width:12px;height:6px;border:solid #121316;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
+.arrows label:has(:focus-visible){outline:2px solid var(--focus);outline-offset:3px}
+.point .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 40px;align-items:center;min-height:44px}
+.point .foot p{max-width:40em}
+.plain{background:var(--key);border:0;border-radius:12px;min-height:44px;padding:0 18px;font-size:16px;font-weight:600;cursor:inherit}
 
-.more { background: var(--mat); padding-block: var(--gap); }
-.more ul { list-style: none; padding: 0; margin-top: 48px; columns: 2; column-gap: clamp(40px, 8vw, 120px); }
-.more li { break-inside: avoid; padding-bottom: 36px; }
-.more li p { color: var(--soft); margin-top: 6px; }
+.say{list-style:none;margin-top:30px;font-size:24px;font-weight:600;letter-spacing:-.015em;line-height:1.3}
+.say li{padding:14px 0;border-top:1px solid var(--rule)}.say li:last-child{border-bottom:1px solid var(--rule)}
+.menu .shot{width:min(100%,340px);margin-inline:auto;border-radius:18px}
+.menu{padding-top:0}
 
-.trust { background: var(--deep); color: var(--white); padding-block: var(--gap); }
-.trust .wrap { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(40px, 7vw, 104px); align-items: start; }
-.trust .lead, .trust dd { color: #d5d0f5; }
-.trust .lead { margin: 20px 0 32px; }
-.trust .get { justify-content: flex-start; }
-.trust dl { display: grid; gap: 8px; }
-.trust dt { font: 700 1.1875rem/1.3 var(--round); }
-.trust dd { margin-bottom: 20px; }
-.brew { margin-top: 28px; }
-.brew code { display: block; margin-top: 8px; padding: 14px 16px; border-radius: 12px; background: #120c44; color: #fff; font: .9375rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
-.brew .note { margin-top: 8px; font-size: .875rem; }
+.mice{background:var(--band);padding-bottom:clamp(64px,7vw,104px)}
+.lineup{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:60px}
+.lineup img{height:clamp(150px,19vw,250px);width:auto;max-width:none}
 
-footer { background: var(--deep); color: #d5d0f5; padding-bottom: 48px; font-size: .9375rem; }
-footer .wrap > div { border-top: 1px solid #453b91; padding-top: 24px; display: grid; gap: 12px; }
-footer nav { display: flex; flex-wrap: wrap; gap: 0 28px; }
-footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.more ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:0 clamp(40px,6vw,88px);margin-top:44px}
+.more li{padding:24px 0;border-top:1px solid var(--rule)}
+.more li p{color:var(--soft);margin-top:4px}
+.faq{padding-top:0}
+.faq .wrap{display:grid;grid-template-columns:5fr 7fr;gap:clamp(40px,6vw,88px)}
+details{border-top:1px solid var(--rule)}details:last-of-type{border-bottom:1px solid var(--rule)}
+summary{padding:20px 44px 20px 0;font-weight:600;list-style:none;position:relative;cursor:inherit}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:8px;top:27px;width:10px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open] summary::after{transform:translateY(5px) rotate(225deg)}
+details p{color:var(--soft);padding-bottom:22px;max-width:38em}
+details p+p{margin-top:-10px}
 
-@media (max-width: 760px) {
-  .scene { height: 290px; }
-  .bar { min-height: 64px; }
-  .trust .wrap { grid-template-columns: 1fr; }
-  .desk { padding-right: 0; padding-bottom: 27%; margin-inline: calc(var(--edge) * -.6); }
-  .screen { margin-inline: 4%; }
-  .hand { width: 24%; right: 6%; }
-  .more ul { columns: 1; }
-  .lineup img { height: 116px; }
-  .lineup img:nth-child(n+5) { display: none; }
-  .jobs figure { overflow-x: auto; }
-  .jobs img { width: 720px; max-width: none; }
+.end{padding:0}
+.end .wrap{min-height:min(760px,92svh);display:grid;place-items:center;text-align:center;padding:96px 0}
+.end .block{width:min(660px,100%)}
+.end .lead{color:var(--flow-soft);margin-inline:auto;max-width:25em}
+.end .get{justify-content:center}
+.brew{padding:clamp(56px,7vw,96px) 0}
+.brew .wrap{display:grid;grid-template-columns:5fr 7fr;gap:clamp(40px,6vw,88px);align-items:start}
+.brew pre{margin:0;padding:22px 24px;background:var(--band);border-radius:16px;font:500 16px/1.75 ui-monospace,"SF Mono",Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.brew .small{margin-top:14px}
+footer{border-top:1px solid var(--rule);padding:36px 0 56px;font-size:16px;color:var(--soft)}
+footer nav{display:flex;flex-wrap:wrap;gap:4px 28px;margin-bottom:16px}
+footer nav a{padding:10px 0;color:var(--ink)}
+
+@media (max-width:860px){
+  .wrap{width:calc(100% - 40px)}
+  .bar{height:76px}
+  .hero{min-height:0}
+  .stage{display:block;padding:14px 0 0}
+  .mouse{--w:min(104vw,500px);width:var(--w);margin:8px 0 0 calc(50% - var(--w)/2)}
+  .window .head,.two,.two.flip,.feels,.faq .wrap,.brew .wrap,.more ul{grid-template-columns:minmax(0,1fr)}
+  .window .head{gap:0;margin-bottom:32px}.window .lead{margin-top:16px}
+  .two.flip .text,.feels .text{order:-1}
+  .undo{grid-template-columns:1fr;gap:18px;margin-top:32px}
+  /* On a phone the window's words would be too small: show the mouse, and let people move the picture sideways. */
+  .window .shot{margin-right:-20px;border-radius:16px 0 0 16px;overflow-x:auto;scrollbar-width:none}
+  .window .shot img{width:700px;max-width:none}
+  .pages{gap:12px}.page{height:340px}.page>div{padding:18px 16px}
+  .feels{margin-top:52px}
+  .arrows{grid-template-columns:repeat(3,1fr);gap:8px;margin:36px -8px 24px}.arrows img{width:72px}
+  .arrows label:has(:checked)::after{right:12px;top:12px}
+  .lineup{margin:44px -20px 0;padding:0 20px;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;gap:30px}.lineup img{height:170px;flex:none}
+  .more ul{margin-top:28px}
+  .faq h2{margin-bottom:0}
+  .get .button{flex:1 1 100%}.bar .button{flex:none}
+  .end .wrap{min-height:640px}
 }
-@media (prefers-reduced-motion: reduce) { .button { transition: none; } .button:hover { transform: none; } }
+@media (pointer:coarse){.fine-only{display:none}}
+@media (pointer:fine){.touch-only{display:none}}
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="hero">
+<header class="hero flow" data-flow>
+  <canvas aria-hidden="true"></canvas>
   <div class="wrap bar">
     <a class="name" href="./">Glyo</a>
     <nav aria-label="Main">
       <a href="https://github.com/ForeignerfromJupiter/glyo">GitHub</a>
-      <a class="button small" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download</a>
+      <a class="button slim" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download</a>
     </nav>
   </div>
-
-  <svg class="scene" id="scene" role="group" aria-label="One turn of a mouse wheel, without Glyo and with Glyo">
-    <path id="smooth" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-    <path id="steps" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-    <text id="label-smooth">With Glyo</text>
-    <text id="label-steps">Without</text>
-    <circle id="dot-smooth" r="15" fill="#fff" stroke="#4b3fd9" stroke-width="6"/>
-    <circle id="dot-steps" r="11" fill="#4b3fd9" stroke="#fff" stroke-width="5"/>
-    <g id="wheel" class="wheel" role="button" tabindex="0" aria-label="Turn the wheel">
-      <path class="halo" id="halo" fill="none" stroke="transparent" stroke-width="3"/>
-      <path id="body" fill="#fff"/>
-      <clipPath id="slot"><rect id="slot-shape"/></clipPath>
-      <rect id="slot-fill" fill="#4b3fd9"/>
-      <g clip-path="url(#slot)"><path id="ridges" stroke="#fff" stroke-opacity=".75" stroke-width="3"/></g>
-    </g>
-    <text id="hint" text-anchor="middle" style="fill:#3a2fc0;pointer-events:none">Click me</text>
-  </svg>
-
-  <div class="wrap pitch">
-    <h1>Make any mouse feel at home on your Mac</h1>
-    <p class="sub">A free Mac app for smooth scrolling, buttons with real jobs, and your apps around the pointer.</p>
-    <div class="get">
-      <button class="button" id="send" type="button" hidden>Send this to my Mac</button>
-      <a class="button" id="main-download" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download for Mac</a>
+  <div class="wrap stage">
+    <div class="pitch" data-around>
+      <h1>Make your mouse feel at home on your Mac</h1>
+      <p class="sub">A free Mac app for smooth scrolling, buttons with real jobs, and your apps around the pointer.</p>
+      <div class="get">
+        <button class="button" id="send" type="button" hidden>Send this to my Mac</button>
+        <a class="button" id="main-download" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download for Mac</a>
+      </div>
+      <p class="fine"><span data-version></span>macOS 14 or later, Apple Silicon and Intel</p>
     </div>
-    <p class="fine"><span data-version></span>macOS 14 or later, Apple Silicon and Intel</p>
+    <div class="mouse" data-mouse>
+      <svg viewBox="212 212 600 600" aria-hidden="true">
+        <path class="shape" d="M375.81 232.76C483.82 180.08 570.7 206.84 639.96 318.24C684.69 393.21 723.72 470.96 745.3 536.48C785.75 661.93 745.03 744.01 648.19 791.24C551.35 838.47 461.61 820.02 387.65 710.91C349.31 653.57 312.19 574.89 280.53 493.54C235.39 370.38 267.8 285.44 375.81 232.76Z"/>
+        <path class="slot" id="slot" d="M405.32 354.22C398.85 340.95 404.36 324.96 417.62 318.49C430.88 312.02 446.88 317.53 453.35 330.79L489.84 405.63C496.31 418.89 490.81 434.88 477.54 441.35C464.28 447.82 448.28 442.31 441.82 429.05Z"/>
+        <clipPath id="in-slot"><use href="#slot"/></clipPath>
+        <g clip-path="url(#in-slot)"><g id="ridges"></g></g>
+      </svg>
+      <button class="turn" id="turn" type="button" aria-label="Turn the wheel of the mouse"></button>
+    </div>
   </div>
 </header>
 
 <main id="main">
-  <section class="ring">
+  <section class="window">
     <div class="wrap">
-      <h2><span data-step="hold">Hold a button.</span> <span data-step="move">Move.</span> <span data-step="go">Let go.</span></h2>
-      <p class="lead">The action ring opens your apps and favourite actions around the pointer. Rest on an app you have open, and its windows fan out.</p>
-      <div class="desk">
-        <figure class="laptop">
-          <div class="screen"><video id="demo" src="img/ring.mp4" poster="img/ring.jpg" width="1440" height="936" muted loop playsinline preload="none" aria-label="Screen recording on a Mac. A ring of apps and actions opens around the pointer. The pointer moves to More, which fans out, then to Dictionary, and Dictionary opens."></video></div>
-          <div class="base"></div>
-        </figure>
-        <svg class="hand" viewBox="172 229 638 789" aria-hidden="true"><path d="M397 239 L438 239 L466 242 L494 248 L522 257 L536 263 L550 270 L571 283 L596 303 L616 323 L629 338 L646 361 L665 389 L685 423 L702 457 L723 507 L748 572 L767 628 L781 676 L790 713 L795 741 L799 776 L800 803 L798 832 L793 860 L788 878 L784 890 L773 913 L767 923 L759 935 L752 943 L738 957 L729 965 L719 972 L701 983 L685 990 L675 994 L647 1002 L619 1007 L608 1008 L597 1008 L571 1008 L540 1004 L511 996 L489 989 L471 981 L455 973 L439 964 L421 952 L407 942 L392 930 L380 919 L369 908 L351 886 L340 870 L331 855 L324 841 L315 820 L304 787 L287 719 L276 682 L262 645 L235 585 L208 519 L196 486 L192 471 L187 450 L183 422 L182 405 L183 388 L187 372 L193 354 L202 339 L216 322 L226 312 L249 294 L276 276 L298 265 L321 256 L342 249 L366 243 L374 243 L386 240 Z" fill="#fff" stroke="#1a1340" stroke-width="9" stroke-linejoin="round"/><g fill="none" stroke="#1a1340" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M189 390 L191 392 L193 400 L198 410 L206 423 L218 439 L254 479 L255 482 L253 483"/><path d="M257 483 L268 494 L284 512 L311 546 L327 570 L346 602 L350 611 L358 630 L364 651 L365 659 L365 670 L362 678 L360 679 L358 678 L357 672 L354 665 L337 630 L323 603 L311 582 L309 581 L306 581 L303 585 L298 595 L297 599 L297 604 L300 610 L316 641 L334 677 L339 686 L344 689 L351 690 L355 688 L358 682"/><path d="M228 493 L230 490 L232 489 L234 489 L236 490 L238 492 L255 512 L272 532 L289 553 L291 555 L292 558 L293 561 L292 564 L291 568 L290 569 L290 571 L289 572 L287 575 L285 576 L283 577 L281 576 L279 574 L262 553 L245 533 L228 513 L226 510 L225 507 L224 504 L225 501 L226 498 L227 496 L228 494 Z"/><path d="M493 414 L489 416 L484 417 L480 417 L475 416 L471 414 L468 410 L411 332 L409 327 L408 323 L408 318 L409 314 L412 310 L415 306 L418 304 L423 302 L427 301 L432 301 L436 302 L440 305 L444 308 L500 387 L502 391 L503 395 L503 400 L502 405 L500 409 L496 412 Z"/></g><path class="back" d="M356 672 L357 676 L358 679 L357 681 L356 684 L353 687 L352 688 L351 688 L350 689 L348 691 L345 692 L343 691 L341 690 L340 687 L326 659 L312 631 L299 603 L298 600 L297 597 L298 594 L299 592 L301 589 L302 588 L303 587 L304 586 L307 584 L309 584 L311 584 L313 586 L315 588 L329 616 L342 644 Z" stroke="#1a1340" stroke-width="5"/></svg>
+      <div class="head">
+        <h2>A window shaped like your mouse</h2>
+        <p class="lead">You see your mouse and what each part does. Click a part, or press it on the real mouse, and change it right there.</p>
       </div>
-      <p class="play"><button id="play" type="button">Pause</button><span>Recorded in Glyo on a Mac.</span></p>
+      <div class="shot" tabindex="0" role="group" aria-label="Glyo's window"><picture><source media="(max-width:860px) and (prefers-color-scheme:dark)" srcset="img/window-phone-dark.webp" width="1910" height="1105"><source media="(max-width:860px)" srcset="img/window-phone-light.webp" width="1910" height="1105"><source media="(prefers-color-scheme:dark)" srcset="img/window-dark.webp"><img src="img/window-light.webp" width="2080" height="1180" alt="Glyo's window: a black MX Master 3S in the middle with a name and a job beside each part, orange where Glyo does it. Wheel: fast scrolling. Thumb wheel: zooms. Back: opens the ring. Thumb button: Mission Control."></picture></div>
+      <div class="undo">
+        <picture><source media="(prefers-color-scheme:dark)" srcset="img/undo-dark.webp"><img src="img/undo-light.webp" width="508" height="84" alt="A note in Glyo's window: Scrolling is now Fast, with an Undo button." loading="lazy"></picture>
+        <p>Whatever you change works right away. Don't like it? One click takes it back.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="feel">
+    <div class="wrap">
+      <div class="two">
+        <div class="text">
+          <h2>Turn the wheel, and the page glides</h2>
+          <p class="lead">A plain wheel moves the page in steps. Glyo turns those steps into one smooth move that slows down gently.</p>
+          <div class="get"><button class="button act" id="try" type="button">Turn the wheel</button></div>
+        </div>
+        <div class="pages" aria-hidden="true">
+          <div><h3>Without Glyo</h3><div class="page"><div id="plain"></div></div></div>
+          <div><h3>With Glyo</h3><div class="page"><div id="glide"></div></div></div>
+        </div>
+      </div>
+      <div class="feels">
+        <div class="shot"><picture><source media="(prefers-color-scheme:dark)" srcset="img/wheel-dark.webp"><img src="img/wheel-light.webp" width="1092" height="538" alt="Glyo's Wheel page with four feels to pick from: Precise, Natural, Fast and No glide. Below are sliders for speed and glide." loading="lazy"></picture></div>
+        <div class="text"><h3>Pick how it feels</h3><p class="lead" style="margin-top:8px">Start with one of four feels, then set the speed, acceleration and glide yourself. Each mouse can have its own.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ring">
+    <div class="wrap two">
+      <div class="text">
+        <h2 style="max-width:9em">Hold a button. Move. Let go.</h2>
+        <p class="lead">The action ring opens your apps and favourite actions around the pointer. The name of the one you're on stands in the middle.</p>
+        <p class="lead">Rest on an app you have open, and its windows fan out. You choose the button, and what's in the ring.</p>
+      </div>
+      <div class="try">
+        <svg id="ring" viewBox="-300 -300 600 600" role="img" aria-label="A drawing of the ring: eight round places around the pointer. The one you move toward turns orange, and its name stands in the middle.">
+          <circle class="plate" r="296"/>
+          <g class="cancel"><circle r="70"/><text y="8">Cancel</text><circle id="dot" cx="38" cy="-38" r="7"/></g>
+          <text id="ring-name" y="10"></text>
+        </svg>
+        <p class="small"><span class="fine-only">Move over the drawing to try it.</span><span class="touch-only">Touch the drawing to try it.</span> In Glyo it opens where your pointer is.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="point">
+    <div class="wrap">
+      <h2>Your pointer, your look</h2>
+      <p class="lead fine-only">Pick one, and it's your pointer on this page. In Glyo it's your pointer on the Mac, in three sizes.</p>
+      <p class="lead touch-only">Pick one of six arrows, in three sizes, for your Mac.</p>
+      <fieldset class="arrows" aria-label="Arrows">
+        <label><input type="radio" name="arrow" value="ink"><img src="img/pointer/ink-big.webp" width="140" height="200" alt="" loading="lazy">Ink</label>
+        <label><input type="radio" name="arrow" value="paper"><img src="img/pointer/paper-big.webp" width="140" height="200" alt="" loading="lazy">Paper</label>
+        <label><input type="radio" name="arrow" value="fold"><img src="img/pointer/fold-big.webp" width="140" height="200" alt="" loading="lazy">Fold</label>
+        <label><input type="radio" name="arrow" value="pebble"><img src="img/pointer/pebble-big.webp" width="140" height="200" alt="" loading="lazy">Pebble</label>
+        <label><input type="radio" name="arrow" value="glass"><img src="img/pointer/glass-big.webp" width="140" height="200" alt="" loading="lazy">Glass</label>
+        <label><input type="radio" name="arrow" value="signal"><img src="img/pointer/signal-big.webp" width="140" height="200" alt="" loading="lazy">Signal</label>
+      </fieldset>
+      <div class="foot">
+        <p class="small">Or put something around the Mac's own: a trail, clicks that show, a soft glow, a spotlight for presenting. All of it is off until you pick it. Made for macOS 27. On earlier versions, only some of the pointers change.</p>
+        <button class="plain" id="own" type="button" hidden>Give me my own arrow back</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="search">
+    <div class="wrap two flip">
+      <div class="shot"><picture><source media="(prefers-color-scheme:dark)" srcset="img/search-dark.webp"><img src="img/search-light.webp" width="1092" height="840" alt="Search in Glyo with the words scroll speed. The slider for how fast the page moves is right there in the results." loading="lazy"></picture></div>
+      <div class="text">
+        <h2>Say it your way</h2>
+        <p class="lead">Type what bothers you, in your own words, and Glyo takes you to the right place.</p>
+        <ul class="say"><li>“too fast”</li><li>“wrong direction”</li><li>“pointer shakes”</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="menu">
+    <div class="wrap two">
+      <div class="text">
+        <h2>The two things you need most, in the menu bar</h2>
+        <p class="lead">Pause Glyo for 15 minutes, an hour or until tomorrow morning. Or turn it off in just one app, such as a game.</p>
+        <p class="lead">Your mice are there too, with their battery. Glyo's icon turns red when one is almost empty.</p>
+      </div>
+      <div class="shot"><picture><source media="(prefers-color-scheme:dark)" srcset="img/menu-dark.webp"><img src="img/menu-light.webp" width="588" height="706" alt="Glyo's menu: an MX Master 3S at 50%, a G304 at 75%, a Magic Trackpad that Glyo leaves alone, then Pause, and Turn off only in Figma." loading="lazy"></picture></div>
     </div>
   </section>
 
   <section class="mice">
     <div class="wrap">
       <h2>Works with most mice</h2>
-      <p class="lead">Glyo knows over a hundred mice by name. If yours isn't one of them, a one&#8209;minute setup learns its buttons.</p>
-    </div>
-    <div class="lineup" aria-hidden="true">
-      <img src="img/mouse-basic.svg" alt=""><img src="img/mouse-gaming.svg" alt=""><img src="img/mouse-vertical.svg" alt=""><img src="img/mouse-everyday.svg" alt=""><img src="img/mouse-trackball.svg" alt="">
-    </div>
-  </section>
-
-  <section class="jobs">
-    <div class="wrap">
-      <h2>Give every extra button a job</h2>
-      <p class="lead">Click, double-click, hold, or hold and drag. Open Mission Control, switch apps, run a shortcut, or press a menu command in the app you're using.</p>
-      <figure tabindex="0" aria-label="Glyo's Buttons page"><img src="img/buttons.jpg" width="1180" height="560" loading="lazy" alt="Glyo's Buttons page: a drawing of a mouse with a label for each button. The Back button opens the action ring."></figure>
+      <p class="lead">Glyo knows over a hundred mice by name. If yours isn't one of them, a one&#8209;minute setup learns its buttons. It's best with advanced mice like the MX Master 3S.</p>
+      <div class="lineup" aria-hidden="true">
+        <img src="img/mouse-basic.svg" alt=""><img src="img/mouse-gaming.svg" alt=""><img src="img/mouse-vertical.svg" alt=""><img src="img/mouse-everyday.svg" alt=""><img src="img/mouse-trackball.svg" alt="">
+      </div>
     </div>
   </section>
 
@@ -208,40 +334,52 @@ footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
     <div class="wrap">
       <h2>It fits how you work</h2>
       <ul>
-        <li><h3>Scrolling you can tune</h3><p>Start with one of four feels, then set the speed, acceleration and glide yourself.</p></li>
+        <li><h3>A job for every extra button</h3><p>Click, double-click, hold, or hold and drag. Open Mission Control, switch apps, run a shortcut, or press a menu command.</p></li>
+        <li><h3>Different for each app</h3><p>Change the settings for one app, one mouse or one display. Or switch Glyo off for a game.</p></li>
         <li><h3>Volume over videos</h3><p>Point at a video in your browser and the wheel turns the volume. A side wheel skips back and forward.</p></li>
         <li><h3>More from the wheel</h3><p>Hold a key to scroll sideways, or faster or slower. Hold a mouse button, and the wheel can zoom instead.</p></li>
         <li><h3>More from advanced mice</h3><p>On mice like the Logitech MX Master 3S, Glyo also handles the gesture button, wheel modes, sensor speed and battery level.</p></li>
         <li><h3>Made only for the Mac</h3><p>A small native app that lives in your menu bar. It works with your apps, your shortcuts and Mission Control.</p></li>
-        <li><h3>Different for each app</h3><p>Change the settings for one app, one mouse or one display. Or switch Glyo off for a game.</p></li>
       </ul>
     </div>
   </section>
 
-  <section class="trust">
+  <section class="faq">
     <div class="wrap">
+      <h2>Good to know</h2>
       <div>
-        <h2>Free, open source and private</h2>
-        <p class="lead">No account and no tracking. Glyo goes online only to check for updates, and you can turn that off.</p>
-        <div class="get"><a class="button" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download for Mac</a></div>
-        <div class="brew"><p>Or with Homebrew:</p><code>brew tap foreignerfromjupiter/glyo
-brew trust --cask foreignerfromjupiter/glyo/glyo
-brew install --cask foreignerfromjupiter/glyo/glyo</code><p class="note">The second line tells Homebrew you trust Glyo's source. If your Homebrew doesn't know <b>trust</b>, skip that line.</p></div>
-      </div>
-      <div>
-        <h3 style="margin-bottom:20px">The first time you open it, Glyo asks for two permissions</h3>
-        <dl>
-          <dt>Accessibility</dt><dd>So it can change how scrolling and clicks behave.</dd>
-          <dt>Input Monitoring</dt><dd>So it can tell which mouse you're using and read its extra buttons. Nothing you type is ever saved.</dd>
-        </dl>
-        <p>Something feels off? Press <strong>Control Option Command G</strong> and Glyo pauses at once.</p>
+        <details open><summary>Is it really free?</summary><p>Yes, free and open source, and you don't need an account.</p></details>
+        <details><summary>Does it track me?</summary><p>No. Glyo goes online only to check for updates, and you can turn that off. Nothing you type is ever saved.</p></details>
+        <details><summary>Why does it ask for two permissions?</summary><p><strong>Accessibility</strong>, so it can change how scrolling and clicks behave.</p><p><strong>Input Monitoring</strong>, so it can tell which mouse you're using and read its extra buttons.</p></details>
+        <details><summary>Does it only work with expensive mice?</summary><p>No, a simple mouse gets smooth scrolling too. Mice with more buttons and wheels get more out of it.</p></details>
+        <details><summary>Does it change my trackpad or an Apple mouse?</summary><p>No. Glyo leaves those alone.</p></details>
+        <details><summary>I have Glyo already. Do I lose my settings?</summary><p>No. The window is new, and everything you've set up is kept.</p></details>
+        <details><summary>What if something feels off?</summary><p>Press <strong>Control Option Command G</strong> and Glyo pauses at once.</p></details>
       </div>
     </div>
   </section>
+
+  <section class="end flow" data-flow>
+    <canvas aria-hidden="true"></canvas>
+    <div class="wrap"><div class="block" data-around>
+      <h2>Free, open source and private</h2>
+      <p class="lead">No account and no tracking. For macOS 14 or later, on Apple Silicon and Intel.</p>
+      <div class="get"><a class="button" data-download href="https://github.com/ForeignerfromJupiter/glyo/releases/latest">Download for Mac</a></div>
+    </div></div>
+  </section>
+
+  <div class="brew">
+    <div class="wrap">
+      <div><h3>Or with Homebrew</h3><p class="small" style="margin-top:6px">The second line tells Homebrew you trust Glyo's source. If your Homebrew doesn't know <b>trust</b>, skip that line.</p></div>
+      <pre><code>brew tap foreignerfromjupiter/glyo
+brew trust --cask foreignerfromjupiter/glyo/glyo
+brew install --cask foreignerfromjupiter/glyo/glyo</code></pre>
+    </div>
+  </div>
 </main>
 
 <footer>
-  <div class="wrap"><div>
+  <div class="wrap">
     <nav aria-label="More about Glyo">
       <a href="https://github.com/ForeignerfromJupiter/glyo">Source code</a>
       <a href="https://github.com/ForeignerfromJupiter/glyo/releases">What's new</a>
@@ -249,11 +387,14 @@ brew install --cask foreignerfromjupiter/glyo/glyo</code><p class="note">The sec
       <a href="https://github.com/ForeignerfromJupiter/glyo/blob/main/LICENSE">MIT licence</a>
     </nav>
     <p>Made by Ashik. Glyo is not affiliated with or endorsed by Logitech. Logitech and MX Master are trademarks of their owner. Mac and macOS are trademarks of Apple Inc.</p>
-  </div></div>
+  </div>
 </footer>
 
 <script>
 (() => {
+  const $ = id => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)"), dark = matchMedia("(prefers-color-scheme: dark)");
+
   // The newest version comes from the same feed Glyo's own updates use. If it can't be read, the links go to GitHub's latest release.
   fetch("appcast.xml").then(r => r.ok ? r.text() : Promise.reject()).then(text => {
     const ns = "http://www.andymatuschak.org/xml-namespaces/sparkle";
@@ -268,65 +409,13 @@ brew install --cask foreignerfromjupiter/glyo/glyo</code><p class="note">The sec
 
   // On a phone, offer to pass the page on: Glyo can't be installed there.
   if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-    const send = document.getElementById("send");
-    send.hidden = false;
-    document.getElementById("main-download").hidden = true;
-    send.onclick = () => navigator.share({ title: "Glyo for Mac", url: "https://foreignerfromjupiter.github.io/glyo/" }).catch(() => {});
+    $("send").hidden = false;
+    $("main-download").hidden = true;
+    $("send").onclick = () => navigator.share({ title: "Glyo for Mac", url: "https://foreignerfromjupiter.github.io/glyo/" }).catch(() => {});
   }
 
-  // The recording: plays while it's on screen, and the drawn mouse holds its back button in time with it.
-  const demo = document.getElementById("demo"), play = document.getElementById("play"), hand = document.querySelector(".hand");
-  const steps = [...document.querySelectorAll("[data-step]")];
-  let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const say = () => { play.textContent = demo.paused ? "Play" : "Pause"; };
-  const follow = () => {
-    const t = demo.currentTime, step = t < 0.85 || demo.paused && !t ? "" : t < 1.7 ? "hold" : t < 4.8 ? "move" : t < 7 ? "go" : "";
-    hand.classList.toggle("held", step === "hold" || step === "move");
-    steps.forEach(e => e.classList.toggle("on", e.dataset.step === step));
-    if (!demo.paused) requestAnimationFrame(follow);
-  };
-  demo.onplay = () => { say(); follow(); };
-  demo.onpause = say;
-  play.onclick = () => { wanted = demo.paused; wanted ? demo.play() : demo.pause(); };
-  say();
-  new IntersectionObserver(([e]) => { if (e.isIntersecting && wanted) demo.play().catch(() => {}); else demo.pause(); }, { threshold: 0.35 }).observe(demo);
-
-  // The arc. One turn of the wheel moves both dots: one jumps per click, one follows Glyo's Trackpad slow-down.
-  const $ = id => document.getElementById(id), scene = $("scene"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  // Eight clicks of a wheel, and the distance after each moment: clicks add speed, and the glide loses it on the curve measured from a trackpad.
   const CLICKS = 8, EVERY = 0.1;
-  let g, at = 0, from = 0, running = 0;
-
-  function layout() {
-    const w = scene.clientWidth, h = scene.clientHeight, small = w < 760;
-    const R = small ? w * 0.56 : Math.min(w * 0.46, 620), half = small ? 0.86 : 0.98, gap = small ? 34 : 46;
-    g = { cx: w / 2, cy: 30 + R, R, r: R - gap, half };
-    scene.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    const p = (r, t) => { const a = -Math.PI / 2 + (t * 2 - 1) * half; return [g.cx + r * Math.cos(a), g.cy + r * Math.sin(a)]; };
-    g.p = p;
-    const [ax, ay] = p(R, 0), [bx, by] = p(R, 1);
-    $("smooth").setAttribute("d", `M${ax} ${ay}A${R} ${R} 0 0 1 ${bx} ${by}`);
-    // Without Glyo there's no path between clicks, only places to land.
-    let d = ""; for (let i = 0; i <= CLICKS; i++) { const [x, y] = p(g.r - 7, i / CLICKS), [u, v] = p(g.r + 7, i / CLICKS); d += `M${x} ${y}L${u} ${v}`; }
-    $("steps").setAttribute("d", d);
-    const label = (id, r, dy, anchor) => { const [x, y] = p(r, 0); const e = $(id); e.setAttribute("x", x + (anchor === "end" ? -26 : 8)); e.setAttribute("y", y + dy); e.setAttribute("text-anchor", anchor); };
-    if (small) { label("label-smooth", R, 0, "start"); $("label-smooth").setAttribute("x", 16); $("label-smooth").setAttribute("y", p(R, 0)[1] - 62); $("label-steps").setAttribute("text-anchor", "start"); $("label-steps").setAttribute("x", 16); $("label-steps").setAttribute("y", p(g.r, 0)[1] + 34); }
-    else { label("label-smooth", R, 6, "end"); label("label-steps", g.r, 14, "start"); $("label-steps").setAttribute("x", p(g.r, 0)[0] + 20); }
-    const m = small ? 170 : Math.min(238, h - 138), mw = m * 0.66, top = 30 + gap + (small ? 34 : 46), cx = g.cx, cy = top + m / 2;
-    const shape = (H, W) => `M${cx} ${cy - H / 2}C${cx + W * .4} ${cy - H / 2} ${cx + W / 2} ${cy - H * .27} ${cx + W / 2} ${cy + H * .04}C${cx + W / 2} ${cy + H * .34} ${cx + W * .33} ${cy + H / 2} ${cx} ${cy + H / 2}C${cx - W * .33} ${cy + H / 2} ${cx - W / 2} ${cy + H * .34} ${cx - W / 2} ${cy + H * .04}C${cx - W / 2} ${cy - H * .27} ${cx - W * .4} ${cy - H / 2} ${cx} ${cy - H / 2}Z`;
-    $("body").setAttribute("d", shape(m, mw)); $("halo").setAttribute("d", shape(m + 18, mw + 18));
-    const s = { x: cx - m * .05, y: cy - m * .36, width: m * .1, height: m * .24, rx: m * .05 };
-    for (const id of ["slot-shape", "slot-fill"]) for (const k in s) $(id).setAttribute(k, s[k]);
-    let r = ""; for (let y = s.y - 80; y < s.y + s.height + 80; y += 10) r += `M${s.x} ${y}h${s.width}`;
-    $("ridges").setAttribute("d", r);
-    $("hint").setAttribute("x", cx); $("hint").setAttribute("y", cy + m * .22);
-    place(at, at);
-  }
-
-  function place(steps, smooth) {
-    for (const [id, r, t] of [["dot-steps", g.r, steps], ["dot-smooth", g.R, smooth]]) { const [x, y] = g.p(r, t); $(id).setAttribute("cx", x); $(id).setAttribute("cy", y); }
-  }
-
-  // Speed after each moment, in points per second: clicks add speed, and the glide loses it on the measured curve.
   const track = (() => {
     const dt = 1 / 240, out = [0]; let v = 0, x = 0, push = 0;
     for (let t = 0, n = 0; t < 4; t += dt) {
@@ -339,26 +428,150 @@ brew install --cask foreignerfromjupiter/glyo/glyo</code><p class="note">The sec
     return { at: s => out[Math.min(out.length - 1, Math.floor(s / dt))] / x, length: out.length * dt };
   })();
 
-  function turn() {
-    const to = at > 0.5 ? 0 : 1, dir = to - at, id = ++running; from = at; at = to;
-    $("hint").style.display = "none";
-    if (still.matches) return place(to, to);
-    let start;
+  // The flowing lines. Water around a stone: the same sums, solved once for the shapes on screen, then drawn.
+  // s runs along the flow, t across it. In every row the lines keep their order, so each line is one crossing per row.
+  const TILT = 26 * Math.PI / 180, ux = Math.sin(TILT), uy = Math.cos(TILT);
+  class Flow {
+    constructor(root) {
+      this.root = root; this.canvas = root.querySelector("canvas"); this.x = this.canvas.getContext("2d");
+      this.part = still.matches ? 1 : 0; this.speed = 0; this.run = 0; this.add = 0; this.hole = { r: 0, v: 0, to: 0, x: 0, y: 0 }; this.seen = false;
+      new ResizeObserver(() => this.solve()).observe(root);
+      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) this.wake(); }, { threshold: 0.12 }).observe(root);
+      dark.addEventListener("change", () => this.draw());
+      root.addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || still.matches) return; const b = root.getBoundingClientRect(); Object.assign(this.hole, { x: e.clientX - b.left, y: e.clientY - b.top, to: 1 }); this.wake(); });
+      root.addEventListener("pointerleave", () => { this.hole.to = 0; this.wake(); });
+    }
+    solve() {
+      const box = this.root.getBoundingClientRect(), W = this.W = box.width, H = this.H = box.height, D = this.D = Math.min(2, devicePixelRatio || 1);
+      this.canvas.width = W * D; this.canvas.height = H * D;
+      const small = this.small = W < 860; this.gap = small ? 40 : Math.max(52, W * 0.043); this.width = small ? 3 : Math.max(3.5, W * 0.0031);
+      const things = [];
+      for (const e of this.root.querySelectorAll("[data-around],[data-mouse]")) {
+        let b = e.getBoundingClientRect(), l = b.left - box.left, r = b.right - box.left, y = b.top - box.top, h = b.height;
+        if (e.hasAttribute("data-mouse")) { // the mouse: a long rounded shape along the flow
+          const c = [l + b.width / 2, y + h / 2], a = b.width * 0.385, k = b.width * 0.515;
+          things.push({ c, left: c[0] - b.width * 0.385, has: (px, py) => { const X = px - c[0], Y = py - c[1], s = X * ux + Y * uy, t = X * uy - Y * ux; return Math.abs(t / a) ** 2.5 + Math.abs(s / k) ** 2.5 < 1; } });
+        } else { // words: the box they really fill
+          const rs = document.createRange(), all = [...e.querySelectorAll("h1,h2,p,.button")].flatMap(q => { rs.selectNodeContents(q); return [...rs.getClientRects()]; }).filter(q => q.width > 2); r = Math.max(...all.map(q => q.right)) - box.left; l = Math.min(...all.map(q => q.left)) - box.left;
+          const px = small ? 4 : 30, py = small ? 16 : 30, c = [(l + r) / 2, y + h / 2], a = (r - l) / 2 + px, k = h / 2 + py;
+          things.push({ c, right: r, has: (X, Y) => Math.abs((X - c[0]) / a) ** 4 + Math.abs((Y - c[1]) / k) ** 4 < 1 });
+        }
+      }
+      // Which lines pass left and which right of the words: on a wide screen a few run between them and the mouse, on a phone none.
+      const across = c => (c[0] - W / 2) * uy - (c[1] - H / 2) * ux, last = things.at(-1); last.at = across(last.c);
+      if (things.length > 1) things[0].at = last.at - (small ? 0 : this.gap * Math.max(2, Math.round((last.left - things[0].right) / this.gap * 2.1)));
+      const L = Math.hypot(W, H) * 0.66, n = this.n = 190, h = this.h = 2 * L / (n - 1), cx = W / 2, cy = H / 2;
+      const P = new Float32Array(n * n), fixed = new Uint8Array(n * n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const s = j * h - L, t = i * h - L, px = cx + s * ux + t * uy, py = cy + s * uy - t * ux, q = j * n + i; P[q] = t;
+        if (!i || !j || i === n - 1 || j === n - 1) fixed[q] = 1;
+        for (const o of things) if (o.has(px, py)) { P[q] = o.at; fixed[q] = 2; }
+      }
+      for (let k = 0; k < 260; k++) for (let j = 1; j < n - 1; j++) for (let i = 1 + ((j + k) & 1), q; i < n - 1; i += 2) { q = j * n + i; if (!fixed[q]) P[q] += 1.9 * ((P[q - 1] + P[q + 1] + P[q - n] + P[q + n]) / 4 - P[q]); }
+      // Lines sit half a gap either side of the mouse, so none ever runs into its middle.
+      const zero = last.at, lines = this.lines = [];
+      for (let c = zero + this.gap * (Math.ceil((-L - zero) / this.gap) + 0.5); c < L; c += this.gap) {
+        const line = [];
+        for (let j = 0; j < n; j++) { let i = 0; const row = j * n; while (i < n - 2 && P[row + i + 1] < c) i++; const a = P[row + i], b = P[row + i + 1], t = (i + (b > a ? Math.min(1, Math.max(0, (c - a) / (b - a))) : 0)) * h - L; line.push([j * h - L, c, t, fixed[row + i] === 2 && fixed[row + i + 1] === 2]); }
+        for (let p = 0; p < 8; p++) for (let j = 1; j < n - 1; j++) line[j][2] = (line[j - 1][2] + 2 * line[j][2] + line[j + 1][2]) / 4;
+        lines.push(line);
+      }
+      this.cx = cx; this.cy = cy; this.draw();
+    }
+    draw() {
+      if (!this.lines) return;
+      const { x, D, W, H, cx, cy, hole } = this, css = getComputedStyle(document.documentElement), r2 = (hole.r * (this.small ? 0 : 52)) ** 2;
+      x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, W, H); x.lineCap = x.lineJoin = "round"; x.lineWidth = this.width;
+      const base = css.getPropertyValue("--flow-line"), run = css.getPropertyValue("--flow-run");
+      this.lines.forEach((line, k) => {
+        const path = new Path2D(); let open = false;
+        for (const [s, straight, bent, gone] of line) {
+          if (gone) { open = false; continue; }
+          const t = straight + (bent - straight) * this.part; let X = cx + s * ux + t * uy, Y = cy + s * uy - t * ux;
+          if (r2 > 1) { const a = X - hole.x, b = Y - hole.y, d = Math.hypot(a, b) || 1, f = Math.sqrt(d * d + r2) / d; X = hole.x + a * f; Y = hole.y + b * f; }
+          if (X < -90 || Y < -90 || X > W + 90 || Y > H + 90) { open = false; continue; }
+          open ? path.lineTo(X, Y) : path.moveTo(X, Y); open = true;
+        }
+        x.strokeStyle = base; x.setLineDash([]); x.stroke(path);
+        // A light that runs along the line when the page or the wheel moves.
+        if (this.glow > 0.01) { const long = this.small ? 70 : 130, every = 900; x.globalAlpha = Math.min(1, this.glow); x.strokeStyle = run; x.setLineDash([long, every - long]); x.lineDashOffset = -(this.run + (k * 377) % every); x.stroke(path); x.globalAlpha = 1; }
+      });
+    }
+    push(by) { this.run += by; this.glow = Math.min(1, (this.glow || 0) + Math.abs(by) / 60); this.wake(); }
+    wake() { if (!this.going && !still.matches) { this.going = true; this.was = 0; requestAnimationFrame(t => this.tick(t)); } }
+    tick(now) {
+      const dt = this.was ? Math.min(0.04, (now - this.was) / 1000) : 1 / 60; this.was = now; let more = false;
+      if (this.seen && this.part !== 1) { for (let i = 0; i < 4; i++) { this.speed += ((1 - this.part) * 46 - this.speed * 8.2) * dt / 4; this.part += this.speed * dt / 4; } if (Math.abs(1 - this.part) < 0.0008 && Math.abs(this.speed) < 0.004) this.part = 1; else more = true; this.run += this.speed * 260 * dt; this.glow = Math.max(this.glow || 0, Math.min(1, this.speed)); }
+      const o = this.hole; if (o.r !== o.to || o.v) { for (let i = 0; i < 4; i++) { o.v += ((o.to - o.r) * 170 - o.v * 20) * dt / 4; o.r += o.v * dt / 4; } if (Math.abs(o.to - o.r) < 0.002 && Math.abs(o.v) < 0.01) { o.r = o.to; o.v = 0; } else more = true; }
+      if (this.glow > 0.01) { this.glow *= Math.exp(-dt / 0.45); more = true; } else this.glow = 0;
+      this.draw();
+      if (more && this.seen) requestAnimationFrame(t => this.tick(t)); else this.going = false;
+    }
+  }
+  const flows = [...document.querySelectorAll("[data-flow]")].map(e => new Flow(e));
+  let y0 = scrollY; addEventListener("scroll", () => { const d = scrollY - y0; y0 = scrollY; if (!still.matches) flows.forEach(f => f.seen && f.push(d * 1.1)); }, { passive: true });
+
+  // The wheel of the big mouse.
+  const ridges = $("ridges"); let marks = "";
+  for (let i = -6; i < 16; i++) marks += `<path class="ridge" d="M${405 + i * 9.2 - 14} ${346 + i * 18.9}l60 -29"/>`;
+  ridges.innerHTML = marks;
+  let turning = 0, far = 0;
+  $("turn").onclick = () => {
+    if (still.matches) return;
+    const id = ++turning, from = far; let start, last = 0;
     const frame = now => {
-      if (id !== running) return;
-      start ??= now; const s = (now - start) / 1000, clicks = Math.min(CLICKS, Math.floor(s / EVERY) + 1);
-      place(from + dir * clicks / CLICKS, from + dir * track.at(s));
-      $("ridges").setAttribute("transform", `translate(0 ${dir * Math.min(s, CLICKS * EVERY) * 100 % 10})`);
+      if (id !== turning) return; start ??= now; const s = (now - start) / 1000, at = track.at(s) * 760;
+      flows[0].push(at - last); last = at; far = from + at;
+      const m = (far * 0.16) % 18.9; ridges.setAttribute("transform", `translate(${m * 0.487} ${m})`); ridges.classList.toggle("on", s < track.length);
       if (s < track.length) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
-  }
+  };
 
-  $("wheel").addEventListener("click", turn);
-  $("wheel").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); turn(); } });
-  addEventListener("resize", layout);
-  layout();
-  if (!still.matches) setTimeout(() => { if (!running) { turn(); $("hint").style.display = ""; } }, 700);
+  // Two pages, one turn of the wheel.
+  const text = [["Monday", "The ferry leaves at nine. Sit on the left to see the cliffs."], ["Tuesday", "A slow day. Bread from the corner, then the long way round the harbour."], ["Wednesday", "The path up to the lighthouse starts behind the school. Take water."], ["Thursday", "Rain until noon. The small museum is dry, and it has good chairs."], ["Friday", "Swim early. By ten the whole village is there."], ["Saturday", "Market in the square: olives, honey, and a man who repairs clocks."], ["Sunday", "Nothing planned. Read on the wall until the last boat comes in."]];
+  const html = [...text, ...text, ...text].map(([a, b]) => `<b>${a}</b><p>${b}</p>`).join("");
+  $("plain").innerHTML = $("glide").innerHTML = html;
+  let on = 0, where = 0;
+  const go = () => {
+    const week = $("plain").scrollHeight / 3, id = ++on, from = where, to = from + 640; let start;
+    const put = (e, v) => { $(e).style.transform = `translateY(${-(v % week)}px)`; };
+    where = to % week;
+    if (still.matches) { put("plain", to); put("glide", to); return; }
+    const frame = now => {
+      if (id !== on) return; start ??= now; const s = (now - start) / 1000, n = Math.min(CLICKS, Math.floor(s / EVERY) + 1);
+      put("plain", from + 640 * n / CLICKS); put("glide", from + 640 * track.at(s));
+      if (s < track.length) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+  $("try").onclick = go;
+
+  // The ring, drawn: the place the pointer moves toward lights up, and its name stands in the middle.
+  const ring = $("ring"), places = [
+    ["Copy", "M-7-15h20v23h-20zM-13-7v22h19"], ["New tab", "M-15-8h30v23h-30zM0-3v13M-6.500 3.500h13", -3.5], ["Reopen closed tab", "M-12 2a12.500 12.500 0 1 1 3.500 8.500M-15-8l3 10 9.500-4", -1],
+    ["Close tab", "M-15-8h30v23h-30zM-5-1.500l10 10M5-1.500l-10 10", -3.5], ["Show desktop", "M-18-13h36v24h-36zM-7 18h14M0 11v7", -3], ["Mission Control", "M-18-13h21v15h-21zM8-13h10v15h-10zM-18 7h10v9h-10zM-3 7h21v9h-21z", -1.5],
+    ["More", "M-13 0h.01M0 0h.01M13 0h.01"], ["Full screen", "M-15-5v-10h10M15 5v10h-10M-15-15l11 11M15 15l-11-11"]];
+  places.forEach(([, d, up = 0], i) => { const a = (i * 45 - 90) * Math.PI / 180; ring.insertAdjacentHTML("beforeend", `<g class="spot" transform="translate(${(216 * Math.cos(a)).toFixed(1)} ${(216 * Math.sin(a)).toFixed(1)})"><g><circle r="56"/>${i === 6 ? '<circle class="dots" r="48"/>' : ""}<path transform="scale(1.15) translate(0 ${up})" d="${d}"${i === 6 ? ' style="stroke-width:7.5"' : ""}/></g></g>`); });
+  const spots = [...ring.querySelectorAll(".spot")];
+  const light = i => { spots.forEach((e, k) => e.classList.toggle("on", k === i)); ring.classList.toggle("picking", i >= 0); $("ring-name").textContent = i < 0 ? "" : places[i][0]; };
+  const toward = e => {
+    const b = ring.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2, a = Math.atan2(y, x);
+    $("dot").setAttribute("cx", 54 * Math.cos(a)); $("dot").setAttribute("cy", 54 * Math.sin(a));
+    light(Math.hypot(x, y) < b.width * 0.117 ? -1 : Math.round((a * 180 / Math.PI + 90 + 360) / 45) % 8);
+  };
+  ring.addEventListener("pointermove", toward); ring.addEventListener("pointerdown", toward);
+  light(1);
+
+  // The arrows: real ones from Glyo, on this page only.
+  const tips = { arrow: [5, 5], hand: [10, 6], bar: [15, 15] }, sheet = document.head.appendChild(document.createElement("style"));
+  const wear = a => {
+    const c = (k, back) => `image-set(url("img/pointer/${a}-${k}.png") 2x) ${tips[k].join(" ")}, ${back}`;
+    sheet.textContent = a ? `html,body,button,input,label,summary{cursor:${c("arrow", "default")}!important}a,a *,button,.arrows *,summary{cursor:${c("hand", "pointer")}!important}p,h1,h2,h3,li,pre,code{cursor:${c("bar", "text")}}` : "";
+    $("own").hidden = !a;
+  };
+  document.querySelectorAll("[name=arrow]").forEach(i => { i.checked = false; i.onchange = () => wear(i.value); });
+  $("own").onclick = () => { document.querySelector("[name=arrow]:checked").checked = false; wear(""); document.querySelector("[name=arrow]").focus({ preventScroll: true }); };
 })();
 </script>
 </body>
