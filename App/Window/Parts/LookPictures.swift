@@ -9,6 +9,9 @@ enum LookPictures {
     private static let detail = 3.0
     private static var kept: [String: CGImage] = [:]
 
+    /// The window is closed.
+    static func forget() { kept = [:] }
+
     private static func keep(_ key: String, _ make: () -> CGImage?) -> CGImage? {
         if let image = kept[key] { return image }
         let image = make()

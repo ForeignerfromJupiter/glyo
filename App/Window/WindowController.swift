@@ -93,6 +93,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         window?.contentView = nil
         MousePictures.forget()
         AppIcon.forget()
+        LookPictures.forget()
         // What drawing left behind goes back to the Mac once SwiftUI has let go of its views.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
     }

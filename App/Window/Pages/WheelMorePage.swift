@@ -93,7 +93,7 @@ struct SentenceView: View {
                     Text(text).font(.system(size: 16)).foregroundStyle(theme.text).layoutValue(key: SentenceFlow.Tight.self, value: piece.isTight)
                         .accessibilityHidden(true)
                 case let .word(word, text, byGlyo):
-                    WordBox(word: word, text: text, byGlyo: byGlyo, spoken: sentence.spoken)
+                    WordBox(word: word, text: text, byGlyo: byGlyo, spoken: sentence.spoken).layoutValue(key: SentenceFlow.Box.self, value: true)
                 }
             }
         }
@@ -104,14 +104,17 @@ struct SentenceView: View {
 
 /// Lays words out in lines, 32 points apart.
 struct SentenceFlow: Layout {
+    /// A full stop or a comma: right behind what it ends. Behind a box it goes a little closer, or it seems to float.
     struct Tight: LayoutValueKey { static let defaultValue = false }
+    struct Box: LayoutValueKey { static let defaultValue = false }
     private let gap = 4.5, row = 32.0
 
     private func places(_ width: CGFloat, _ views: Subviews) -> (points: [CGPoint], size: CGSize) {
-        var x = 0.0, y = 0.0, far = 0.0, points: [CGPoint] = []
+        var x = 0.0, y = 0.0, far = 0.0, points: [CGPoint] = [], isBox = false
         for (i, view) in views.enumerated() {
-            let size = view.sizeThatFits(.unspecified), before = i == 0 ? 0 : view[Tight.self] ? 1 : gap
+            let size = view.sizeThatFits(.unspecified), before = i == 0 ? 0 : view[Tight.self] ? (isBox ? -0.5 : 0) : gap
             if x + before + size.width > width, x > 0, !view[Tight.self] { x = 0; y += row } else { x += before }
+            isBox = view[Box.self]
             points.append(CGPoint(x: x, y: y + (row - size.height) / 2))
             x += size.width
             far = max(far, x)
