@@ -39,11 +39,19 @@ struct WindowView: View {
                     .animation(calm ? .easeOut(duration: 0.18) : showsNames ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: showsNames)
                     .allowsHitTesting(showsNames)
                     .accessibilityHidden(!showsNames)
-                if model.page.standsAlone || model.part != nil {
-                    PageHolder(part: model.part)
-                        // Another button for the ring moves the mouse, not its page.
-                        .id("\(model.page.standsAlone ? "" : model.part?.kind.rawValue ?? "") \(model.page)")
-                        .transition(PageMove(from: calm ? 0 : model.slide, delay: calm ? 0 : model.slideDelay))
+                let showsPage = model.page.standsAlone || model.part != nil
+                // Another button for the ring moves the mouse, not its page.
+                let page = showsPage ? "\(model.page.standsAlone ? "" : model.part?.kind.rawValue ?? "") \(model.page)" : ""
+                PageScroll(page: page) {
+                    if showsPage {
+                        PageHolder(part: model.part, isDeeper: model.isDeeper)
+                            .id(page)
+                            .transition(PageMove(from: calm ? 0 : model.slide, delay: calm ? 0 : model.slideDelay))
+                    }
+                }
+                .allowsHitTesting(showsPage)
+                .accessibilityHidden(!showsPage)
+                if showsPage {
                     PointedName(geometry: geometry)
                     NextControl(geometry: geometry)
                         .offset(x: 20, y: 602)
@@ -147,24 +155,53 @@ struct PageMove: Transition {
     }
 }
 
+/// Where the pages stand, one after the other. Everything fits, until a button has very many jobs.
+///
+/// One for all of them, and there on the whole mouse too: from macOS 26 on, every scroll view that leaves a window leaves
+/// 30 KB of AppKit's in memory (the soft edge under the title bar, also where there is none).
+struct PageScroll<Content: View>: View {
+    /// Another page starts at its top.
+    let page: String
+    @ViewBuilder let content: Content
+
+    private static var top: Double { 62 }
+
+    var body: some View {
+        ScrollViewReader { reader in
+            ScrollView(.vertical) {
+                ZStack(alignment: .topLeading) {
+                    Color.clear.frame(height: 0).id("top")
+                    content
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(width: WindowSize.columnWidth + PageHolder.edge + 16, height: WindowSize.stage.height - Self.top + PageHolder.edge)
+            .offset(x: WindowSize.column - PageHolder.edge, y: Self.top - PageHolder.edge)
+            .onChange(of: page) {
+                var now = Transaction()
+                now.disablesAnimations = true
+                withTransaction(now) { reader.scrollTo("top", anchor: .top) }
+            }
+        }
+    }
+}
+
 /// Which page belongs to a part.
 struct PageHolder: View {
     @Environment(WindowModel.self) private var model
     /// Nil on the page of a ring that no button opens.
     let part: MousePart?
+    /// A page behind another one has its way back above the title.
+    let isDeeper: Bool
+
     var body: some View {
-        // Everything fits, until a button has very many jobs.
-        ScrollView(.vertical) {
-            page.frame(width: WindowSize.columnWidth, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(edge)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(width: WindowSize.columnWidth + edge + 16, height: WindowSize.stage.height - top + edge)
-        .offset(x: WindowSize.column - edge, y: top - edge)
+        page.frame(width: WindowSize.columnWidth, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(Self.edge)
+            .padding(.top, isDeeper ? 0 : 16)
     }
 
-    private var top: Double { model.isDeeper ? 62 : 78 }
     /// Room for the keyboard's line around what stands at the edge.
-    private let edge = 6.0
+    static let edge = 6.0
 
     private var page: some View {
         Group {
