@@ -244,10 +244,12 @@ struct PageColumn<Content: View>: View {
 private struct MouseOutline: View {
     @Environment(\.windowTheme) private var theme
     var body: some View {
+        // Made here, not while drawing: SwiftUI may draw on another thread.
+        let line = MouseArt.make(.productivity).silhouette
         Canvas { context, _ in
             context.translateBy(x: 52, y: 56)
             context.scaleBy(x: 1.4, y: 1.4)
-            context.stroke(MouseArt.make(.productivity).silhouette, with: .color(theme.softText.opacity(0.7)),
+            context.stroke(line, with: .color(theme.softText.opacity(0.7)),
                            style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [5, 6]))
         }
         .frame(width: WindowSize.column, height: WindowSize.stage.height)

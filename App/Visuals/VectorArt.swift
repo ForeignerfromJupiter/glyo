@@ -30,13 +30,11 @@ enum VectorArt {
 
     @MainActor private static var cache: [String: MouseArt?] = [:]
 
-    static func load(_ name: String) -> MouseArt? {
-        MainActor.assumeIsolated {
-            if let cached = cache[name] { return cached }
-            let art = read(name)
-            cache[name] = art
-            return art
-        }
+    @MainActor static func load(_ name: String) -> MouseArt? {
+        if let cached = cache[name] { return cached }
+        let art = read(name)
+        cache[name] = art
+        return art
     }
 
     private static func read(_ name: String) -> MouseArt? {

@@ -15,7 +15,7 @@ struct MouseGeometry {
     /// The drawing and the parts it shows: the same for two mice of the same shape.
     let id: String
 
-    init(device: PointingDevice) {
+    @MainActor init(device: PointingDevice) {
         let layout = DeviceDiagram.layout(for: device)
         // Not heard from it yet (asleep, just connected, no permission): believe its device file, or every button would say
         // it can't be changed until the mouse answers.

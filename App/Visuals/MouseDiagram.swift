@@ -537,7 +537,7 @@ struct MouseLayout: Equatable {
     ///   - template: the device file's template ("productivity", "gaming", ...). Unknown mice get "everyday".
     ///   - controls: control IDs the mouse has. Nil means "unknown, show the template's usual set".
     ///   - buttons: the button number each control sends on this mouse (from its device file).
-    static func make(template: String?, controls: Set<String>?, buttons: [String: Int] = [:]) -> MouseLayout {
+    @MainActor static func make(template: String?, controls: Set<String>?, buttons: [String: Int] = [:]) -> MouseLayout {
         let shape = Shape(rawValue: template ?? "") ?? (controls?.contains("gesture") == true ? .productivity : .everyday)
         let art = MouseArt.make(shape)
         let all = art.hotspots.map { s in

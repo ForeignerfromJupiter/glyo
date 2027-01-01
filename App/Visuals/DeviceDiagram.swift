@@ -3,7 +3,7 @@ import DeviceKit
 
 /// Builds the drawing for one connected mouse from its device file (bundled or learned in setup).
 enum DeviceDiagram {
-    static func layout(for device: PointingDevice) -> MouseLayout {
+    @MainActor static func layout(for device: PointingDevice) -> MouseLayout {
         guard let entry = device.entry else { return MouseLayout.make(template: nil, controls: nil) }
         let controls = entry.controls ?? []
         var buttons: [String: Int] = [:]

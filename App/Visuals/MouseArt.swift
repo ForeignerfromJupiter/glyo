@@ -89,7 +89,7 @@ struct MouseArt: Equatable {
 
     // MARK: Shapes
 
-    static func make(_ shape: MouseLayout.Shape) -> MouseArt {
+    @MainActor static func make(_ shape: MouseLayout.Shape) -> MouseArt {
         if let art = VectorArt.load(shape.rawValue) { return art }
         return shape == .productivity ? productivity() : symmetric(shape)
     }
