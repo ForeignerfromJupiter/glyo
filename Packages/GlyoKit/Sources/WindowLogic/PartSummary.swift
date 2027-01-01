@@ -34,6 +34,9 @@ public struct PartSummary: Equatable, Sendable {
 
     public var isFilled: Bool { lines.contains(where: \.byGlyo) }
 
+    /// For VoiceOver. A sentence can go over two lines.
+    public var spoken: String { lines.dropFirst().reduce(lines.first?.text ?? "") { $0 + ($0.hasSuffix(",") ? " " : ", ") + $1.text } }
+
     /// The name over the lines.
     public static func title(of part: MousePart) -> String {
         part.kind == .sideButtons || part.kind == .otherButtons

@@ -64,4 +64,19 @@ import Testing
         felt.feel(nil, in: .settings)
         #expect(felt == GlideOnTrial())
     }
+
+    /// Keep B, then Undo: nothing is kept any more, and both can be felt again.
+    @Test func takenBackIsNotKept() {
+        var s = GlyoSettings(), trial = GlideTrial(aIsClassic: true)
+        trial.side = .b
+        let change = trial.keep(in: s)
+        change.apply(to: &s)
+        let other = trial.undone(SettingChange(text: "", before: .name("mx", nil), after: .name("mx", "Desk")))
+        #expect(!other && trial.result != nil)
+        let kept = trial.undone(change)
+        #expect(kept)
+        #expect(trial.result == nil && trial.canKeep && trial.side == .b)
+        let again = trial.undone(change)
+        #expect(!again)
+    }
 }

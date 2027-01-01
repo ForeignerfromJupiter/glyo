@@ -203,4 +203,56 @@ import Testing
         e.undo(in: &s)
         #expect(s == everywhere)
     }
+
+    // MARK: Arrow keys and VoiceOver: one step at a time
+
+    private func step(_ v: Double, at time: Double, _ e: inout Edits, _ s: inout GlyoSettings) throws {
+        if let new = words(s, e).settingSpeed(v) { e.drag(new, of: .speed, at: time, in: &s) }
+        e.rest(at: time)
+    }
+
+    @Test func quickStepsAreOneChange() throws {
+        var s = GlyoSettings(), e = Edits()
+        let old = s
+        for (i, v) in [1.1, 1.2, 1.3].enumerated() { try step(v, at: 10 + Double(i) * 0.8, &e, &s) }
+        #expect(s.scrolling.tuning.speed == 1.3)
+        e.undo(in: &s)
+        #expect(s == old)
+    }
+
+    @Test func stepsAfterAPauseAreTheirOwn() throws {
+        var s = GlyoSettings(), e = Edits()
+        try step(1.1, at: 10, &e, &s)
+        let between = s
+        try step(1.2, at: 11.5, &e, &s)
+        e.undo(in: &s)
+        #expect(s == between)
+    }
+
+    /// Two sliders, or something else in between, are never one change, however quick.
+    @Test func quickStepsOnTwoThingsStayApart() throws {
+        var s = GlyoSettings(), e = Edits()
+        try step(1.1, at: 10, &e, &s)
+        let between = s
+        let glide = try #require(words(s, e).settingGlide(1.4))
+        e.drag(glide, of: .glide, at: 10.2, in: &s)
+        e.rest(at: 10.2)
+        #expect(e.change?.text == glide.text)
+        e.undo(in: &s)
+        #expect(s == between)
+        try step(1.2, at: 10.4, &e, &s)
+        e.undo(in: &s)
+        #expect(s == between)
+    }
+
+    /// Undo goes with the window.
+    @Test func aClosedWindowForgets() throws {
+        var s = GlyoSettings(), e = Edits()
+        e.pick(g304)
+        try speed(1.5, &e, &s)
+        let now = s
+        e.forget()
+        #expect(e.change == nil && s == now && e.target == g304)
+        #expect(e.undo(in: &s) == nil)
+    }
 }

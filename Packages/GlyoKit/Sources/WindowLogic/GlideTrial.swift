@@ -15,6 +15,13 @@ public struct GlideTrial: Equatable, Sendable {
     public var feeling: GlideCurve { (side == .a) == aIsClassic ? .classic : .trackpad }
     public var canKeep: Bool { felt.count == 2 }
 
+    /// True: what was kept is taken back, so both are there to feel again.
+    public mutating func undone(_ change: SettingChange) -> Bool {
+        guard result != nil, case .glide = change.after else { return false }
+        result = nil
+        return true
+    }
+
     /// For every app, also where an app has scrolling of its own.
     public mutating func keep(in s: GlyoSettings) -> SettingChange {
         let curve = feeling, does = curve == .classic ? "drifts to a slow stop" : "slows down like a trackpad"
