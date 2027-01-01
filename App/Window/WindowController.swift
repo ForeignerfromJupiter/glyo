@@ -29,6 +29,7 @@ final class WindowController: NSObject, NSWindowDelegate {
 
     /// - Parameter takesKeyboard: false when it opens by itself and someone has just been typing in another app.
     func show(_ place: Place = .asItIs, takesKeyboard: Bool = true) {
+        let isNew = !isOpen
         open(at: place)
         // Called from the menu too, which is still closing then: macOS ignores an activation while a menu tracks.
         DispatchQueue.main.async { [weak self] in
@@ -39,6 +40,7 @@ final class WindowController: NSObject, NSWindowDelegate {
                 window.makeKeyAndOrderFront(nil)
             }
             window.orderFrontRegardless()
+            if isNew { self?.freesKeyboard() }
         }
     }
 
@@ -63,8 +65,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         view.safeAreaRegions = []
         window.contentView = view
         window.setContentSize(WindowSize.window)
-        // AppKit gives the first field the keyboard. Buttons that type would fill in the name of a new mouse.
-        DispatchQueue.main.async { [weak window] in if window?.firstResponder is NSText { window?.makeFirstResponder(nil) } }
+        freesKeyboard()
         looks(true)
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { [weak self] event in
             // AppKit calls this on the main thread. The event itself can't cross, so only the answer does.
@@ -72,6 +73,12 @@ final class WindowController: NSObject, NSWindowDelegate {
             let isTaken = MainActor.assumeIsolated { self?.handles(event) ?? false }
             return isTaken ? nil : event
         }
+    }
+
+    /// AppKit gives the first field the keyboard, once the view is in and again when the window comes up. Buttons that type
+    /// would fill in the name of a new mouse.
+    private func freesKeyboard() {
+        DispatchQueue.main.async { [weak self] in if self?.window?.firstResponder is NSText { self?.window?.makeFirstResponder(nil) } }
     }
 
     private func make() -> NSWindow {
