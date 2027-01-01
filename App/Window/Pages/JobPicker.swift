@@ -61,8 +61,10 @@ struct JobList: View {
                         Button { choose(action) } label: { FoundRow(action: action, isNow: action == now) }.buttonStyle(Pressable(action == now ? .picked : .row))
                     }
                 }
+                .padding(4)
             }
-            .frame(height: min(CGFloat(found.count) * 41, 410))
+            .frame(height: min(CGFloat(found.count) * 41, 410) + 8)
+            .padding(-4)
         }
     }
 
@@ -74,7 +76,7 @@ struct JobList: View {
                 let isNow = now == .openApp(path: app.path)
                 Button { choose(.openApp(path: app.path)) } label: {
                     VStack(spacing: 4) {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().interpolation(.high).frame(width: 34, height: 34)
+                        AppIcon(path: app.path, size: 34)
                         Text(app.name).font(.system(size: 12, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.onAction : theme.text).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
@@ -197,7 +199,7 @@ private struct FoundRow: View {
     var body: some View {
         HStack(spacing: 10) {
             if case let .openApp(path) = action {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 24, height: 24).frame(width: 26)
+                AppIcon(path: path, size: 24).frame(width: 26)
             } else {
                 Image(systemName: action.symbol).font(.system(size: 13)).foregroundStyle(isNow ? theme.onAction : theme.softText).frame(width: 26)
             }

@@ -72,15 +72,14 @@ struct JobPicture: View {
             if isTurned {
                 Circle().fill(theme.onAction)
             } else if summary.isFilled {
-                Circle().fill(theme.action)
-                if let edge = theme.actionEdge { Circle().strokeBorder(edge, lineWidth: 1) }
+                OrangeCircle()
             } else {
                 Circle().strokeBorder(theme.softText, lineWidth: 1.5)
             }
             switch summary.picture {
             case let .feel(preset): FeelCurve(kind: preset, ink: ink, area: summary.isFilled ? theme.onActionArea : theme.softText.opacity(0.16)).frame(width: 21, height: 17)
             case let .symbol(name): symbol(name)
-            case let .action(.openApp(path)): Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: size * 0.65, height: size * 0.65)
+            case let .action(.openApp(path)): AppIcon(path: path, size: size * 0.65)
             case let .action(action): symbol(action.symbol)
             case .ring: ring
             }
@@ -104,7 +103,7 @@ struct JobPicture: View {
         } else {
             ForEach(Array(apps.enumerated()), id: \.offset) { i, path in
                 let angle = Double(i) / Double(apps.count) * 2 * .pi - .pi / 2
-                Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().interpolation(.high).frame(width: 14, height: 14)
+                AppIcon(path: path, size: 14)
                     .offset(x: cos(angle) * 8, y: sin(angle) * 8 + (apps.count == 3 ? 1 : 0))
             }
         }

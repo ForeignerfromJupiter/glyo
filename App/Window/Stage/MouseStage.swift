@@ -65,7 +65,8 @@ final class MouseStageView: NSView {
     /// The part whose name the line comes from.
     private var lineFrom: MousePart.Kind?
 
-    private let mouse = CALayer()
+    /// Moved by the camera: what's under the mouse, the mouse, the light on its parts.
+    private let mouse = CALayer(), ground = CALayer(), body = CALayer()
     private var glows: [MousePictures.Light: CALayer] = [:]
     /// Beside the mouse, and over it.
     private let homeLines = CAShapeLayer(), homeLinesSoft = CAShapeLayer(), homeLinesOn = CAShapeLayer(), homeLinesSoftOn = CAShapeLayer()
@@ -88,7 +89,8 @@ final class MouseStageView: NSView {
         guard let root = layer else { return }
         root.masksToBounds = true
         mouse.anchorPoint = .zero
-        mouse.minificationFilter = .trilinear
+        body.minificationFilter = .trilinear
+        for l in [ground, body] { mouse.addSublayer(l) }
         rightFade.startPoint = CGPoint(x: 0, y: 0.5)
         rightFade.endPoint = CGPoint(x: 1, y: 0.5)
         rightFade.locations = [0.72, 0.97]
@@ -184,15 +186,17 @@ final class MouseStageView: NSView {
         let scale = window?.backingScaleFactor ?? 2
         root.backgroundColor = theme.page.cg
         mouse.bounds = CGRect(origin: .zero, size: MousePictures.size)
-        mouse.contents = pictures.mouse
-        mouse.contentsScale = 2
+        for (l, picture) in [(ground, pictures.ground), (body, pictures.mouse)] {
+            l.contents = picture?.image
+            l.frame = scaled(picture?.frame ?? .zero)
+        }
         for (_, l) in glows { l.removeFromSuperlayer() }
         for (_, l) in dots { l.removeFromSuperlayer() }
         for n in numbers { n.layer.removeFromSuperlayer() }
         glows = pictures.glows.mapValues { glow in
-            let l = CALayer(), k = StageCamera.closest
+            let l = CALayer()
             l.contents = glow.image
-            l.frame = CGRect(x: glow.frame.minX * k, y: glow.frame.minY * k, width: glow.frame.width * k, height: glow.frame.height * k)
+            l.frame = scaled(glow.frame)
             l.opacity = 0
             mouse.insertSublayer(l, below: over)
             return l
@@ -255,6 +259,8 @@ final class MouseStageView: NSView {
         for l in dots.values { l.contentsScale = scale }
         for shape in lines + [over] { shape.contentsScale = scale }
     }
+
+    private func scaled(_ r: CGRect) -> CGRect { r.applying(CGAffineTransform(scaleX: StageCamera.closest, y: StageCamera.closest)) }
 
     private func styleDots() {
         guard let geometry, let scene else { return }
@@ -403,7 +409,8 @@ final class MouseStageView: NSView {
         link?.isPaused = false
     }
 
-    private func settle() {
+    /// Everything at its place, now.
+    func settle() {
         camera.jump(to: camera.target)
         lead.jump(to: lead.target)
         place(seconds: 0)

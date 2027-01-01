@@ -48,10 +48,16 @@ struct KeyboardLine: ViewModifier {
     let radius: Double
     /// Rows that touch each other have it inside.
     var gap = 2.0
+    #if DEBUG
+    /// For pictures: the keyboard has nowhere to be while the screen is locked.
+    static let showsAll = UserDefaults.standard.bool(forKey: "GlyoKeyboardLines")
+    #else
+    static let showsAll = false
+    #endif
 
     func body(content: Content) -> some View {
         content.overlay {
-            if isFocused {
+            if isFocused || Self.showsAll {
                 windowShape(radius + gap + 2).strokeBorder(theme.focus, lineWidth: 2).padding(-gap - 2).allowsHitTesting(false)
             }
         }
@@ -70,5 +76,13 @@ struct Tick: View {
 /// "This changed": an orange circle with a tick in it.
 struct TickCircle: View {
     @Environment(\.windowTheme) private var theme
-    var body: some View { Tick().frame(width: 20, height: 20).background(Circle().fill(theme.action)) }
+    var body: some View { Tick().frame(width: 20, height: 20).background { OrangeCircle() } }
+}
+
+/// The circle behind a sign.
+struct OrangeCircle: View {
+    @Environment(\.windowTheme) private var theme
+    var body: some View {
+        Circle().fill(theme.action).overlay { if let edge = theme.actionEdge { Circle().strokeBorder(edge, lineWidth: 1) } }
+    }
 }

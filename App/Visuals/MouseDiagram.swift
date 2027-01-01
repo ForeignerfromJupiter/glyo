@@ -17,6 +17,9 @@ struct MouseDiagram: View {
     var prompting: String?
     var confirmed: Set<String> = []
     var skipped: Set<String> = []
+    /// The main window keeps the mouse and what's under it as two pictures.
+    enum Piece { case all, mouse, ground }
+    var piece = Piece.all
     /// The black drawing on a light page: its shadow is a real one, not a glow.
     var castsShadow = false
     var onSelect: ((MouseHotspot) -> Void)?
@@ -94,9 +97,12 @@ struct MouseDiagram: View {
         }
 
         // Contact shadow.
-        var shadow = c
-        shadow.addFilter(.blur(radius: 14))
-        shadow.fill(Path(ellipseIn: art.shadow), with: .color(.black.opacity(dark && !castsShadow ? 0.6 : 0.2)))
+        if piece != .mouse {
+            var shadow = c
+            shadow.addFilter(.blur(radius: 14))
+            shadow.fill(Path(ellipseIn: art.shadow), with: .color(.black.opacity(dark && !castsShadow ? 0.6 : 0.2)))
+            if piece == .ground { return }
+        }
 
         // Body: side and rim first, darker toward the back left.
         let body = art.silhouette.boundingRect
@@ -163,13 +169,16 @@ struct MouseDiagram: View {
         }
 
         // Ground: a wide soft pool, and a tighter, darker contact shadow right under the body.
-        var ground = c
-        ground.addFilter(.blur(radius: 26))
-        ground.fill(Path(ellipseIn: art.shadow.insetBy(dx: -18, dy: -8)), with: .color(dark && !castsShadow ? .white.opacity(0.055) : .black.opacity(0.11)))
-        var contact = c
-        contact.addFilter(.blur(radius: 9))
-        contact.fill(Path(ellipseIn: art.shadow.insetBy(dx: b.width * 0.16, dy: 6).offsetBy(dx: 0, dy: -6)),
-                     with: .color(dark && !castsShadow ? .white.opacity(0.05) : .black.opacity(0.16)))
+        if piece != .mouse {
+            var ground = c
+            ground.addFilter(.blur(radius: 26))
+            ground.fill(Path(ellipseIn: art.shadow.insetBy(dx: -18, dy: -8)), with: .color(dark && !castsShadow ? .white.opacity(0.055) : .black.opacity(0.11)))
+            var contact = c
+            contact.addFilter(.blur(radius: 9))
+            contact.fill(Path(ellipseIn: art.shadow.insetBy(dx: b.width * 0.16, dy: 6).offsetBy(dx: 0, dy: -6)),
+                         with: .color(dark && !castsShadow ? .white.opacity(0.05) : .black.opacity(0.16)))
+            if piece == .ground { return }
+        }
 
         // Volume: a solid body (so the ground never shows through), tinted and lit from the top right, falling off
         // toward the far side.

@@ -116,7 +116,7 @@ private struct PickMenuCommand: View {
                     ForEach(apps, id: \.processIdentifier) { one in Button(one.localizedName ?? "App") { app = one } }
                 } label: {
                     HStack(spacing: 7) {
-                        if let icon = app?.icon { Image(nsImage: icon).resizable().frame(width: 18, height: 18) }
+                        if let path = app?.bundleURL?.path { AppIcon(path: path, size: 18) }
                         Text(app?.localizedName ?? "Choose an app").font(.window13Bold).foregroundStyle(theme.text).lineLimit(1)
                         Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold)).foregroundStyle(theme.softText)
                     }

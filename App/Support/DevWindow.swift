@@ -10,12 +10,13 @@ import WindowLogic
 /// Developer-only: `-GlyoNewWindow YES` opens the main window that's being built (`docs/plans/new-window.md`), and
 /// `-GlyoWindowScript "mouse mx settings drawn wait 1 shot home click 800 142 wait 1 shot wheel"` plays clicks and keys to it and
 /// saves pictures. With a script nothing real is involved: the mice connected to this Mac aren't opened, Glyo stays out of
-/// the event path, and everything goes to this app's own queue. `-GlyoCalm YES` is the look with Reduce Motion.
+/// the event path, and everything goes to this app's own queue. `-GlyoCalm YES` is the look with Reduce Motion,
+/// `-GlyoStrong YES` with Increase Contrast.
 ///
 /// A script that starts with `real` shows the mice connected to this Mac instead. It only runs in safe mode, so nothing is
 /// written to them.
 ///
-/// Commands: `open` (behind every other window), `close`, `front` (needed for `measure`), `mouse A,B…` (mx, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
+/// Commands: `open` (behind every other window), `close`, `front` (needed for `measure`), `mouse A,B…` (mx, stuck, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
 /// `state active|paused|permission`, `browser unasked|denied`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
 /// `go PART`, `rest next|previous|up|down|left|right|off`, `press N` (a button on the mouse), `search TEXT`, `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
 /// `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`.
@@ -106,7 +107,7 @@ enum DevWindow {
         case "measured": report()
         case "print":
             let m = controller.model
-            say("memory \(Int(PerformanceSampler.memoryMB())) MB, window \(window == nil ? "closed" : "open")")
+            say("memory \(Int(PerformanceSampler.memoryMB())) MB, window \(controller.isOpen ? "open" : "closed")")
             say("open \(m.open.map(\.rawValue) ?? "-") page \(m.page) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' back \(m.justPutBack) parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices) buttons \(m.store.settings.buttons) chords \(m.store.settings.chords)")
         default: say("unknown command \(command)")
         }
@@ -146,7 +147,7 @@ enum DevWindow {
 
     private static func key(_ name: String) {
         let keys: [String: (UInt16, String)] = ["down": (125, "\u{F701}"), "up": (126, "\u{F700}"), "left": (123, "\u{F702}"), "right": (124, "\u{F703}"),
-                                                "return": (36, "\r"), "esc": (53, "\u{1B}"), "undo": (6, "z")]
+                                                "return": (36, "\r"), "esc": (53, "\u{1B}"), "undo": (6, "z"), "tab": (48, "\t"), "space": (49, " ")]
         guard let (code, text) = keys[name] else { return }
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: name == "undo" ? .command : [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -155,13 +156,31 @@ enum DevWindow {
         }
     }
 
-    /// macOS's own capture tool, of Glyo's window only. Works while it's behind other windows.
+    /// macOS's own capture tool, of Glyo's window only. Works while it's behind other windows, but not while the screen is
+    /// locked: then the window draws itself.
     private static func shoot(_ name: String) {
         guard let window, window.windowNumber > 0 else { say("no window for \(name)"); return }
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        if session?["CGSSessionScreenIsLocked"] as? Bool == true { draw(name, window); return }
         let tool = Process()
         tool.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         tool.arguments = ["-x", "-o", "-l\(window.windowNumber)", folder.appendingPathComponent(name + ".png").path]
         do { try tool.run() } catch { say("no picture for \(name)") }
+    }
+
+    private static func draw(_ name: String, _ window: NSWindow) {
+        guard let layer = window.contentView?.layer, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: Int(layer.bounds.width * 2), height: Int(layer.bounds.height * 2), bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        window.contentView?.layoutSubtreeIfNeeded()
+        window.contentView?.displayIfNeeded()
+        // Nothing moves on a locked screen: put the mouse where it's going.
+        stage(window.contentView)?.settle()
+        CATransaction.flush()
+        if layer.contentsAreFlipped() { context.translateBy(x: 0, y: layer.bounds.height * 2); context.scaleBy(x: 2, y: -2) } else { context.scaleBy(x: 2, y: 2) }
+        layer.render(in: context)
+        guard let image = context.makeImage() else { return }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
     }
 
     // MARK: Stand-ins
@@ -202,7 +221,8 @@ enum DevWindow {
             }
             var state = LogitechDeviceState()
             switch name {
-            case "mx":
+            case "mx", "stuck":
+                if name == "stuck" { state.problem = "The mouse didn't accept 1000 DPI (no answer)." }
                 state.battery = .init(percent: 50, level: nil, charging: false)
                 state.wheel = .init(freeSpinning: false, autoDisengage: 16, autoDisengageDefault: 16)
                 state.dpi = .init(current: 1000, defaultValue: 1000, choices: Array(stride(from: 200, through: 8000, by: 50)))

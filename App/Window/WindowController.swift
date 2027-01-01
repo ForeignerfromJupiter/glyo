@@ -7,7 +7,9 @@ import SwiftUI
 @MainActor
 final class WindowController: NSObject, NSWindowDelegate {
     let model: WindowModel
+    /// The same one every time. While it's closed it's empty.
     private(set) var window: NSWindow?
+    private(set) var isOpen = false
     private var monitor: Any?
 
     init(model: WindowModel) {
@@ -17,7 +19,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     }
 
     func show() {
-        if window == nil { make() }
+        open()
         // Called from the menu too, which is still closing then: macOS ignores an activation while a menu tracks.
         DispatchQueue.main.async { [weak self] in
             guard let window = self?.window else { return }
@@ -30,12 +32,31 @@ final class WindowController: NSObject, NSWindowDelegate {
     #if DEBUG
     /// For pictures while someone works on this Mac: opens behind every other window and takes nothing from them.
     func showBehind() {
-        if window == nil { make() }
+        open()
         window?.orderBack(nil)
     }
     #endif
 
-    private func make() {
+    private func open() {
+        guard !isOpen else { return }
+        isOpen = true
+        let window = window ?? make()
+        self.window = window
+        let view = NSHostingView(rootView: WindowView(model: model))
+        view.sizingOptions = []
+        view.safeAreaRegions = []
+        window.contentView = view
+        window.setContentSize(WindowSize.window)
+        model.live.watch()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { [weak self] event in
+            // AppKit calls this on the main thread. The event itself can't cross, so only the answer does.
+            nonisolated(unsafe) let event = event
+            let isTaken = MainActor.assumeIsolated { self?.handles(event) ?? false }
+            return isTaken ? nil : event
+        }
+    }
+
+    private func make() -> NSWindow {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: WindowSize.window),
                               styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Glyo"
@@ -47,33 +68,10 @@ final class WindowController: NSObject, NSWindowDelegate {
         window.titlebarSeparatorStyle = .none
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        let view = NSHostingView(rootView: WindowView(model: model))
-        view.sizingOptions = []
-        view.safeAreaRegions = []
-        window.contentView = view
         window.setContentSize(WindowSize.window)
         window.center()
         window.delegate = self
-        self.window = window
-        prepare()
-        model.live.watch()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { [weak self] event in
-            // AppKit calls this on the main thread. The event itself can't cross, so only the answer does.
-            nonisolated(unsafe) let event = event
-            let isTaken = MainActor.assumeIsolated { self?.handles(event) ?? false }
-            return isTaken ? nil : event
-        }
-    }
-
-    /// Draws every connected mouse before it's needed, so the first move and the first switch are as quick as the rest.
-    private func prepare() {
-        let theme = WindowTheme(dark: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
-        for mouse in model.mice.prefix(3) where mouse.id != model.device?.id {
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.window != nil else { return }
-                _ = MousePictures.make(self.model.geometry(of: mouse), theme: theme)
-            }
-        }
+        return window
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -81,10 +79,13 @@ final class WindowController: NSObject, NSWindowDelegate {
         monitor = nil
         model.closeList()
         model.live.unwatch()
-        // A closed window costs no memory.
+        // A closed window costs next to no memory.
+        isOpen = false
         window?.contentView = nil
-        window = nil
         MousePictures.forget()
+        AppIcon.forget()
+        // What drawing left behind goes back to the Mac once SwiftUI has let go of its views.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
     }
 
     /// Glyo's window is in front and the pointer is over it: a press on the mouse only shows itself, its job stays off.
