@@ -1,4 +1,5 @@
 #if DEBUG
+import ActionEngine
 import AppKit
 import DeviceDatabase
 import DeviceKit
@@ -130,6 +131,16 @@ enum DevWindow {
             let on = word()
             controller.model.restingWay = ["next": 1, "previous": -1][on]
             controller.model.restingMove = MoveDirection(rawValue: on)
+        case "ringshot":
+            // The ring that opens on the screen, off the screen: its name, the bubble you're on, and the one in its fan. -1: none.
+            ringShot(word(), on: Int(number()), fan: Int(number()))
+            delay = 1.2
+        case "ringlive":
+            // The one that's open right now, by "Try It".
+            let name = word()
+            if let panel = NSApp.windows.first(where: { $0.level == .popUpMenu && $0.isVisible }) {
+                draw(panel, ground: NSColor(srgbRed: 0.55, green: 0.66, blue: 0.72, alpha: 1), to: folder.appendingPathComponent(name + ".png"))
+            } else { say("no ring is open") }
         case "wait": delay = number()
         case "shot": shoot(word()); delay = 0.5
         case "film":
@@ -206,6 +217,29 @@ enum DevWindow {
         tool.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         tool.arguments = ["-x", "-o", "-l\(window.windowNumber)", folder.appendingPathComponent(name + ".png").path]
         do { try tool.run() } catch { say("no picture for \(name)") }
+    }
+
+    private static func ringShot(_ name: String, on: Int, fan: Int) {
+        guard let ring = app?.settings.settings.ring else { return }
+        let model = RingModel(config: ring), d = RingView.panelDiameter(for: ring.size)
+        model.roomForFans = true
+        model.visible = true
+        model.highlighted = on < 0 ? nil : on
+        model.pointerAngle = on < 0 ? 0.8 : nil
+        if fan >= 0, on >= 0 {
+            let items = [GlyoAction.system(.newTab), .system(.reopenTab), .system(.emoji), .system(.lastApp)].map { RingItem.from($0) }
+            model.openFan(parent: on, items: items, geometry: RingGeometry.Fan(count: items.count, direction: 2 * .pi * Double(on) / Double(ring.slots.count)))
+            model.fanHighlighted = fan
+        }
+        let panel = NSPanel(contentRect: NSRect(x: -9000, y: -9000, width: d, height: d), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.contentView = NSHostingView(rootView: RingView(model: model))
+        panel.contentView?.wantsLayer = true
+        panel.isReleasedWhenClosed = false
+        panel.orderFrontRegardless()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            draw(panel, ground: NSColor(srgbRed: 0.55, green: 0.66, blue: 0.72, alpha: 1), to: folder.appendingPathComponent(name + ".png"))
+            panel.close()
+        }
     }
 
     static var isLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }

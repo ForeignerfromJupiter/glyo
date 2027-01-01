@@ -84,8 +84,8 @@ final class RingModel {
     }
 }
 
-/// The action ring (M6): bubbles floating around the pointer, no backdrop. The highlighted bubble grows and
-/// glows, its name shows in the middle, and a small comet in the middle points where the pointer is heading.
+/// The action ring (M6): bubbles on a disc around the pointer. The highlighted bubble grows and turns orange, its name
+/// shows beside it, and a small comet in the middle points where the pointer is heading.
 /// Used live at the pointer and as the preview in settings.
 struct RingView: View {
     let model: RingModel
@@ -97,6 +97,9 @@ struct RingView: View {
     var onSwap: ((Int, Int) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var look
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var theme: WindowTheme { WindowTheme(dark: look == .dark, strong: contrast == .increased) }
 
     static let bubble: CGFloat = 56
     /// Room for the bubbles, their labels and their glow.
@@ -115,10 +118,12 @@ struct RingView: View {
         let ringD = Self.diameter(for: model.size)
         let d = model.roomForFans ? Self.panelDiameter(for: model.size) : ringD
         ZStack {
-            // A faint halo so the bubbles feel like one object, without a backdrop.
+            let disc = (radius + Self.bubble / 2 + 12) * 2
             Circle()
-                .fill(RadialGradient(colors: [Color.black.opacity(0.22), .clear], center: .center, startRadius: radius * 0.4, endRadius: ringD / 2))
-                .frame(width: ringD, height: ringD)
+                .fill(theme.ringDisc)
+                .overlay(Circle().strokeBorder(theme.edge, lineWidth: 1))
+                .shadow(color: .black.opacity(0.22), radius: 14, y: 5)
+                .frame(width: disc, height: disc)
                 .opacity(model.visible ? 1 : 0)
                 .allowsHitTesting(false)
 
@@ -161,15 +166,7 @@ struct RingView: View {
             // Only the chosen bubble gets a label, floating just below it, so the ring stays a clean cloud.
             .overlay(alignment: .bottom) {
                 if on, let item {
-                    Text(item.title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(.regularMaterial))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.15)))
-                        .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                    RingName(text: item.title, theme: theme)
                         .offset(y: 26)
                         .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .top)))
                 }
@@ -200,15 +197,15 @@ struct RingView: View {
         let item = model.highlighted.flatMap { model.items.indices.contains($0) ? model.items[$0] : nil }
         return ZStack {
             Circle()
-                .fill(.ultraThinMaterial)
-                .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-                .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+                .fill(theme.ringBubble)
+                .overlay(Circle().strokeBorder(theme.bubbleEdge, lineWidth: 1))
+                .shadow(color: theme.shadow, radius: 5, y: 2)
             // Direction comet: where the pointer is heading.
             if let angle = model.pointerAngle, item == nil || onSwap == nil {
                 Circle()
-                    .fill(Color.accentColor)
-                    .frame(width: 7, height: 7)
-                    .shadow(color: Color.accentColor, radius: 5)
+                    .fill(theme.dotSmall)
+                    .overlay { if let edge = theme.dotSmallEdge { Circle().strokeBorder(edge, lineWidth: 1) } }
+                    .frame(width: 8, height: 8)
                     .offset(x: 27 * sin(angle), y: -27 * cos(angle))
             }
             VStack(spacing: 1) {
@@ -217,7 +214,7 @@ struct RingView: View {
                     if onSwap != nil {
                         Text(item.title).font(.system(size: 10, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2)
                     } else if item.isGroup {
-                        Image(systemName: "arrow.up.forward.circle").font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+                        Image(systemName: "arrow.up.forward.circle").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.softText)
                     }
                 } else if model.inGroup {
                     Image(systemName: "chevron.backward").font(.system(size: 13, weight: .bold))
@@ -226,9 +223,10 @@ struct RingView: View {
                     Text(onSwap == nil ? "Cancel" : "Drag to\nswap")
                         .font(.system(size: 10, weight: .medium))
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.softText)
                 }
             }
+            .foregroundStyle(theme.text)
             .padding(6)
             .contentTransition(.opacity)
         }
@@ -249,6 +247,8 @@ struct FanView: View {
 
     @State private var out = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var look
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private func point(_ angle: Double, _ r: Double) -> CGPoint {
         CGPoint(x: from.x + r * sin(angle), y: from.y - r * cos(angle))
@@ -256,21 +256,19 @@ struct FanView: View {
 
     var body: some View {
         let g = fan.geometry
-        let reach = out || reduceMotion
+        let reach = out || reduceMotion, theme = WindowTheme(dark: look == .dark, strong: contrast == .increased)
         ZStack {
             // The track the bubbles sit on.
             GeometryReader { proxy in
                 let c = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
-                Path { path in
-                    let a0 = g.angle(of: 0) - 0.12, a1 = g.angle(of: max(g.count - 1, 0)) + 0.12
-                    for k in 0...32 {
-                        let p = point(a0 + (a1 - a0) * Double(k) / 32, g.radius)
-                        let q = CGPoint(x: c.x + p.x, y: c.y + p.y)
-                        k == 0 ? path.move(to: q) : path.addLine(to: q)
-                    }
+                let track = Path { path in
+                    // Angles count from the top here, and from the right there.
+                    path.addArc(center: CGPoint(x: c.x + from.x, y: c.y + from.y), radius: g.radius,
+                                startAngle: .radians(g.angle(of: 0) - 0.12 - .pi / 2), endAngle: .radians(g.angle(of: max(g.count - 1, 0)) + 0.12 - .pi / 2), clockwise: false)
                 }
-                .stroke(Color.black.opacity(0.2), style: StrokeStyle(lineWidth: RingView.fanBubble + 12, lineCap: .round))
-                .opacity(reach ? 1 : 0)
+                .strokedPath(StrokeStyle(lineWidth: RingView.fanBubble + 12, lineCap: .round))
+                track.fill(theme.ringDisc).stroke(theme.edge, lineWidth: 1).shadow(color: .black.opacity(0.22), radius: 14, y: 5)
+                    .opacity(reach ? 1 : 0)
             }
             .allowsHitTesting(false)
 
@@ -283,15 +281,7 @@ struct FanView: View {
                         // the fan's other bubbles.
                         if on {
                             let a = g.angle(of: j)
-                            Text(item.title)
-                                .font(.system(size: 11, weight: .semibold))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Capsule().fill(.regularMaterial))
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.15)))
-                                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                            RingName(text: item.title, theme: theme)
                                 // Beside the bubble when the fan points sideways, above or below it otherwise.
                                 .frame(width: 1, alignment: abs(sin(a)) > 0.6 ? (sin(a) > 0 ? .leading : .trailing) : .center)
                                 .offset(x: abs(sin(a)) > 0.6 ? (sin(a) > 0 ? 32 : -32) : 0,
@@ -314,7 +304,24 @@ struct FanView: View {
     }
 }
 
-/// One glossy bubble: a gradient by kind of action, a sheen on top, the icon, and a glow when chosen.
+/// The name beside the bubble you're on.
+private struct RingName: View {
+    let text: String, theme: WindowTheme
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(theme.text)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(theme.panel))
+            .overlay(Capsule().strokeBorder(theme.edge, lineWidth: 1))
+            .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+    }
+}
+
+/// One bubble: its sign, and orange once you're on it.
 struct RingBubble: View {
     let item: RingItem?
     var on = false
@@ -322,48 +329,37 @@ struct RingBubble: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.colorScheme) private var look
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
-        let tint = item?.tint ?? .empty
+        let theme = WindowTheme(dark: look == .dark, strong: contrast == .increased)
         ZStack {
             if let item {
-                // Resting: neutral glass. Chosen: its colour fades in as it grows (Ashik, Nov 12, 2026).
-                Circle().fill(.ultraThinMaterial)
-                Circle().fill(Color.white.opacity(0.07))
-                Circle()
-                    .fill(LinearGradient(colors: tint.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .opacity(on ? (tint == .app ? 0.5 : 0.95) : 0)
-                // Soft light from above, like glass.
-                Circle()
-                    .fill(RadialGradient(colors: [.white.opacity(on ? 0.32 : 0.16), .white.opacity(0)], center: UnitPoint(x: 0.35, y: 0.15),
-                                         startRadius: 0, endRadius: size * 0.6))
-                Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom),
-                                      lineWidth: 1)
-                glyph(item, tint: tint, on: on)
+                Circle().fill(theme.ringBubble).shadow(color: theme.shadow, radius: 5, y: 2)
+                Circle().fill(theme.action).opacity(on ? 1 : 0)
+                Circle().strokeBorder(on ? theme.actionEdge ?? .clear : theme.bubbleEdge, lineWidth: 1)
+                glyph(item, ink: on ? theme.onAction : theme.text)
                 if item.isGroup {
-                    Circle().strokeBorder(Color.white.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, dash: [2.5, 3]))
+                    Circle().strokeBorder(on ? theme.onAction : theme.bubbleGap, style: StrokeStyle(lineWidth: 1.2, dash: [2.5, 3]))
                         .padding(4)
                 }
             } else {
-                Circle().strokeBorder(Color.primary.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                Circle().strokeBorder(theme.bubbleGap, style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
             }
         }
         .frame(width: size, height: size)
-        .shadow(color: .black.opacity(item == nil ? 0 : 0.35), radius: 8, y: 5)
-        .shadow(color: on ? (tint.colors.last ?? .accentColor).opacity(0.85) : .clear, radius: 16)
         .scaleEffect(on && !reduceMotion ? 1.2 : 1)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.7), value: on)
     }
 
     @ViewBuilder
-    private func glyph(_ item: RingItem, tint: RingTint, on: Bool) -> some View {
-        // White on the coloured, chosen bubble; plain text colour on resting glass.
-        let ink: Color = on ? tint.glyph : .primary
+    private func glyph(_ item: RingItem, ink: Color) -> some View {
         switch item.icon {
         case let .symbol(name):
             Image(systemName: name)
                 .font(.system(size: size * 0.36, weight: .semibold))
                 .foregroundStyle(ink)
-                .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
         case let .text(text):
             Text(text)
                 .font(.system(size: size * 0.27, weight: .bold, design: .rounded))

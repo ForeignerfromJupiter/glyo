@@ -26,7 +26,6 @@ struct RingItem: Identifiable {
     var title: String
     var subtitle: String?
     var icon: Icon
-    var tint: RingTint
     var kind: Kind
 
     var isGroup: Bool {
@@ -45,35 +44,10 @@ struct RingItem: Identifiable {
     var opensFan: Bool { isGroup || appPath != nil }
 }
 
-/// Bubble colours by kind of action, so the ring reads at a glance.
-enum RingTint {
-    case system, media, shortcut, app, web, script, window, clipboard, context, device, more, empty
-
-    var colors: [Color] {
-        switch self {
-        case .system: [Color(red: 0.36, green: 0.62, blue: 1.0), Color(red: 0.16, green: 0.38, blue: 0.95)]
-        case .media: [Color(red: 1.0, green: 0.42, blue: 0.55), Color(red: 0.88, green: 0.18, blue: 0.40)]
-        case .shortcut: [Color(white: 0.42), Color(white: 0.22)]
-        case .app: [Color(white: 0.96), Color(white: 0.86)]
-        case .web: [Color(red: 0.30, green: 0.78, blue: 0.95), Color(red: 0.10, green: 0.55, blue: 0.85)]
-        case .script: [Color(red: 1.0, green: 0.70, blue: 0.30), Color(red: 0.95, green: 0.48, blue: 0.10)]
-        case .window: [Color(red: 0.30, green: 0.85, blue: 0.75), Color(red: 0.08, green: 0.62, blue: 0.56)]
-        case .clipboard: [Color(red: 1.0, green: 0.84, blue: 0.30), Color(red: 0.93, green: 0.65, blue: 0.08)]
-        case .context: [Color(red: 0.72, green: 0.52, blue: 1.0), Color(red: 0.50, green: 0.30, blue: 0.92)]
-        case .device: [Color(red: 0.45, green: 0.85, blue: 0.45), Color(red: 0.20, green: 0.65, blue: 0.30)]
-        case .more: [Color(red: 0.55, green: 0.55, blue: 0.70), Color(red: 0.35, green: 0.35, blue: 0.50)]
-        case .empty: [Color.primary.opacity(0.06), Color.primary.opacity(0.03)]
-        }
-    }
-
-    /// Glyph colour on the bubble.
-    var glyph: Color { self == .app ? Color(white: 0.2) : .white }
-}
-
 extension RingItem {
     /// A bubble for a saved action.
     static func from(_ action: GlyoAction) -> RingItem {
-        RingItem(title: title(for: action), icon: icon(for: action), tint: tint(for: action), kind: .action(action))
+        RingItem(title: title(for: action), icon: icon(for: action), kind: .action(action))
     }
 
     /// Apps show their own name ("Brave Browser"), not "Open Brave Browser".
@@ -93,10 +67,10 @@ extension RingItem {
         case let .action(a):
             return from(a)
         case let .group(g):
-            return RingItem(title: g.name, icon: .symbol("ellipsis"), tint: .more,
+            return RingItem(title: g.name, icon: .symbol("ellipsis"),
                             kind: .group(title: g.name, items: g.slots.map { $0.map(from) }))
         case let .smart(s):
-            return RingItem(title: s.title, icon: .symbol(SmartRing.symbol(s)), tint: .context, kind: .smart(s))
+            return RingItem(title: s.title, icon: .symbol(SmartRing.symbol(s)), kind: .smart(s))
         }
     }
 
@@ -105,26 +79,6 @@ extension RingItem {
         case let .keyboardShortcut(s): .text(s.displayString)
         case let .openApp(path): .image(NSWorkspace.shared.icon(forFile: path))
         default: .symbol(action.symbol)
-        }
-    }
-
-    static func tint(for action: GlyoAction) -> RingTint {
-        switch action {
-        case .keyboardShortcut: .shortcut
-        case let .system(a):
-            switch a.group {
-            case .editing: .shortcut
-            case .windows: .window
-            case .desktop, .tools: .system
-            }
-        case .media: .media
-        case .mouse: .system
-        case .openApp: .app
-        case .openURL: .web
-        case .appleShortcut, .appleScript, .shellCommand: .script
-        case .logitech: .device
-        case .actionRing: .more
-        case .menuCommand: .shortcut
         }
     }
 }

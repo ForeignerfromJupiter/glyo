@@ -60,7 +60,7 @@ final class SmartRing {
         case .apps: "No other apps open"
         case .nowPlaying: "Nothing playing"
         }
-        return RingItem(title: text, icon: .symbol("info.circle"), tint: .more, kind: .run {})
+        return RingItem(title: text, icon: .symbol("info.circle"), kind: .run {})
     }
 
     // MARK: Under the pointer
@@ -107,17 +107,17 @@ final class SmartRing {
             let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let short = query.count > 24 ? String(query.prefix(23)) + "…" : query
             items.append(RingItem.from(.system(.copy)))
-            items.append(run("Search “\(short)”", "magnifyingglass", .web) { Self.open("https://www.google.com/search?q=", query) })
-            items.append(run("Translate", "translate", .web) { Self.open("https://translate.google.com/?sl=auto&op=translate&text=", query) })
+            items.append(run("Search “\(short)”", "magnifyingglass") { Self.open("https://www.google.com/search?q=", query) })
+            items.append(run("Translate", "translate") { Self.open("https://translate.google.com/?sl=auto&op=translate&text=", query) })
             items.append(RingItem.from(.system(.lookUp)))
             if let url = URL(string: query), url.scheme?.hasPrefix("http") == true {
-                items.append(run("Open Link", "safari", .web) { NSWorkspace.shared.open(url) })
+                items.append(run("Open Link", "safari") { NSWorkspace.shared.open(url) })
             }
         }
         if let link = context.link, items.count < ActionRingConfig.slotRange.upperBound {
             let host = link.host() ?? "link"
-            items.append(run("Open \(host)", "safari", .web) { NSWorkspace.shared.open(link) })
-            items.append(run("Copy Link", "link", .clipboard) {
+            items.append(run("Open \(host)", "safari") { NSWorkspace.shared.open(link) })
+            items.append(run("Copy Link", "link") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(link.absoluteString, forType: .string)
             })
@@ -130,7 +130,7 @@ final class SmartRing {
     func windowItems() -> [RingItem?] {
         guard let window = window() else { return [] }
         func tile(_ title: String, _ symbol: String, _ frame: @escaping (NSRect) -> NSRect) -> RingItem {
-            run(title, symbol, .window) { Self.move(window, to: frame) }
+            run(title, symbol) { Self.move(window, to: frame) }
         }
         return [
             tile("Left Half", "rectangle.lefthalf.inset.filled", { NSRect(x: $0.minX, y: $0.minY, width: $0.width / 2, height: $0.height) }),
@@ -139,8 +139,8 @@ final class SmartRing {
             tile("Bottom Half", "rectangle.bottomhalf.inset.filled", { NSRect(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height / 2) }),
             tile("Maximize", "arrow.up.left.and.arrow.down.right", { $0 }),
             tile("Center", "rectangle.center.inset.filled", { $0.insetBy(dx: $0.width * 0.15, dy: $0.height * 0.1) }),
-            run("Next Display", "display.2", .window) { Self.moveToNextDisplay(window) },
-            run("Minimize", "minus.rectangle", .window) { AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue) },
+            run("Next Display", "display.2") { Self.moveToNextDisplay(window) },
+            run("Minimize", "minus.rectangle") { AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue) },
         ]
     }
 
@@ -201,7 +201,7 @@ final class SmartRing {
 
     func clipboardItems() -> [RingItem?] {
         clipboard.entries.map { entry in
-            RingItem(title: entry.preview, icon: .symbol(entry.isLink ? "link" : "doc.text"), tint: .clipboard,
+            RingItem(title: entry.preview, icon: .symbol(entry.isLink ? "link" : "doc.text"),
                      kind: .run { [weak self] in
                          self?.clipboard.restore(entry)
                          // Paste it where you were.
@@ -219,7 +219,7 @@ final class SmartRing {
             .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != me && $0.processIdentifier != front }
             .prefix(ActionRingConfig.slotRange.upperBound)
             .map { app in
-                RingItem(title: app.localizedName ?? "App", icon: app.icon.map { .image($0) } ?? .symbol("app.fill"), tint: .app,
+                RingItem(title: app.localizedName ?? "App", icon: app.icon.map { .image($0) } ?? .symbol("app.fill"),
                          kind: .run { app.activate() })
             }
     }
@@ -237,7 +237,7 @@ final class SmartRing {
         guard let app = NSWorkspace.shared.runningApplications.first(where: {
             $0.bundleURL?.standardizedFileURL.path == target || (id != nil && $0.bundleIdentifier == id && target == "/Applications/Safari.app")
         }) else {
-            return [RingItem(title: "Open \(name)", icon: .symbol("arrow.up.forward.app.fill"), tint: .app, kind: .action(.openApp(path: path)))]
+            return [RingItem(title: "Open \(name)", icon: .symbol("arrow.up.forward.app.fill"), kind: .action(.openApp(path: path)))]
         }
         let bundleID = app.bundleIdentifier ?? ""
         let ax = AXUIElementCreateApplication(app.processIdentifier)
@@ -253,7 +253,7 @@ final class SmartRing {
                 for tab in Self.mediaTabs(bundleID).prefix(2) {
                     let site = MediaSites.site(for: tab.url)?.name ?? "Video"
                     mediaTitles.insert(tab.title)
-                    var item = run(Self.short("\(site) · \(Self.trimSite(tab.title))"), "play.rectangle.fill", .media) {
+                    var item = run(Self.short("\(site) · \(Self.trimSite(tab.title))"), "play.rectangle.fill") {
                         BrowserTabs.show(tab, in: bundleID)
                     }
                     item.subtitle = tab.title
@@ -274,7 +274,7 @@ final class SmartRing {
                   let title = Self.string(window, kAXTitleAttribute)?.trimmingCharacters(in: .whitespaces), !title.isEmpty,
                   !mediaTitles.contains(where: { title.hasPrefix($0) }) else { continue }
             let minimized = (Self.value(window, kAXMinimizedAttribute) as? Bool) == true
-            items.append(run(Self.short(title), minimized ? "minus.rectangle" : "macwindow", .window) { Self.bringForward(window, of: app) })
+            items.append(run(Self.short(title), minimized ? "minus.rectangle" : "macwindow") { Self.bringForward(window, of: app) })
             windowCount += 1
         }
 
@@ -282,7 +282,7 @@ final class SmartRing {
         if bundleID == FigmaRecents.bundleID {
             for file in FigmaRecents.recent() {
                 let symbol = file.kind == "whiteboard" ? "rectangle.on.rectangle.angled" : file.kind == "slides" ? "rectangle.split.3x1" : "doc.richtext"
-                items.append(run(Self.short(file.title), symbol, .web) { FigmaRecents.open(file) })
+                items.append(run(Self.short(file.title), symbol) { FigmaRecents.open(file) })
             }
         }
 
@@ -293,19 +293,19 @@ final class SmartRing {
                 : lower.contains("private") || lower.contains("incognito") ? "eyeglasses"
                 : lower.contains("tab") ? "plus.square.on.square"
                 : lower.contains("window") ? "plus.rectangle.on.rectangle" : "doc.badge.plus"
-            items.append(run(title, symbol, .system) {
+            items.append(run(title, symbol) {
                 app.activate()
                 AXUIElementPerformAction(item, kAXPressAction as CFString)
             })
         }
 
         if askForTabs {
-            items.append(run("Show \(name) tabs", "play.rectangle.on.rectangle", .more) {
+            items.append(run("Show \(name) tabs", "play.rectangle.on.rectangle") {
                 BrowserTabs.requestPermission(bundleID) { _ in }
             })
         }
         if items.isEmpty {
-            items.append(run("Switch to \(name)", "arrow.up.forward.app.fill", .app) { app.unhide(); app.activate() })
+            items.append(run("Switch to \(name)", "arrow.up.forward.app.fill") { app.unhide(); app.activate() })
         }
         return Array(items.prefix(ActionRingConfig.slotRange.upperBound))
     }
@@ -367,12 +367,12 @@ final class SmartRing {
         let track = Self.nowPlaying()
         let title = track.map { "\($0.name) · \($0.artist)" }
         return [
-            RingItem(title: "Previous", icon: .symbol("backward.fill"), tint: .media, kind: .action(.media(.previous))),
-            RingItem(title: title ?? "Play / Pause", icon: .symbol("playpause.fill"), tint: .media, kind: .action(.media(.playPause))),
-            RingItem(title: "Next", icon: .symbol("forward.fill"), tint: .media, kind: .action(.media(.next))),
-            RingItem(title: "Volume Up", icon: .symbol("speaker.wave.3.fill"), tint: .media, kind: .action(.media(.volumeUp))),
-            RingItem(title: "Mute", icon: .symbol("speaker.slash.fill"), tint: .media, kind: .action(.media(.mute))),
-            RingItem(title: "Volume Down", icon: .symbol("speaker.wave.1.fill"), tint: .media, kind: .action(.media(.volumeDown))),
+            RingItem(title: "Previous", icon: .symbol("backward.fill"), kind: .action(.media(.previous))),
+            RingItem(title: title ?? "Play / Pause", icon: .symbol("playpause.fill"), kind: .action(.media(.playPause))),
+            RingItem(title: "Next", icon: .symbol("forward.fill"), kind: .action(.media(.next))),
+            RingItem(title: "Volume Up", icon: .symbol("speaker.wave.3.fill"), kind: .action(.media(.volumeUp))),
+            RingItem(title: "Mute", icon: .symbol("speaker.slash.fill"), kind: .action(.media(.mute))),
+            RingItem(title: "Volume Down", icon: .symbol("speaker.wave.1.fill"), kind: .action(.media(.volumeDown))),
         ]
     }
 
@@ -405,8 +405,8 @@ final class SmartRing {
 
     // MARK: Helpers
 
-    private func run(_ title: String, _ symbol: String, _ tint: RingTint, _ work: @escaping @MainActor () -> Void) -> RingItem {
-        RingItem(title: title, icon: .symbol(symbol), tint: tint, kind: .run(work))
+    private func run(_ title: String, _ symbol: String, _ work: @escaping @MainActor () -> Void) -> RingItem {
+        RingItem(title: title, icon: .symbol(symbol), kind: .run(work))
     }
 
     private static func open(_ base: String, _ text: String) {

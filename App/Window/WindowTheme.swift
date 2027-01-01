@@ -136,6 +136,9 @@ struct WindowTheme: Equatable {
 
     /// The round band the bubbles stand on, and a bubble.
     var ringBand: Color { pick(0xE0E0E1, 0x353637) }
+    /// The one that opens on the screen: a disc that lets a little of what's behind it through, and its bubbles.
+    var ringDisc: Color { pick(Tone(0xF1F2F4).with(0.94), Tone(0x18191C).with(0.94)) }
+    var ringBubble: Color { pick(0xFFFFFF, 0x27292D) }
     var bubble: Color { pick(0xFFFFFF, 0x18191C) }
     var bubbleOver: Color { pick(0xF6F7F9, 0x202226) }
     var bubbleDown: Color { pick(0xEBECF0, 0x27292D) }
