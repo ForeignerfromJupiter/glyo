@@ -90,10 +90,10 @@ private struct CompareView: View {
             LongList()
         }
         .onAppear(perform: start)
-        .onDisappear { store.trialGlideCurve = nil }
+        .onDisappear { store.tryGlide(nil, in: .settings) }
         .onChange(of: side) {
             tried.insert(side)
-            if picked == nil { store.trialGlideCurve = curves[side] }
+            if picked == nil { store.tryGlide(curves[side], in: .settings) }
         }
     }
 
@@ -112,7 +112,7 @@ private struct CompareView: View {
             Button("Keep \(side.rawValue)") {
                 guard let curve = curves[side] else { return }
                 store.settings = store.settings.withGlideCurve(curve)
-                store.trialGlideCurve = nil
+                store.tryGlide(nil, in: .settings)
                 withAnimation(motion(.snappy(duration: 0.25))) { picked = curve }
             }
             .buttonStyle(.borderedProminent)
@@ -143,7 +143,7 @@ private struct CompareView: View {
         curves = Self.shuffled()
         side = .a
         tried = [.a]
-        store.trialGlideCurve = curves[.a]
+        store.tryGlide(curves[.a], in: .settings)
     }
 }
 

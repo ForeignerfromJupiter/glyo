@@ -11,6 +11,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
     private(set) var isOpen = false
     private var monitor: Any?
+    private var isLooking = false
 
     init(model: WindowModel) {
         self.model = model
@@ -52,7 +53,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         window.setContentSize(WindowSize.window)
         // AppKit gives the first field the keyboard. Buttons that type would fill in the name of a new mouse.
         DispatchQueue.main.async { [weak window] in if window?.firstResponder is NSText { window?.makeFirstResponder(nil) } }
-        model.live.watch()
+        looks(true)
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { [weak self] event in
             // AppKit calls this on the main thread. The event itself can't cross, so only the answer does.
             nonisolated(unsafe) let event = event
@@ -86,7 +87,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         model.endDrag()
         model.endSetup(decline: false)
         model.endTrial()
-        model.live.unwatch()
+        looks(false)
         // A closed window costs next to no memory.
         isOpen = false
         window?.contentView = nil
@@ -94,6 +95,17 @@ final class WindowController: NSObject, NSWindowDelegate {
         AppIcon.forget()
         // What drawing left behind goes back to the Mac once SwiftUI has let go of its views.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { malloc_zone_pressure_relief(nil, 0) }
+    }
+
+    /// The mouse is only listened to while someone can see the window: not minimised, and not behind others.
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        if isOpen, let window { looks(window.occlusionState.contains(.visible)) }
+    }
+
+    private func looks(_ on: Bool) {
+        guard on != isLooking else { return }
+        isLooking = on
+        if on { model.live.watch() } else { model.live.unwatch() }
     }
 
     /// Glyo's window is in front and the pointer is over it: a press on the mouse only shows itself, its job stays off.

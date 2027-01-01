@@ -50,4 +50,18 @@ import Testing
         s.scrolling.tuning.momentum = false
         #expect(GlideTrial.obstacle(s, isSmooth: true) == "A and B differ in how the page glides, and your page stops at once. Turn on Glide first.")
     }
+
+    /// Two windows can compare. Closing one doesn't stop the comparison in the other.
+    @Test func onlyTheOneThatTriesEndsIt() {
+        var felt = GlideOnTrial()
+        felt.feel(.trackpad, in: .window)
+        felt.feel(nil, in: .settings)
+        #expect(felt.curve == .trackpad)
+        // Started there as well: the newest one counts, and now it's theirs to end.
+        felt.feel(.classic, in: .settings)
+        felt.feel(nil, in: .window)
+        #expect(felt.curve == .classic && felt.place == .settings)
+        felt.feel(nil, in: .settings)
+        #expect(felt == GlideOnTrial())
+    }
 }

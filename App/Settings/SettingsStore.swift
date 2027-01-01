@@ -3,6 +3,7 @@ import Foundation
 import GlyoModel
 import Observation
 import Profiles
+import WindowLogic
 import os
 
 /// Loads and saves Glyo's settings (Application Support/Glyo/settings.json). Every change is saved
@@ -18,11 +19,12 @@ final class SettingsStore {
         }
     }
 
-    /// The glide being tried in Playground → Compare. Only the scroll engine sees it: it's never saved, so quitting
+    /// The glide being compared, here or in the main window. Only the scroll engine sees it: it's never saved, so quitting
     /// or crashing halfway through a comparison can't change the user's own setting.
-    var trialGlideCurve: GlideCurve? {
-        didSet { if trialGlideCurve != oldValue { onChange?() } }
+    private(set) var trial = GlideOnTrial() {
+        didSet { if trial.curve != oldValue.curve { onChange?() } }
     }
+    func tryGlide(_ curve: GlideCurve?, in place: GlideOnTrial.Place) { trial.feel(curve, in: place) }
 
     /// Mice that are off by choice but work for now, because no other mouse is awake (`MouseSwitch`). Never saved.
     var lentMice: Set<String> = [] {
@@ -30,7 +32,7 @@ final class SettingsStore {
     }
 
     /// What the scroll engine runs: the saved settings, plus the glide being tried.
-    var effective: GlyoSettings { trialGlideCurve.map(settings.withGlideCurve) ?? settings }
+    var effective: GlyoSettings { trial.curve.map(settings.withGlideCurve) ?? settings }
 
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var saveWork: DispatchWorkItem?

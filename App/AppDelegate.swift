@@ -221,7 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         devices.onLogitechChange = { [weak self] id, old, new in self?.logitechChanged(id: id, old: old, new: new) }
         settings.onChange = { [weak self] in self?.applySettings() }
         // However the window closes, a glide being compared stops there.
-        settingsWindow.onClose = { [weak self] in self?.settings.trialGlideCurve = nil }
+        settingsWindow.onClose = { [weak self] in self?.settings.tryGlide(nil, in: .settings) }
         live.onWatchingChange = { [weak self] in self?.applyLogitech() }
         optionsDetector.onChange = { [weak self] in
             guard let self else { return }
@@ -432,7 +432,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// An unknown mouse goes to setup (PRD F1 tier 3): once per launch, unless the user said not now before.
     private func offerSetupIfNeeded() {
-        guard setupWindow == nil, permissions.allGranted else { return }
+        guard !learning, permissions.allGranted else { return }
         #if DEBUG
         if DevMenu.script != nil || DevWindow.isAsked { return }
         #endif
@@ -441,13 +441,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 && !setupOffered.contains($0.id) && !settings.settings.setupDeclined.contains($0.id)
         }) else { return }
         setupOffered.insert(device.id)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.openSetup(deviceID: device.id) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self else { return }
+            // Another one began in that second: this one is offered after it.
+            if self.learning { self.setupOffered.remove(device.id) } else { self.openSetup(deviceID: device.id) }
+        }
     }
 
     func openSetup(deviceID: String) {
         guard let device = devices.devices.first(where: { $0.id == deviceID }) else { return }
         if setupWindow != nil, setupDeviceID == deviceID { return }
         setupWindow?.close()
+        #if DEBUG
+        // Only one can listen to the buttons.
+        if setupInWindow != nil { newWindow.model.endSetup(decline: false) }
+        #endif
         let model = SetupModel(device: device, templates: devices.database.templates, userDirectory: AppPaths.devices)
         let presenter = WindowPresenter(title: "Set Up \(settings.displayName(device))", size: NSSize(width: 820, height: 700)) {
             SetupWizardView(model: model)
@@ -480,6 +488,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let device = devices.devices.first(where: { $0.id == deviceID }) else { return nil }
         setupWindow?.close()
         endSetup(decline: false)
+        // Left halfway, it doesn't come up again by itself as the wizard.
+        setupOffered.insert(deviceID)
         let model = SetupModel(device: device, templates: devices.database.templates.map(SetupWords.inOrder), userDirectory: AppPaths.devices)
         model.beginsAtOnce = true
         model.onFinish = { [weak self] entry in

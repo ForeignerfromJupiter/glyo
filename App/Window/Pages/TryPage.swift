@@ -27,6 +27,8 @@ struct TryPage: View {
             .overlay(windowShape(11).strokeBorder(theme.hair, lineWidth: 1))
             if model.tryKind == .compare { compare }
         }
+        // Compared in the other window now: this one doesn't show what isn't felt.
+        .onChange(of: model.store.trial.place) { _, now in if now == .settings { model.tryOut(.page) } }
         // Paused halfway, and resumed: it starts over.
         .onChange(of: model.out) { if model.tryKind == .compare { model.tryOut(.compare) } }
     }
@@ -145,24 +147,24 @@ extension WindowModel {
     func tryOut(_ kind: TryKind) {
         tryKind = kind
         trial = kind == .compare && trialObstacle == nil && out == nil ? GlideTrial() : nil
-        store.trialGlideCurve = trial?.feeling
+        store.tryGlide(trial?.feeling, in: .window)
     }
 
     func feel(_ side: GlideTrial.Side) {
         trial?.side = side
-        store.trialGlideCurve = trial?.feeling
+        store.tryGlide(trial?.feeling, in: .window)
     }
 
     func keepTrial() {
         guard let change = trial?.keep(in: store.settings) else { return }
         if !change.isNothing { make(change) }
-        store.trialGlideCurve = nil
+        store.tryGlide(nil, in: .window)
     }
 
     /// What's only being tried is never left on.
     func endTrial() {
         trial = nil
         tryKind = .page
-        store.trialGlideCurve = nil
+        store.tryGlide(nil, in: .window)
     }
 }

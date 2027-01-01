@@ -250,6 +250,8 @@ final class SetupModel {
 
     func save() {
         guard let entry = makeEntry() else { return }
+        // Last time's trouble, if there was any.
+        saveError = nil
         do {
             _ = try DeviceDatabase.saveUserFile(entry, to: userDirectory)
             stop()

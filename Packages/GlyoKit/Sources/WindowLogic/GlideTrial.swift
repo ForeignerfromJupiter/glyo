@@ -29,3 +29,19 @@ public struct GlideTrial: Equatable, Sendable {
         return s.scrolling.tuning.momentum ? nil : "A and B differ in how the page glides, and your page stops at once. Turn on Glide first."
     }
 }
+
+/// The glide that's being tried right now, and which window is trying it.
+public struct GlideOnTrial: Equatable, Sendable {
+    public enum Place: Sendable { case settings, window }
+    public private(set) var curve: GlideCurve?
+    public private(set) var place: Place?
+
+    public init() {}
+
+    /// Nil ends it, but only for the window that began it.
+    public mutating func feel(_ new: GlideCurve?, in from: Place) {
+        guard new != nil || place == from else { return }
+        curve = new
+        place = new == nil ? nil : from
+    }
+}
