@@ -3,6 +3,36 @@
     <channel>
         <title>Glyo</title>
         <item>
+            <title>1.0.6</title>
+            <pubDate>Fri, 01 Jan 2027 15:52:16 +0530</pubDate>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>1.0.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.6
+
+- **A new window, shaped like your mouse.** You see your mouse and what each part does. Click a part, or press it on the real mouse, and change it right there. Everything you've set up is kept.
+- **Undo.** Whatever you change works right away, and one click takes it back.
+- **Search in your own words.** Type "too fast" or "wrong direction" and Glyo takes you to the right place.
+- **Your pointer, your look.** Pick one of six arrows in three sizes, or put something around the Mac's own: a trail, clicks that show, a soft glow, a spotlight for presenting. All of it is off until you pick it.
+- **A new menu.** Every mouse you've connected is there with its battery. Below are the two things you need most: pause, and turn Glyo off in one app.
+- **Pause for as long as you like.** 15 minutes, an hour, until tomorrow morning, or until you turn it back on. The menu bar counts down.
+- **Turn Glyo off for one mouse.** With two mice connected, click one in the menu and Glyo leaves it alone. Click again to turn it back on.
+- **Glyo's icon turns red** when a mouse is almost empty.
+- **The ring has new colours** and says the name of the bubble you're on in its middle, and near the edge of the screen it no longer covers its own bubbles.
+
+- **Mice that aren't connected** are behind the gear, with what Glyo keeps for each of them. Forget one you no longer have.
+- **Large text on a small MacBook:** the window gets as small as your screen needs, and what doesn't fit scrolls.
+
+Also fixed:
+
+- Opening Glyo again from Applications now shows its window.
+- Putting a mouse back to how it was also works after the mouse has been asleep.
+- Loading a file for an app that already had its own settings did nothing. Now it replaces them, and tells you first.
+- A receiver without its mouse no longer asks to be set up.
+]]></description>
+            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.6/Glyo-1.0.6.dmg" length="12104976" type="application/octet-stream" sparkle:edSignature="VrZJDrvR2dWBfUImtOLvAF0rf4cpCUZWy7i7mUfkiYTqSoC3f4fTJnlm4bgu/0EUEjuJkjW201dC7Zk3GLECBw=="/>
+        </item>
+        <item>
             <title>1.0.5</title>
             <pubDate>Fri, 25 Dec 2026 02:27:12 +0530</pubDate>
             <sparkle:version>6</sparkle:version>
@@ -34,20 +64,6 @@ A bug-fix version.
 - Smaller fixes to Open at Login, paging rows on video sites, Safari in the action ring, and long problem reports.
 ]]></description>
             <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.4/Glyo-1.0.4.dmg" length="6627109" type="application/octet-stream" sparkle:edSignature="knR8RjOSPWFJvWaBPHpcYZkJ8tDlZjdBN2AVLhKVPZ1OekZf1FGU6DK+bWVKt2sCx9aEc+cUnW1yBh33xCiJAw=="/>
-        </item>
-        <item>
-            <title>1.0.3</title>
-            <pubDate>Wed, 23 Dec 2026 23:00:26 +0530</pubDate>
-            <sparkle:version>4</sparkle:version>
-            <sparkle:shortVersionString>1.0.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# Glyo 1.0.3
-
-- **A slow-down like Apple's trackpad.** Scrolling → Feel → Slow-down has a new choice, Trackpad, measured from real trackpad glides. The page settles sooner and travels less far than with Classic. Classic is still the default, so nothing changes unless you pick it. If a glide feels too short, raise Glide length.
-- **Compare the two without knowing which is which.** Scrolling → Playground → Compare lets you try A and B on a long list, then keep the one you like. Nothing is saved until you pick.
-- **Fixed:** choosing a scrolling preset no longer clears your "Hold a key while scrolling" settings.
-]]></description>
-            <enclosure url="https://github.com/foreignerfromjupiter/glyo/releases/download/v1.0.3/Glyo-1.0.3.dmg" length="6591620" type="application/octet-stream" sparkle:edSignature="on4/Ksfshwr3dABKaL+rd4ZpCYkc7JuQPITpIpH9mM5IVujDQ2/EZdkzKZULoOHaJJ0/m4OCsvqydn7U3MhmCA=="/>
         </item>
     </channel>
 </rss>
