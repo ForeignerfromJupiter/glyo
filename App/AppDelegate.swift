@@ -369,7 +369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         devices.releaseLogitechInputAndWait()
         pointer.restoreAll()
         looks.stop()
-        settings.save()
+        settings.saveIfNeeded()
         hotKey?.unregister()
         launchStore.save(LaunchGuard.markClean())
     }
