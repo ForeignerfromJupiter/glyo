@@ -2,7 +2,7 @@
 
 Notes for Ashik before posting:
 - Check the subreddit's current rules first (self-promotion, flair, whether a "Free" or "Open source" tag is required). Use the "Free" or "Open Source" flair if there is one.
-- Attach 2–3 screenshots in this order: `docs/images/scrolling.png`, `docs/images/action-ring.png`, `docs/images/buttons.png`. A short screen recording of the action ring would do even better.
+- Attach 2–3 screenshots in this order: `docs/images/buttons.png`, `docs/images/scrolling.png`, `docs/images/menu.png`. A short screen recording of the action ring would do even better.
 - Answer comments for the first few hours. People will compare it with Mac Mouse Fix and Mos: say what each does well rather than arguing.
 
 ---
