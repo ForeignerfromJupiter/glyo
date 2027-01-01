@@ -171,14 +171,14 @@ extension Finding {
         .init([8], "Smooth or in jumps", .wheelMore, .word(.smoothness), asks: ["smooth scrolling", "scrolling is jumpy", "choppy scrolling", "scrolling jumps", "line by line", "turn smooth scrolling off"]),
         .init([9], "Which way the page moves", .wheelMore, .word(.direction), asks: ["wrong direction", "reverse scrolling", "invert wheel", "upside down", "wrong way", "opposite way", "reverse vertical", "natural direction"]),
         .init([10, 11], "How the wheel clicks and spins", .wheelMore, .word(.turning), need: .freeSpin,
-              asks: ["wheel spins free", "free spin", "wheel mode", "ratchet", "smartshift", "wheel clicks", "always clicks", "how hard to flick for free spin", "wheel runs away", "loose wheel", "stop the wheel spinning"]),
+              asks: ["wheel spins free", "free spin", "wheel mode", "ratchet", "smartshift", "smart shift", "wheel clicks", "always clicks", "how hard to flick for free spin", "wheel runs away", "loose wheel", "stop the wheel spinning"]),
         .init([12], "How strong the clicks are", .wheelMore, need: .clickStrength, "Below the ways the wheel can turn.", asks: ["clicks feel too strong", "clicks feel weak", "click strength", "wheel force", "torque", "resistance"]),
         .init([13], "How finely Glyo reads the wheel", .wheelMore, .word(.finerSteps), need: .fineSteps, asks: ["finer wheel steps", "high resolution wheel", "small steps per click", "experimental", "smoother when slow"]),
-        .init([14], "The wheel over a video", .wheelMore, .word(.videoWheel), asks: ["volume changes by itself", "volume over a video", "sound changes when scrolling", "wheel turns volume", "scroll changes volume"]),
+        .init([14], "The wheel over a video", .wheelMore, .word(.videoWheel), asks: ["volume changes by itself", "volume over a video", "sound changes when scrolling", "wheel turns volume", "scroll changes volume", "youtube volume", "wheel over youtube"]),
         .init([15], "When a video slides under the pointer", .wheelMore, .word(.videoSlide), asks: ["finish scrolling the page first", "scrolling stops at a video", "scrolling stuck on a video", "page finishes first"]),
         .init([16], "A key for small steps", .wheelMore, .word(.smallKey), asks: ["key for smaller steps", "scroll slowly holding a key", "option key scrolling", "precision key", "modifier key", "slower while holding"]),
         .init([17], "A key for big steps", .wheelMore, .word(.bigKey), asks: ["key for bigger steps", "scroll faster holding a key", "control key scrolling", "turbo key", "modifier key", "faster while holding"]),
-        .init([18], "A key for scrolling sideways", .wheelMore, .word(.sidewaysKey), asks: ["hold shift to scroll sideways", "shift key", "horizontal scrolling", "scroll left and right", "modifier key"]),
+        .init([18], "A key for scrolling sideways", .wheelMore, .word(.sidewaysKey), asks: ["hold shift to scroll sideways", "shift key", "horizontal scrolling", "scroll left and right", "horizontal scroll", "modifier key"]),
         .init([19], "A long page to try on", .tryPage, "Something to scroll, right here.", asks: ["try scrolling", "test scrolling", "playground", "long list"]),
         .init([20], "A big canvas to try on", .tryCanvas, "Goes in every direction.", asks: ["canvas", "test panning", "try sideways", "map to try"]),
         .init([21], "Compare two ways to glide", .tryCompare, "Feel both without knowing which is which.", asks: ["compare glides", "a or b", "blind test", "which glide is better"]),
@@ -210,7 +210,7 @@ extension Finding {
     ]
 
     private static let ring: [Finding] = [
-        .init([41, 42], "How the ring opens", .ring, "Press or hold, and with which button.", asks: ["which button opens the ring", "ring button", "open the ring", "ring hold or press", "ring does not open", "action ring", "turn the ring off"]),
+        .init([41, 42], "How the ring opens", .ring, "Press or hold, and with which button.", asks: ["which button opens the ring", "ring button", "open the ring", "ring hold or press", "ring does not open", "action ring", "turn the ring off", "radial menu", "pie menu"]),
         .init([43, 44], "How big the ring is", .ring, "4 to 8 bubbles, and small, medium or large.", asks: ["ring size", "ring too small", "ring too big", "number of bubbles", "how many bubbles", "more bubbles", "larger ring"]),
         .init([45], "What the ring starts with on a link", .ring, "Copy and search, or your own bubbles.", asks: ["ring on a link", "ring on marked text", "selected text", "under the pointer first", "copy and search"]),
         .init([46, 49], "What a bubble does", .ring, "Click the bubble. Nothing leaves it empty.", asks: ["change a bubble", "bubble action", "empty bubble", "remove a bubble", "ring action", "edit the ring"]),
@@ -226,14 +226,14 @@ extension Finding {
 
     private static let thumbAndPointer: [Finding] = [
         .init([57], "What the thumb wheel does", .turnThumb, need: .thumbWheel, "Sideways, zoom, volume, brightness, tabs, undo or video.",
-              asks: ["thumb wheel", "turning the thumb wheel", "zoom with the thumb wheel", "volume with the thumb wheel", "side wheel", "horizontal wheel"]),
+              asks: ["thumb wheel", "turning the thumb wheel", "zoom with the thumb wheel", "volume with the thumb wheel", "side wheel", "horizontal wheel", "horizontal scroll", "scroll sideways"]),
         .init([58], "Rest your thumb on the thumb wheel", .restThumb, need: .thumbWheel, "Then the big wheel gets another job.", asks: ["thumb resting on it", "touch the thumb wheel", "rest thumb main wheel"]),
         .init([59], "Which way the thumb wheel goes", .part(.thumbWheel), .word(.thumbDirection), need: .thumbWheel, asks: ["thumb wheel wrong way", "reverse thumb wheel", "reverse horizontal", "sideways wrong direction", "invert thumb wheel"]),
         .init([60], "The thumb wheel in a video", .part(.thumbWheel), .word(.thumbVideo), need: .thumbWheel, asks: ["skip in videos", "seek in a video", "forward and back in youtube", "netflix", "rewind", "fast forward video"]),
         .init([61], "Allow a browser", .part(.thumbWheel), need: .thumbWheel, "So Glyo can see which page is a video. It’s there while one is missing.",
               asks: ["allow safari", "allow the browser", "allow chrome", "browser permission", "automation permission"]),
         .init([62], "How the pointer moves", .part(.pointer), "Mac’s own, Steady or Exact.",
-              asks: ["pointer shakes", "mouse acceleration", "pointer acceleration", "cursor jumps", "pointer feels wrong", "pointer jitters", "steady", "exact", "aiming", "cursor shaking"]),
+              asks: ["pointer shakes", "mouse acceleration", "pointer acceleration", "cursor jumps", "pointer feels wrong", "pointer jitters", "steady", "exact", "aiming", "cursor shaking", "pointer size", "bigger cursor"]),
         .init([63], "Pointer speed", .part(.pointer), "With Steady, it has its own slider.", asks: ["pointer too slow", "pointer too fast", "cursor too slow", "cursor speed", "tracking speed", "mouse speed"]),
         .init([64], "Sensor speed", .part(.pointer), need: .sensor, "In DPI, kept inside the mouse.", asks: ["dpi", "sensor", "sensitivity", "resolution of the sensor"]),
         .init([65], "How often the mouse tells the Mac where it is", .part(.pointer), .word(.reports), need: .reports, asks: ["report rate", "polling rate", "hz", "1000 times a second", "lag", "laggy", "latency"]),

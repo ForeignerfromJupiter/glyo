@@ -25,6 +25,7 @@ private let asks: [(Int, String)] = [
     (81, "turn the mouse back on"), (82, "test my mouse"), (83, "what is glyo doing"), (84, "product id"), (85, "trackpad"),
     (86, "open at login"), (86, "start automatically"), (87, "check for updates automatically"), (88, "update glyo"), (89, "emergency off"), (89, "panic shortcut"),
     (90, "request a feature"), (91, "report a bug"), (92, "license"), (92, "which version do I have"), (93, "permissions"), (93, "accessibility permission"),
+    (14, "youtube volume"), (18, "horizontal scroll"), (57, "horizontal scroll"), (10, "smart shift"), (41, "radial menu"), (62, "pointer size"),
 ]
 
 @Suite struct SearchTests {
@@ -56,6 +57,11 @@ private let asks: [(Int, String)] = [
     @Test(arguments: [("scrol speeed", 2), ("SMOOTH SCROLLING!", 8), ("  batery ", 78), ("volum", 14), ("aceleration", 62), ("open slack", 36), ("scrolling in figma is too fast", 2), ("mouse is laggy", 65), ("the pointer moves too slow on my 4k monitor", 63)])
     func typosAndHalfWords(_ ask: String, _ number: Int) {
         #expect(found(ask).prefix(3).contains { $0.numbers.contains(number) }, "\(found(ask).map(\.title))")
+    }
+
+    /// Glyo can't make the pointer bigger, and the ring's size isn't what was asked.
+    @Test func thePointersSizeIsNotTheRings() {
+        for ask in ["pointer size", "bigger cursor"] { #expect(!found(ask).contains { $0.numbers.contains(43) || $0.numbers.contains(14) }, "\(found(ask).map(\.title))") }
     }
 
     @Test func nothingFitsIsNothing() {
