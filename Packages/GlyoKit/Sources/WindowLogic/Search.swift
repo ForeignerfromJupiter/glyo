@@ -4,7 +4,7 @@ import Foundation
 public struct Finding: Equatable, Identifiable, Sendable {
     /// Where its link leads.
     public enum Goal: Hashable, Sendable {
-        case part(MousePart.Kind), wheelMore, tryPage, tryCanvas, tryCompare
+        case part(MousePart.Kind), wheelMore, looks, tryPage, tryCanvas, tryCompare
         /// A button: its page, one of its ways, or its list of jobs.
         case button, moves, scroll, partner, jobs(JobGroup?)
         case ring, turnThumb, restThumb
@@ -233,10 +233,16 @@ extension Finding {
         .init([61], "Allow a browser", .part(.thumbWheel), need: .thumbWheel, "So Glyo can see which page is a video. It’s there while one is missing.",
               asks: ["allow safari", "allow the browser", "allow chrome", "browser permission", "automation permission"]),
         .init([62], "How the pointer moves", .part(.pointer), "Mac’s own, Steady or Exact.",
-              asks: ["pointer shakes", "mouse acceleration", "pointer acceleration", "cursor jumps", "pointer feels wrong", "pointer jitters", "steady", "exact", "aiming", "cursor shaking", "pointer size", "bigger cursor"]),
+              asks: ["pointer shakes", "mouse acceleration", "pointer acceleration", "cursor jumps", "pointer feels wrong", "pointer jitters", "steady", "exact", "aiming", "cursor shaking"]),
         .init([63], "Pointer speed", .part(.pointer), "With Steady, it has its own slider.", asks: ["pointer too slow", "pointer too fast", "cursor too slow", "cursor speed", "tracking speed", "mouse speed"]),
         .init([64], "Sensor speed", .part(.pointer), need: .sensor, "In DPI, kept inside the mouse.", asks: ["dpi", "sensor", "sensitivity", "resolution of the sensor"]),
         .init([65], "How often the mouse tells the Mac where it is", .part(.pointer), .word(.reports), need: .reports, asks: ["report rate", "polling rate", "hz", "1000 times a second", "lag", "laggy", "latency"]),
+        .init([94], "How the pointer looks", .looks, "Another arrow, in three sizes, for every mouse and every app.",
+              asks: ["bigger pointer", "pointer size", "bigger cursor", "cursor size", "large pointer", "pointer colour", "pointer color", "orange pointer", "another arrow", "change the cursor", "pointer theme", "arrow"]),
+        .init([95], "Finding the pointer", .looks, "Spotlight, Lines or Glow, around the pointer.",
+              asks: ["can’t find my pointer", "where is my pointer", "lost cursor", "lose the pointer", "find the mouse", "spotlight", "crosshair", "lines through the pointer", "glow", "highlight the pointer"]),
+        .init([96], "Showing what your hand does", .looks, "Thread, Clicks or Scroll, around the pointer.",
+              asks: ["show my clicks", "presenting", "recording a demo", "pointer trail", "trail behind the cursor", "click effect", "show scrolling on screen"]),
     ]
 
     private static let places: [Finding] = [

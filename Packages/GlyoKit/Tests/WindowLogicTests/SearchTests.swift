@@ -1,7 +1,7 @@
 import Testing
 @testable import WindowLogic
 
-/// The way people would ask for each of the 93 settings in `.akatsuki/app-3/where-everything-goes.md`, by its number.
+/// The way people would ask for each of the 93 settings in `.akatsuki/app-3/where-everything-goes.md`, by its number. 94 to 96 came with how the pointer looks.
 private let asks: [(Int, String)] = [
     (1, "scrolling preset"), (1, "precise scrolling"), (2, "scroll speed"), (2, "scrolling is too slow"), (3, "slides too far"), (3, "glide length"),
     (4, "glide after scrolling"), (4, "stop the page gliding"), (5, "reset scrolling to normal"), (6, "acceleration when I spin fast"), (6, "fast scrolling jumps too much"),
@@ -25,16 +25,18 @@ private let asks: [(Int, String)] = [
     (81, "turn the mouse back on"), (82, "test my mouse"), (83, "what is glyo doing"), (84, "product id"), (85, "trackpad"),
     (86, "open at login"), (86, "start automatically"), (87, "check for updates automatically"), (88, "update glyo"), (89, "emergency off"), (89, "panic shortcut"),
     (90, "request a feature"), (91, "report a bug"), (92, "license"), (92, "which version do I have"), (93, "permissions"), (93, "accessibility permission"),
-    (14, "youtube volume"), (18, "horizontal scroll"), (57, "horizontal scroll"), (10, "smart shift"), (41, "radial menu"), (62, "pointer size"),
+    (14, "youtube volume"), (18, "horizontal scroll"), (57, "horizontal scroll"), (10, "smart shift"), (41, "radial menu"), (94, "pointer size"),
+    (94, "bigger pointer"), (94, "bigger cursor"), (94, "pointer colour"), (94, "pointer color"), (94, "change my cursor"), (95, "can't find my pointer"), (95, "crosshair"), (95, "I lose my cursor"),
+    (95, "spotlight"), (96, "show my clicks"), (96, "pointer trail"),
 ]
 
 @Suite struct SearchTests {
     private func found(_ text: String) -> [Finding] { Finding.all(for: text) }
 
-    /// Every setting has a place, and only the 93 that exist are there.
+    /// Every setting has a place, and only the 96 that exist are there.
     @Test func everySettingIsInIt() {
-        #expect(Set(Finding.everything.flatMap(\.numbers)) == Set(1...93))
-        #expect(Set(asks.map(\.0)) == Set(1...93))
+        #expect(Set(Finding.everything.flatMap(\.numbers)) == Set(1...96))
+        #expect(Set(asks.map(\.0)) == Set(1...96))
         #expect(Set(Finding.everything.map(\.title)).count == Finding.everything.count)
     }
 
@@ -59,8 +61,10 @@ private let asks: [(Int, String)] = [
         #expect(found(ask).prefix(3).contains { $0.numbers.contains(number) }, "\(found(ask).map(\.title))")
     }
 
-    /// Glyo can't make the pointer bigger, and the ring's size isn't what was asked.
+    /// The first answer, and the ring's size isn't what was asked.
     @Test func thePointersSizeIsNotTheRings() {
+        for ask in ["bigger pointer", "pointer size", "pointer colour"] { #expect(found(ask).first?.numbers == [94], "\(found(ask).map(\.title))") }
+        for ask in ["can't find my pointer", "crosshair"] { #expect(found(ask).first?.numbers == [95], "\(found(ask).map(\.title))") }
         for ask in ["pointer size", "bigger cursor"] { #expect(!found(ask).contains { $0.numbers.contains(43) || $0.numbers.contains(14) }, "\(found(ask).map(\.title))") }
     }
 

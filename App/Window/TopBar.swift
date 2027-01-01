@@ -50,7 +50,7 @@ struct TopBar: View {
     private func tab(_ mouse: PointingDevice, _ battery: DeviceLine.Battery?, isOff: Bool, _ names: MouseRow.Names) -> some View {
         let isPicked = mouse.id == model.device?.id
         let tab = MouseTab(name: model.store.displayName(mouse), battery: battery, isPicked: isPicked, isOff: isOff, isAway: !mouse.isOnline, names: names,
-                           isOpen: isPicked && model.popup == .mouse, isNew: mouse.identification == .needsSetup)
+                           isOpen: isPicked && model.popup == .mouse, isNew: mouse.identification == .needsSetup, isBesideAPage: !model.isHome)
         // The one that's shown opens what's about the mouse itself.
         return Button { if isPicked { model.toggle(.mouse) } else { model.pick(device: mouse.id) } } label: { tab }
             .buttonStyle(Pressable(isPicked ? .quiet : .row, radius: 18))
@@ -226,6 +226,8 @@ private struct MouseTab: View {
     let isPicked: Bool, isOff: Bool, isAway: Bool
     let names: MouseRow.Names
     let isOpen: Bool, isNew: Bool
+    /// With a page open there's less room: the other mice only say what you have to know.
+    let isBesideAPage: Bool
 
     /// How wide the name may be. Nil: no name.
     private var most: Double? {
@@ -263,7 +265,7 @@ private struct MouseTab: View {
                     if !isBrief { Text("Glyo is off").font(.window12).foregroundStyle(theme.softText) }
                 } else if isAway {
                     if !isBrief { Text("Off or asleep").font(.window12).foregroundStyle(theme.softText) }
-                } else if let battery, low || !isBrief {
+                } else if let battery, low || (!isBrief && (isPicked || !isBesideAPage)) {
                     if low, names == .whole { Text("Battery low").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.warning) }
                     HStack(spacing: 4) {
                         Text(battery.text).font(.window12).monospacedDigit()

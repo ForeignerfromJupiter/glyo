@@ -132,7 +132,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A script never asks macOS for anything.
         isAllowed: { [permissions] in DevWindow.script != nil ? $0 == .accessibility : $0 == .accessibility ? permissions.accessibility : permissions.inputMonitoring },
         allow: { [permissions] in if DevWindow.script == nil { permissions.request($0) } },
-        showInFinder: { [permissions] in permissions.revealAppInFinder() })))
+        showInFinder: { [permissions] in permissions.revealAppInFinder() },
+        retryLook: { [weak self] in self?.looks.retry() })))
     #endif
     private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,

@@ -68,6 +68,13 @@ final class PointerLookController {
         watch()
     }
 
+    /// Somebody asks for it again after it didn't work.
+    func retry() {
+        guard wish != nil else { return }
+        making?.cancel()
+        put(again: true)
+    }
+
     /// The pictures are drawn in the background and put on one by one, the arrow first.
     private func put(again: Bool) {
         guard let wish else { return }
@@ -91,7 +98,8 @@ final class PointerLookController {
     // MARK: What macOS takes away
 
     private func watch() {
-        guard wish != nil else {
+        // Also while the Mac's own didn't all go back.
+        guard wish != nil || swapper.trouble == .notBack else {
             looking?.invalidate()
             looking = nil
             observers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
@@ -111,11 +119,17 @@ final class PointerLookController {
 
     /// Displays, sleep and login sessions: macOS may load its own pointers a moment later.
     func lookSoon() {
-        guard wish != nil else { return }
+        guard looking != nil else { return }
         for delay in [0.3, 3] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.look() } }
     }
 
     private func look() {
+        if wish == nil, swapper.trouble == .notBack {
+            swapper.restoreAll()
+            tell()
+            watch()
+            return
+        }
         guard wish != nil, making?.isCancelled != false || swapper.worn.count > 0 else { return }
         if swapper.isGone() {
             making?.cancel()

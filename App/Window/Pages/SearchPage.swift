@@ -157,7 +157,7 @@ extension WindowModel {
         case .wheel: words.groups.flatMap(\.sentences)
         case .thumbWheel: [thumbWords.inAVideo, thumbWords.whichWay]
         case .pointer: [pointerWords.reports].compactMap { $0 }
-        case .ring: []
+        case .ring, .looks: []
         }
         return all.first { $0.holds(word) }
     }
@@ -173,6 +173,7 @@ extension WindowModel {
         let kind: MousePart.Kind? = switch finding.goal {
         case let .part(kind): kind
         case .wheelMore, .tryPage, .tryCanvas, .tryCompare: .wheel
+        case .looks: .pointer
         case .button, .moves, .scroll, .partner, .jobs: someButton?.part.kind
         case .turnThumb, .restThumb: .thumbWheel
         case .ring: ringWords.openerPart?.kind
@@ -244,6 +245,7 @@ extension WindowModel {
         switch finding.goal {
         case let .part(kind): return geometry?.part(kind).map { way(kind == .wheel ? "Wheel" : PartSummary.title(of: $0), .part, kind) }
         case .wheelMore: return way("More about the wheel", .wheelMore, .wheel)
+        case .looks: return way("How it looks", .looks, .pointer)
         case .tryPage: return trying(.page)
         case .tryCanvas: return trying(.canvas)
         case .tryCompare: return trying(.compare)

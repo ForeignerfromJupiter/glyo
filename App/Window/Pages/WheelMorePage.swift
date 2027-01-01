@@ -70,8 +70,8 @@ struct SentenceView: View {
         let scope = model.scope
         for bit in sentence.bits {
             switch bit {
-            case let .word(word, text, _) where !scope.canChange(word.place):
-                // The same everywhere, so with an app picked it's only said.
+            case let .word(word, text, _) where !scope.canChange(word.place) && word.page != .looks:
+                // The same everywhere, so with an app picked it's only said. The looks' page says so for all of itself.
                 for part in text.split(separator: " ") { out.append(Piece(id: out.count, kind: .text(String(part)), isTight: false)) }
             case let .text(text):
                 for (i, part) in text.split(separator: " ").enumerated() {

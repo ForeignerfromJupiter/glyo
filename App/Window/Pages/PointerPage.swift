@@ -20,7 +20,6 @@ struct PointerPage: View {
                 tile(.steady, "Steady", "Slow to aim,\nfast to cross", words)
                 tile(.exact, "Exact", "Same move,\nsame distance", words)
             }
-            // A row for how the pointer looks goes here (part of a later step).
             if let note = words.systemNote { system(note, words) }
             if words.feel == .steady { steady(words) }
             if words.dpi != nil { sensorBox(words) }
@@ -32,6 +31,7 @@ struct PointerPage: View {
                     Text("More often feels a touch quicker, but may use more battery.").font(.window13).foregroundStyle(theme.softText)
                 }
             }
+            LooksRow()
         }
         .id(model.device?.id)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in round += 1 }
@@ -44,7 +44,7 @@ struct PointerPage: View {
             VStack(spacing: 5) {
                 Group {
                     if feel == .macsOwn {
-                        Image(systemName: "gearshape.2").font(.system(size: 25)).foregroundStyle(isOn ? theme.onAction : theme.softText)
+                        PointerDrawing(arrow: nil, scale: 1.37, tip: CGPoint(x: 11, y: 5)).frame(width: 32, height: 36, alignment: .topLeading)
                     } else {
                         ReachPicture(lengths: feel == .steady ? [0.10, 0.28, 0.56, 1] : [0.22, 0.44, 0.66, 0.88], ink: isOn ? theme.onAction : theme.softText).padding(.horizontal, 14)
                     }

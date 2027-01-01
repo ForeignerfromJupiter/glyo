@@ -301,6 +301,7 @@ extension WindowModel {
         case .check: return "Check this mouse"
         case .setup: return "Press each button once"
         case .wheelMore: return "More about the wheel"
+        case .looks: return "How it looks"
         case let .button(n): return open == .wheel ? "Press the wheel" : buttonWords.title(n)
         case let .pick(place, _): return buttonWords.question(place)
         case .moves: return "Press and move"

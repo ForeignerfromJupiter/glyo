@@ -19,6 +19,8 @@ final class WindowModel {
     enum Page: Hashable {
         case part
         case wheelMore
+        /// How the pointer looks.
+        case looks
         /// One button of a group, or pressing the wheel.
         case button(Int)
         /// The list of jobs, or one group of it.
@@ -96,6 +98,8 @@ final class WindowModel {
         /// Asks macOS the first time, and opens the right list after that.
         var allow: (PermissionMonitor.Permission) -> Void
         var showInFinder: () -> Void
+        /// Puts the picked arrow on again, after macOS didn't take it.
+        var retryLook: () -> Void
     }
 
     @ObservationIgnored let store: SettingsStore
@@ -128,6 +132,8 @@ final class WindowModel {
     var isHome: Bool { zoomed == nil && !page.standsAlone }
     /// Which of its pages. Every part starts with its own first page.
     private(set) var page = Page.part
+    /// The one around the pointer that was picked last: the page explains that one.
+    private(set) var lastEffect: PointerEffect?
     var isDeeper: Bool { parent(of: page) != nil }
     /// Where the new page comes from, in points. Set before the page changes.
     private(set) var slide = 24.0
@@ -457,7 +463,7 @@ final class WindowModel {
         case .ringGroup, .ringFills: .ring
         case let .ringJobs(place, .some): .ringJobs(place, nil)
         case let .ringJobs(place, nil), let .ringApps(place): place.inside == nil ? .ring : .ringGroup(place.slot)
-        case .wheelMore, .button, .turnThumb, .tryPage: .part
+        case .wheelMore, .looks, .button, .turnThumb, .tryPage: .part
         case let .pick(place, .some): .pick(place, nil)
         case let .pick(.move(n, _), nil): .moves(n)
         case let .pick(place, nil): self.page(ofButton: place.button)
@@ -549,7 +555,7 @@ final class WindowModel {
         case .pick, .moves, .scroll, .partner, .turnThumb, .tryPage: true
         // A press would open the ring here. That's what Try It is for.
         case .ring, .ringGroup, .ringApps, .ringJobs, .ringFills: true
-        case .part, .wheelMore, .button, .search, .check, .numbers, .record, .setup, .shapes: false
+        case .part, .wheelMore, .looks, .button, .search, .check, .numbers, .record, .setup, .shapes: false
         }
     }
 
@@ -647,11 +653,27 @@ final class WindowModel {
                             system: .init(speed: PointerPlan.systemSpeed, accelerationOff: PointerPlan.systemAccelerationOff), dpi: state?.dpi, rate: state?.reportRate)
     }
 
+    var lookWords: LookWords {
+        let trouble: LookWords.Trouble? = switch runtime.pointerTrouble {
+        case nil: nil
+        case .refused: .refused
+        case .unknownOriginals: .unknownOriginals
+        case .notBack: .notBack
+        }
+        return LookWords(settings: store.settings, worn: runtime.pointersWorn, trouble: trouble)
+    }
+
+    func toggle(_ effect: PointerEffect) {
+        lastEffect = effect
+        make(lookWords.toggling(effect))
+    }
+
     func pageWords(for word: WindowWord) -> any PageWords {
         switch word.page {
         case .wheel: words
         case .thumbWheel: thumbWords
         case .pointer: pointerWords
+        case .looks: lookWords
         case .ring: ringWords
         }
     }
@@ -768,6 +790,7 @@ final class WindowModel {
 
     /// Where the last thing you touched works, for the bottom line.
     var place: WindowPlace? {
+        if page == .looks { return .everyMouse }
         if open == .pointer, !page.standsAlone { return .thisMouse }
         // What's kept there is for all of them, whichever app is picked.
         if page == .tryPage, !scope.isEvery { return .everyMouse }

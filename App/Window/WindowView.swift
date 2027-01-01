@@ -170,6 +170,7 @@ struct PageHolder: View {
         Group {
             switch model.page {
             case .wheelMore: WheelMorePage()
+            case .looks: LooksPage()
             case let .button(n): if let part { ButtonPage(part: part, number: n) }
             case let .pick(place, nil): JobPicker(place: place)
             case let .pick(place, group?): JobGroupPage(place: place, group: group)

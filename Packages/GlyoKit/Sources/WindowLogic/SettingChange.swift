@@ -26,6 +26,8 @@ public struct SettingChange: Equatable, Sendable {
         case glide(GlyoSettings.Scrolling, [Profile])
         /// The mice Glyo is off for.
         case offMice(Set<String>)
+        /// The one look of the pointer.
+        case look(PointerLook)
     }
 
     /// The jobs of a few buttons, and everything they do together with others.
@@ -151,6 +153,7 @@ public struct SettingChange: Equatable, Sendable {
             s.scrolling = v
             s.profiles = places
         case let .offMice(v): s.offMice = v
+        case let .look(v): s.pointerLook = v
         }
     }
 
@@ -173,6 +176,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .profiles(v): s.profiles == v
         case let .glide(v, places): s.scrolling == v && s.profiles == places
         case let .offMice(v): s.offMice == v
+        case let .look(v): s.pointerLook == v
         }
     }
 
@@ -190,6 +194,10 @@ public struct SettingChange: Equatable, Sendable {
     /// Glyo on or off for a mouse. `MouseSwitch` says which ones go together.
     public static func offMice(_ new: Set<String>, in s: GlyoSettings, text: String) -> SettingChange {
         SettingChange(text: text, before: .offMice(s.offMice), after: .offMice(new))
+    }
+
+    public static func look(_ new: PointerLook, in s: GlyoSettings, text: String) -> SettingChange {
+        SettingChange(text: text, before: .look(s.pointerLook), after: .look(new))
     }
 
     /// The same drag, a little further: goes back to where the drag began.

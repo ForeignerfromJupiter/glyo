@@ -99,6 +99,8 @@ public final class PointerSwapper {
         returns = 0
         if trouble == .refused { trouble = nil }
         putBack(worn)
+        // 10 MB, and the note has them.
+        if worn.isEmpty { originals = [:] }
     }
 
     /// At launch, before anything else: a Glyo that crashed or was forced to quit can have left its pictures on.
