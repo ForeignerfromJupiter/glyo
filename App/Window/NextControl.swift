@@ -26,7 +26,8 @@ struct NextControl: View {
             }
             .buttonStyle(FloatingPress())
             .help("Esc")
-            nextAndPrevious.offset(x: 176)
+            // Ends before the sheet does.
+            nextAndPrevious.offset(x: 158)
         }
         .onDisappear { model.restingWay = nil }
     }

@@ -103,7 +103,7 @@ private struct HowItTurns: View {
                 .background(windowShape(9).fill(theme.tile))
             }
             if words.flickForce != nil { WheelSliders(withStrength: false).padding(.top, 4) }
-            if let problem = model.mouseProblem { NoteBox(text: problem) }
+            if let problem = model.mouseProblem { NoteBox(text: problem).padding(.top, 8) }
         }
         .task {
             // The mouse doesn't tell when its own button switched the wheel, so the page asks while it's open.

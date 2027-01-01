@@ -17,8 +17,16 @@ struct WindowView: View {
         #endif
     }
 
+    private var isStrong: Bool {
+        #if DEBUG
+        contrast == .increased || UserDefaults.standard.bool(forKey: "GlyoStrong")
+        #else
+        contrast == .increased
+        #endif
+    }
+
     var body: some View {
-        let theme = WindowTheme(dark: colorScheme == .dark, strong: contrast == .increased), size = WindowSize.window
+        let theme = WindowTheme(dark: colorScheme == .dark, strong: isStrong), size = WindowSize.window
         ZStack(alignment: .topLeading) {
             theme.page
             if let geometry = model.geometry {
@@ -135,14 +143,16 @@ struct PageHolder: View {
     var body: some View {
         // Everything fits, until a button has very many jobs.
         ScrollView(.vertical) {
-            page.frame(width: WindowSize.columnWidth, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
+            page.frame(width: WindowSize.columnWidth, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(edge)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(width: WindowSize.columnWidth + 16, height: WindowSize.stage.height - top)
-        .offset(x: WindowSize.column, y: top)
+        .frame(width: WindowSize.columnWidth + edge + 16, height: WindowSize.stage.height - top + edge)
+        .offset(x: WindowSize.column - edge, y: top - edge)
     }
 
     private var top: Double { model.isDeeper ? 62 : 78 }
+    /// Room for the keyboard's line around what stands at the edge.
+    private let edge = 6.0
 
     private var page: some View {
         Group {

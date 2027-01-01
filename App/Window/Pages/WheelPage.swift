@@ -64,9 +64,9 @@ struct WheelPage: View {
                 HStack(spacing: 9) {
                         Text("Press the wheel").font(.window13).foregroundStyle(isPressed ? theme.onAction : theme.text)
                         Spacer(minLength: 8)
-                        if !jobs.isEmpty, !isPressed { WindowDot(byGlyo: true) }
+                        if !jobs.isEmpty, !isPressed { WindowDot(byGlyo: model.out == nil) }
                         Text(jobs.isEmpty ? "Middle click" : jobs.count > 1 ? "\(jobs.count) jobs" : jobs[0].way == .press ? jobs[0].what : "\(jobs[0].how): \(jobs[0].what)")
-                            .font(.system(size: 13, weight: jobs.isEmpty ? .regular : .medium)).foregroundStyle(isPressed ? theme.onAction : jobs.isEmpty ? theme.softText : theme.mark).lineLimit(1)
+                            .font(.system(size: 13, weight: jobs.isEmpty ? .regular : .medium)).foregroundStyle(isPressed ? theme.onAction : jobs.isEmpty ? theme.softText : model.out == nil ? theme.mark : theme.text).lineLimit(1)
                         Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(isPressed ? theme.onAction : theme.softText)
                 }
                 .padding(.horizontal, 12)

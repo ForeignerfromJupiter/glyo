@@ -153,7 +153,7 @@ private struct MouseTab: View {
             Image(systemName: "computermouse.fill").font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(isOff ? theme.softText : theme.onAction)
                 .frame(width: 26, height: 26)
-                .background { if isOff { Circle().strokeBorder(theme.softText, lineWidth: 1.5) } else { Circle().fill(theme.action) } }
+                .background { if isOff { Circle().strokeBorder(theme.softText, lineWidth: 1.5) } else { OrangeCircle() } }
             Text(name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text).lineLimit(1)
                 .frame(maxWidth: isTight ? 110 : 220, alignment: .leading).fixedSize(horizontal: !isTight, vertical: false)
             if isOff {
