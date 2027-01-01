@@ -13,6 +13,8 @@ public struct Sentence: Equatable, Sendable {
     public var bits: [Bit]
     public init(_ bits: [Bit]) { self.bits = bits }
 
+    public func holds(_ word: WindowWord) -> Bool { bits.contains { if case .word(word, _, _) = $0 { true } else { false } } }
+
     /// For tests: `[word]` is Glyo's work, `(word)` is as the mouse came.
     var plain: String {
         bits.map { bit in switch bit {

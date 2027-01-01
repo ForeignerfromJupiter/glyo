@@ -27,13 +27,8 @@ struct WheelPage: View {
     private func sliders(_ words: WheelWords) -> some View {
         WindowBox {
             HStack(alignment: .top, spacing: 26) {
-                WindowSlider(title: "Speed", value: "\(words.speedPercent)%", low: "Slower", high: "Faster",
-                             position: Double(words.speedPercent) / 100,
-                             change: { model.drag(model.words.settingSpeed(value($0, ScrollTuning.speedRange))) }, ended: { model.endDrag() })
-                WindowSlider(title: "Glide", value: words.glides ? "\(words.glidePercent)%" : "Off", low: "Short", high: "Long",
-                             position: Double(words.glidePercent) / 100, isOn: words.glides,
-                             toggle: { model.make(model.words.switchingGlide(on: $0)) },
-                             change: { model.drag(model.words.settingGlide(value($0, ScrollTuning.glideRange))) }, ended: { model.endDrag() })
+                SpeedSlider(words: words)
+                GlideSlider(words: words)
             }
             .padding(.horizontal, 13)
             .padding(.top, 12)
@@ -49,11 +44,6 @@ struct WheelPage: View {
                 .frame(height: 40)
             }
         }
-    }
-
-    private func value(_ position: Double, _ range: ClosedRange<Double>) -> Double {
-        // Whole percents, so the number beside it is the real value.
-        range.lowerBound + (position * 100).rounded() / 100 * (range.upperBound - range.lowerBound)
     }
 
     /// What pressing it does. All its jobs have a page of their own.
@@ -97,6 +87,35 @@ struct WheelPage: View {
         .buttonStyle(Pressable(.tile, radius: 11))
         .accessibilityElement(children: .combine)
     }
+}
+
+/// How fast the page moves.
+struct SpeedSlider: View {
+    @Environment(WindowModel.self) private var model
+    let words: WheelWords
+    var isBare = false
+    var body: some View {
+        WindowSlider(title: "Speed", value: "\(words.speedPercent)%", low: "Slower", high: "Faster", position: Double(words.speedPercent) / 100, isBare: isBare,
+                     change: { model.drag(model.words.settingSpeed(value($0, ScrollTuning.speedRange))) }, ended: { model.endDrag() })
+    }
+}
+
+/// How far it glides, and whether it does.
+struct GlideSlider: View {
+    @Environment(WindowModel.self) private var model
+    let words: WheelWords
+    var low = "Short", high = "Long"
+    var isBare = false
+    var body: some View {
+        WindowSlider(title: "Glide", value: words.glides ? "\(words.glidePercent)%" : "Off", low: low, high: high, position: Double(words.glidePercent) / 100, isBare: isBare,
+                     isOn: words.glides, toggle: { model.make(model.words.switchingGlide(on: $0)) },
+                     change: { model.drag(model.words.settingGlide(value($0, ScrollTuning.glideRange))) }, ended: { model.endDrag() })
+    }
+}
+
+private func value(_ position: Double, _ range: ClosedRange<Double>) -> Double {
+    // Whole percents, so the number beside it is the real value.
+    range.lowerBound + (position * 100).rounded() / 100 * (range.upperBound - range.lowerBound)
 }
 
 /// Four ways to scroll, shown by their shape.

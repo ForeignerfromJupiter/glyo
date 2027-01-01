@@ -27,11 +27,11 @@ struct HomeState: View {
             }
         case .steppedAside:
             StatePanel(icon: "exclamationmark", isUrgent: true, title: "Glyo stepped aside", text: "macOS kept interrupting it, so it got out of the way. Your mouse works like any normal mouse now. Your buttons and scrolling are kept.") {
-                PushButton(title: "Turn Glyo Back On", isMain: true, height: 36, action: model.app.resume)
+                PushButton(title: "Turn Glyo back on", isMain: true, height: 36, action: model.app.resume)
             }
         case .safeMode:
             StatePanel(icon: "pause.fill", title: "Glyo is in safe mode", text: "It’s leaving your mouse alone, because it didn’t start well or ⌥ was held while it opened. Your buttons and scrolling are kept.") {
-                PushButton(title: "Turn Glyo Back On", isMain: true, height: 36, action: model.app.resume)
+                PushButton(title: "Turn Glyo back on", isMain: true, height: 36, action: model.app.resume)
             }
         case .off:
             StatePanel(icon: "computermouse", title: "Glyo is off for this mouse", text: "You turned it off in the menu bar. It works like any normal mouse now. Your buttons and scrolling are kept.") {

@@ -123,8 +123,8 @@ final class WindowController: NSObject, NSWindowDelegate {
 
     private func key(_ event: NSEvent) -> Bool {
         guard !model.isRecordingKeys, event.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return false }
-        // In a field, only Esc is ours.
-        if window?.firstResponder is NSText, event.keyCode != 53 { return false }
+        // In a field, only Esc is ours, and what belongs to the open list of a word.
+        if window?.firstResponder is NSText, event.keyCode != 53, model.openWord == nil || ![125, 126, 36, 76].contains(event.keyCode) { return false }
         let listIsOpen = model.hasList
         switch Int(event.keyCode) {
         case 53: return model.escape()

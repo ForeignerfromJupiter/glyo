@@ -18,8 +18,9 @@ struct TopBar: View {
             Spacer(minLength: 6)
             changed.layoutPriority(1)
             if model.out == .paused { PausePill().layoutPriority(2).transition(.opacity) }
-            // Search comes next. Plainly off until then.
-            RoundTopButton(icon: "magnifyingglass", title: "Search") {}.disabled(true)
+            RoundTopButton(icon: "magnifyingglass", title: "Search", isOpen: model.page == .search, action: model.toggleSearch)
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(model.device == nil || model.setup != nil)
             RoundTopButton(icon: "gearshape", title: "Glyo itself", isOpen: model.popup?.isAtTheGear == true) { model.toggle(.glyo) }
                 .anchorPreference(key: PopupFrameKey.self, value: .bounds) { model.popup?.isAtTheGear == true ? $0 : nil }
         }

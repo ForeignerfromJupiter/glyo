@@ -103,7 +103,12 @@ enum DevWindow {
             // Into the field of this window that has the cursor, in place of what's there.
             let text = word().replacingOccurrences(of: "_", with: " ")
             if let field = window?.firstResponder as? NSTextView { field.selectAll(nil); field.insertText(text, replacementRange: field.selectedRange()) } else { say("no field to type in") }
+        // Return in a field. A posted key only gets there while the window is in front.
+        case "enter": if let field = window?.firstResponder as? NSTextView { field.insertNewline(nil) } else { say("no field to press Return in") }
         case "ring": controller.model.showRing()
+        case "find":
+            if controller.model.page != .search { controller.model.toggleSearch() }
+            controller.model.asked = word().replacingOccurrences(of: "_", with: " ")
         case "check": controller.model.showCheck()
         case "updates": Updater.pretendToRun()
         case "load": controller.model.load(URL(fileURLWithPath: word()))

@@ -40,6 +40,8 @@ final class WindowModel {
         case ringFills(Int)
         /// Something to scroll on.
         case tryPage
+        /// Finding a setting by the words you have for it.
+        case search
         /// About the mouse itself: what it sends and what Glyo knows.
         case check, numbers, record
         /// Press each button once, and the shapes to pick from.
@@ -55,7 +57,7 @@ final class WindowModel {
         /// It isn't the page of one part, so there's no Next. What's lit on the mouse follows from the page.
         var standsAlone: Bool {
             switch self {
-            case .check, .numbers, .record, .setup, .shapes: true
+            case .search, .check, .numbers, .record, .setup, .shapes: true
             default: isRing
             }
         }
@@ -114,6 +116,7 @@ final class WindowModel {
     /// The part you're close to. Nil: the whole mouse. On the pages of the ring it's the button that opens it.
     var open: MousePart.Kind? {
         switch page {
+        case .search: foundPart.flatMap { geometry?.part($0)?.kind }
         case .check, .numbers, .record: checkedPart.flatMap { geometry?.part($0)?.kind }
         case .setup: setup?.flow?.current.flatMap { SetupWords.part(for: $0.id, in: geometry?.parts ?? []) }
         case .shapes: nil
@@ -133,6 +136,12 @@ final class WindowModel {
     private(set) var checkFeed = CheckFeed()
     private var checkedPart: MousePart.Kind?
     private(set) var setup: SetupModel?
+    /// What's typed into the search, and what it found. It stays while you look at an answer.
+    var asked = "" { didSet { if asked != oldValue { look() } } }
+    private(set) var findings: [Finding] = []
+    /// The part of the best answer. It waits until you stop typing, so the mouse doesn't jump with every letter.
+    var foundPart: MousePart.Kind?
+    @ObservationIgnored private var foundTask: Task<Void, Never>?
     /// Mice whose setup opened by itself already.
     @ObservationIgnored var offered: Set<String> = []
     var tryKind = TryKind.page
@@ -353,7 +362,40 @@ final class WindowModel {
         if page == .setup || page == .shapes { goHome() }
     }
 
-    private func standAlone(_ to: Page) {
+    // MARK: Search
+
+    func toggleSearch() {
+        if page == .search { goHome() } else { standAlone(.search) }
+    }
+
+    private func look() {
+        closeList()
+        changedWord = nil
+        findings = Finding.all(for: asked)
+        foundTask?.cancel()
+        foundTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.2))
+            guard let self, !Task.isCancelled, page == .search else { return }
+            let to = findings.first.flatMap(part(of:))
+            if to != foundPart { withAnimation(.linear(duration: 0.4)) { self.foundPart = to } }
+        }
+    }
+
+    /// Straight to a page of a part, from anywhere.
+    func open(_ to: Page, of kind: MousePart.Kind) {
+        closeList()
+        slide = 24
+        slideDelay = 0
+        changedWord = nil
+        if to == .wheelMore { askTheWheel() }
+        withPage {
+            zoomed = kind
+            set(to)
+            if case let .button(n) = to { pickedButton = n }
+        }
+    }
+
+    func standAlone(_ to: Page) {
         closeList()
         slide = 24
         slideDelay = isHome ? 0.1 : 0
@@ -399,7 +441,7 @@ final class WindowModel {
 
     func parent(of page: Page) -> Page? {
         switch page {
-        case .part, .ring, .check, .setup: nil
+        case .part, .ring, .search, .check, .setup: nil
         case .numbers, .record: .check
         case .shapes: .setup
         case .ringGroup, .ringFills: .ring
@@ -419,6 +461,7 @@ final class WindowModel {
     func escape() -> Bool {
         if hasList { closeList(); return true }
         if !search.isEmpty { search = ""; return true }
+        if page == .search, !asked.isEmpty { asked = ""; return true }
         guard !isHome else { return false }
         goHome()
         return true
@@ -433,7 +476,7 @@ final class WindowModel {
         // Stays on the same part if this mouse has it.
         if let zoomed, geometry?.part(zoomed) == nil { withPage { self.zoomed = nil; set(.part) } }
         // A page for one button only makes sense on the mouse that has it. The ring is the same for all of them.
-        if page != .wheelMore || open != .wheel, !page.isRing { set(.part) }
+        if page == .search { foundPart = findings.first.flatMap(part(of:)) } else if page != .wheelMore || open != .wheel, !page.isRing { set(.part) }
         pickedButton = nil
         offerSetup()
     }
@@ -475,7 +518,7 @@ final class WindowModel {
         case .pick, .moves, .scroll, .partner, .turnThumb, .tryPage: true
         // A press would open the ring here. That's what Try It is for.
         case .ring, .ringGroup, .ringApps, .ringJobs, .ringFills: true
-        case .part, .wheelMore, .button, .check, .numbers, .record, .setup, .shapes: false
+        case .part, .wheelMore, .button, .search, .check, .numbers, .record, .setup, .shapes: false
         }
     }
 

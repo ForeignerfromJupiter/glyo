@@ -77,12 +77,14 @@ struct NotHere: View {
     @Environment(WindowModel.self) private var model
     /// Of every group on the page.
     let places: [WindowPlace]
+    /// Beside answers of the search, the parts of a page mean nothing.
+    var isMixed = false
 
     var body: some View {
         let scope = model.scope, count = places.count { !scope.canChange($0) }
         if count > 0 {
             HStack(spacing: 10) {
-                Text(places.count == 1 ? "How it turns can’t be different \(scope.inPlace)." : count == 1 ? "This can’t be different \(scope.inPlace)." : "The last two parts can’t be different \(scope.inPlace).")
+                Text(isMixed ? "\(count == 1 ? "One of these" : "\(count) of these") can’t be different \(scope.inPlace)." : places.count == 1 ? "How it turns can’t be different \(scope.inPlace)." : count == 1 ? "This can’t be different \(scope.inPlace)." : "The last two parts can’t be different \(scope.inPlace).")
                     .font(.window13).foregroundStyle(theme.softText).lineLimit(2)
                 Spacer(minLength: 4)
                 PushButton(title: "Change \(count == 1 ? "It" : "Them") for Every \(scope.per.capitalized)") { model.pick(.every) }

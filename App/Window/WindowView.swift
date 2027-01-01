@@ -180,6 +180,7 @@ struct PageHolder: View {
             case let .ringJobs(place, group): RingJobsPage(place: place, group: group)
             case let .ringFills(i): RingFillsPage(slot: i)
             case .tryPage: TryPage()
+            case .search: SearchPage()
             case .check: CheckPage()
             case .numbers: NumbersPage()
             case .record: RecordPage()

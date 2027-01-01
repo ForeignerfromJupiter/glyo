@@ -124,6 +124,8 @@ struct WindowSlider: View {
     let low: String, high: String
     /// 0 to 1.
     let position: Double
+    /// Something above it says what it is already.
+    var isBare = false
     /// One press of an arrow key.
     var step = 0.02
     var isOn: Bool?
@@ -141,7 +143,7 @@ struct WindowSlider: View {
 
     var body: some View {
         VStack(spacing: 7) {
-            HStack(spacing: 8) {
+            if !isBare { HStack(spacing: 8) {
                 Text(title).font(.window13).foregroundStyle(theme.text)
                 if let isOn, let toggle { WindowSwitch(title: title, isOn: isOn, change: toggle) }
                 Spacer(minLength: 4)
@@ -151,7 +153,7 @@ struct WindowSlider: View {
                 }
             }
             // The same height with a switch and without, so two sliders beside each other line up.
-            .frame(height: 17)
+            .frame(height: 17) }
             GeometryReader { proxy in
                 let travel = proxy.size.width - Self.knob, x = travel * min(max(position, 0), 1)
                 ZStack(alignment: .leading) {

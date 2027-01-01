@@ -50,6 +50,7 @@ struct BottomStrip: View {
         case .pick, .scroll, .turnThumb, .ringApps, .ringJobs, .ringFills: return "Click one and it works right away"
         case .tryPage where model.tryKind == .compare: return model.trial?.result == nil ? "Which is which shows after you keep one" : "Changes work right away"
         case .tryPage: return ""
+        case .search: return "Type it the way you’d say it"
         case .partner: return "Pick the other button first"
         default: break
         }

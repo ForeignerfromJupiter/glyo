@@ -294,7 +294,7 @@ extension WindowModel {
         case .ring: return "The ring"
         case let .ringGroup(i): return ringWords.slot(.init(i)).map(RingWords.name) ?? "The ring"
         case .ringJobs: return "This bubble…"
-        case .ringApps, .ringFills, .tryPage, .numbers, .record, .shapes: return ""
+        case .ringApps, .ringFills, .tryPage, .search, .numbers, .record, .shapes: return ""
         case .check: return "Check this mouse"
         case .setup: return "Press each button once"
         case .wheelMore: return "More about the wheel"
