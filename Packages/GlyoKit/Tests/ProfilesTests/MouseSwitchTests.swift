@@ -149,19 +149,113 @@ import Testing
         #expect(mice(s).offNow.isEmpty)
     }
 
-    /// The last one awake works for now, whichever way it was turned off. The tap hears the same as the menu.
-    @Test func theTapDoesWhatTheMenuSays() {
-        let s = since105()
-        let devices = [(id: "mx", senderIDs: [UInt64(10)]), (id: "g304", senderIDs: [UInt64(20)])]
-        func passes(_ sender: UInt64, _ m: MouseSwitch) -> Bool {
-            let run = ProfileCompiler.compile(s, app: nil, off: m.offNow, devices: devices, displays: [])
-            guard let v = run.variants else { return run.passThrough }
-            let slot = v.senders.first { $0.senderID == sender }.map { Int($0.slot) } ?? 0
-            return v.configs[slot * v.displaySlots].passThrough
+    /// Off in 1.0.5 is off as in 1.0.5: also as the only one awake, until you click it. The tap hears the same as the menu.
+    @Test func theOnlyOneAwakeStaysOffAsIn105() {
+        var s = since105()
+        #expect(passes(20, s, [mx, g304]) && !passes(10, s, [mx, g304]))
+        for together in [[g304], [asleep(mx), g304]] {
+            let alone = mice(s, together)
+            #expect(alone.lentAfter(connecting: ["g304"]).isEmpty)
+            #expect(alone.offNow == ["g304"] && passes(20, s, together))
+            // Not by a mark from before either.
+            #expect(mice(s, together, lent: ["g304"]).offNow == ["g304"])
         }
-        #expect(passes(20, mice(s)) && !passes(10, mice(s)))
-        let alone = mice(s, [asleep(mx), g304])
-        #expect(alone.lentAfter(connecting: ["g304"]) == ["g304"])
-        #expect(!passes(20, mice(s, [asleep(mx), g304], lent: ["g304"])))
+        // One click, and from then on it's like every other mouse: off is off, and alone it works for now.
+        MouseSwitch.choose(mice(s, [asleep(mx), g304]).toggled("g304"), in: &s)
+        #expect(mice(s).offNow.isEmpty && !passes(20, s, [asleep(mx), g304]))
+        #expect(!mice(s, [asleep(mx), g304]).canTurnOff("g304"))
+        MouseSwitch.choose(mice(s).toggled("g304"), in: &s)
+        #expect(mice(s, [asleep(mx), g304]).lentAfter(connecting: ["g304"]) == ["g304"])
+    }
+
+    @Test func oneTurnedOffSinceIsLentBesideOneThatIsnt() {
+        var s = since105()
+        s.offMice = ["mx"]
+        #expect(mice(s).lentAfter(connecting: ["mx", "g304"]) == ["mx"])
+        #expect(mice(s, lent: ["mx"]).offNow == ["g304"])
+    }
+
+    // MARK: Two mice on one receiver, one of them off since 1.0.5
+
+    private let left = MouseSwitch.Mouse(id: "left", senderIDs: [30], isAwake: true)
+    private let right = MouseSwitch.Mouse(id: "right", senderIDs: [30], isAwake: true)
+
+    /// macOS can't tell them apart, so 1.0.5 went by the first one in the list with changes of its own.
+    @Test func onOneReceiverTheFirstWithChangesOfItsOwnDecides() {
+        var s = since105("right")
+        // The other one has none: both are off.
+        #expect(mice(s, [mx, left, right]).offNow == ["left", "right"])
+        #expect(passes(30, s, [mx, left, right]))
+        // It has some and comes first: both are on.
+        s.profiles.append(Profile(name: "Left", match: .device("left"), overrides: fast))
+        #expect(mice(s, [mx, left, right]).offNow.isEmpty && !passes(30, s, [mx, left, right]))
+        // It comes second: both are off.
+        #expect(mice(s, [mx, right, left]).offNow == ["left", "right"] && passes(30, s, [mx, right, left]))
+    }
+
+    @Test func oneClickTurnsBothOn() {
+        var s = since105("right")
+        #expect(mice(s, [left, right]).offNow == ["left", "right"])
+        MouseSwitch.choose(mice(s, [left, right]).toggled("left"), in: &s)
+        #expect(mice(s, [left, right]).offNow.isEmpty && s.profiles.isEmpty)
+    }
+
+    /// What 1.0.5 itself did with these settings, mouse by mouse: the first profile that fits a sender wins.
+    @Test func theSameAs105() {
+        func in105(_ s: GlyoSettings, _ list: [MouseSwitch.Mouse], _ sender: UInt64) -> Bool {
+            let own = list.first { m in m.senderIDs.contains(sender) && s.profiles.contains { $0.match.ids.contains(m.id) } }
+            return own.flatMap { m in s.profiles.first { $0.match.ids.contains(m.id) } }?.glyoOff ?? false
+        }
+        let all: [Profile] = [Profile(name: "a", match: .device("left"), glyoOff: true), Profile(name: "b", match: .device("right"), glyoOff: true),
+                              Profile(name: "c", match: .device("left"), overrides: fast), Profile(name: "d", match: ProfileMatch(kind: .device, ids: ["right", "mx"]), glyoOff: true),
+                              Profile(name: "e", match: .device("g304"), glyoOff: true)]
+        for picked in 0..<(1 << all.count) {
+            var s = GlyoSettings()
+            s.profiles = all.indices.filter { picked & (1 << $0) != 0 }.map { all[$0] }
+            for list in [[mx, g304, left, right], [right, left, mx], [asleep(left), right], [left], [g304]] {
+                for sender: UInt64 in [10, 20, 30] where list.contains(where: { $0.senderIDs.contains(sender) }) {
+                    #expect(passes(sender, s, list) == in105(s, list, sender), "profiles \(picked), sender \(sender), \(list.map(\.id))")
+                }
+            }
+        }
+    }
+
+    // MARK: Undo
+
+    /// An Undo never ends with Glyo off for every mouse that's awake.
+    @Test func undoLeavesOneOn() {
+        // Off since 1.0.5, and the MX was turned off in the menu since.
+        var s = since105(with: fast), was = mice(GlyoSettings()).offNow
+        s.offMice = ["mx"]
+        was = ["mx"]
+        let lent = MouseSwitch.afterUndo(&s, mice: [mx, g304], lent: [], offBefore: was)
+        #expect(lent == ["g304"] && mice(s, lent: lent).offNow == ["mx"])
+        // It's still remembered, the way it's done now, with the rest of its changes.
+        #expect(s.offMice == ["mx", "g304"] && !s.profiles[0].glyoOff && s.profiles[0].overrides == fast)
+        // With the MX on again it's off.
+        #expect(mice(s, [mx, g304], lent: []).lentAfter(connecting: []).isEmpty)
+    }
+
+    @Test func undoIsPlainWhenAnotherOneIsOn() {
+        var s = since105()
+        let same = s
+        #expect(MouseSwitch.afterUndo(&s, mice: [mx, g304], lent: [], offBefore: []).isEmpty && s == same)
+        // Nothing was on before either, so the Undo didn't do it.
+        #expect(MouseSwitch.afterUndo(&s, mice: [asleep(mx), g304], lent: [], offBefore: ["g304"]).isEmpty && s == same)
+        // Nothing awake at all.
+        #expect(MouseSwitch.afterUndo(&s, mice: [asleep(mx), asleep(g304)], lent: [], offBefore: []).isEmpty && s == same)
+    }
+
+    private var fast: ProfileOverrides {
+        var own = ProfileOverrides()
+        own.scrolling = .init(preset: .fast)
+        return own
+    }
+    /// Whether the event tap leaves a mouse alone.
+    private func passes(_ sender: UInt64, _ s: GlyoSettings, _ list: [MouseSwitch.Mouse]) -> Bool {
+        let run = ProfileCompiler.compile(s, app: nil, off: mice(s, list).offNow, devices: list.map { ($0.id, $0.senderIDs) }, displays: [])
+        guard let v = run.variants else { return run.passThrough }
+        let slot = v.senders.first { $0.senderID == sender }.map { Int($0.slot) } ?? 0
+        return v.configs[slot * v.displaySlots].passThrough
     }
 }

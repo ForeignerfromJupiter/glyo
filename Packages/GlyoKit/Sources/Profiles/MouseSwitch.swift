@@ -4,6 +4,7 @@ import GlyoModel
 /// - One mouse always stays on, so the only mouse can't be turned off by accident. Pausing is for that.
 /// - A mouse that's off but is the only one awake is lent: it works for now, and is off again as soon as another
 ///   mouse is there. So connecting one mouse always works, and the choice isn't forgotten overnight or at login.
+///   Not a mouse that 1.0.5 turned off in its profile: that one stays off, also alone, until one click turns it on.
 /// - Mice on one receiver look the same to macOS (they share a sender), so they go off and on together.
 public struct MouseSwitch: Equatable, Sendable {
     public struct Mouse: Equatable, Sendable {
@@ -25,15 +26,22 @@ public struct MouseSwitch: Equatable, Sendable {
     public var chosenOff: Set<String>
     /// Off by choice, but on for now. Never saved.
     public var lent: Set<String>
+    /// Mice with a profile of their own, and whether it says off. Only 1.0.5 wrote that.
+    private let profiles: [String: Bool]
 
-    public init(mice: [Mouse], chosenOff: Set<String>, lent: Set<String> = []) {
+    public init(mice: [Mouse], chosenOff: Set<String>, lent: Set<String> = []) { self.init(mice: mice, chosenOff: chosenOff, lent: lent, profiles: [:]) }
+
+    private init(mice: [Mouse], chosenOff: Set<String>, lent: Set<String>, profiles: [String: Bool]) {
         self.mice = mice
         self.chosenOff = chosenOff
+        self.profiles = profiles
         self.lent = lent
     }
 
     public init(mice: [Mouse], settings: GlyoSettings, lent: Set<String> = []) {
-        self.init(mice: mice, chosenOff: Self.chosenOff(in: settings), lent: lent)
+        // The first profile of a mouse is the one that counts.
+        let profiles = settings.profiles.filter { $0.match.kind == .device }.flatMap { p in p.match.ids.map { ($0, p.glyoOff) } }
+        self.init(mice: mice, chosenOff: Self.chosenOff(in: settings), lent: lent, profiles: Dictionary(profiles, uniquingKeysWith: { first, _ in first }))
     }
 
     /// Every mouse the person turned off: in the menu, or up to 1.0.5 with "Turn Glyo off for this mouse" in its profile.
@@ -69,9 +77,15 @@ public struct MouseSwitch: Equatable, Sendable {
 
     /// The connected mice Glyo leaves alone. A mouse added to a receiver whose mice are off turns them on:
     /// someone who connects a mouse wants to use it.
-    public var offNow: Set<String> { offByChoice.filter { group(of: $0).isDisjoint(with: lent) } }
+    public var offNow: Set<String> { offByChoice.filter { isOffSince105($0) || group(of: $0).isDisjoint(with: lent) } }
 
-    private var offByChoice: Set<String> { Set(mice.map(\.id).filter { group(of: $0).isSubset(of: chosenOff) }) }
+    private var offByChoice: Set<String> { Set(mice.map(\.id).filter { isOffSince105($0) || group(of: $0).isSubset(of: chosenOff) }) }
+
+    /// On one receiver 1.0.5 went by the first mouse in the list with a profile, for all of them.
+    private func isOffSince105(_ id: String) -> Bool {
+        let together = group(of: id)
+        return mice.lazy.filter { together.contains($0.id) }.compactMap { profiles[$0.id] }.first ?? false
+    }
 
     public func canTurnOff(_ id: String) -> Bool {
         let off = offNow, own = group(of: id)
@@ -91,6 +105,24 @@ public struct MouseSwitch: Equatable, Sendable {
     public func lentAfter(connecting connected: Set<String>) -> Set<String> {
         let off = offByChoice, awake = mice.filter(\.isAwake).map(\.id)
         guard awake.allSatisfy(off.contains) else { return [] }
-        return Set(awake).intersection(lent.union(connected))
+        return Set(awake).intersection(lent.union(connected)).filter { !isOffSince105($0) }
+    }
+
+    /// After an Undo. It can bring back that a mouse is off while every other one is off or asleep by now: then that mouse
+    /// works for now, like one that connects alone. "Off" of 1.0.5 becomes the kind that can do that.
+    /// - Parameter offBefore: `offNow` before the Undo.
+    /// - Returns: which mice are lent now.
+    public static func afterUndo(_ settings: inout GlyoSettings, mice: [Mouse], lent: Set<String>, offBefore: Set<String>) -> Set<String> {
+        let now = MouseSwitch(mice: mice, settings: settings, lent: lent), awake = Set(mice.filter(\.isAwake).map(\.id))
+        let fresh = awake.subtracting(offBefore)
+        guard !fresh.isEmpty, awake.isSubset(of: now.offNow) else { return lent }
+        let together = fresh.reduce(into: Set<String>()) { $0.formUnion(now.group(of: $1)) }
+        for i in settings.profiles.indices where settings.profiles[i].match.kind == .device && settings.profiles[i].glyoOff && !together.isDisjoint(with: settings.profiles[i].match.ids) {
+            settings.profiles[i].glyoOff = false
+            settings.offMice.formUnion(settings.profiles[i].match.ids)
+        }
+        settings.offMice.formUnion(together)
+        settings.profiles.removeAll { $0.match.kind == .device && $0.changesNothing && !together.isDisjoint(with: $0.match.ids) }
+        return lent.union(fresh)
     }
 }
