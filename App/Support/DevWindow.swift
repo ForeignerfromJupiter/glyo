@@ -150,7 +150,7 @@ enum DevWindow {
         case "ringlive":
             // The one that's open right now, by "Try It".
             let name = word()
-            if let panel = NSApp.windows.first(where: { $0.level == .popUpMenu && $0.isVisible }) {
+            if let panel = NSApp.windows.first(where: { $0.level == .ring && $0.isVisible }) {
                 draw(panel, ground: NSColor(srgbRed: 0.55, green: 0.66, blue: 0.72, alpha: 1), to: folder.appendingPathComponent(name + ".png"))
             } else { say("no ring is open") }
         case "wait": delay = number()

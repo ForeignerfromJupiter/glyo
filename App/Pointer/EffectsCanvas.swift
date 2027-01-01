@@ -14,7 +14,8 @@ final class EffectsCanvas {
 
     private lazy var thread = ThreadLayers(in: layer(above: .thread), scale: scale)
     private lazy var spotlight = layer(above: .spotlight)
-    private lazy var lines: [CAGradientLayer] = makeLines()
+    /// The eight lines, fixed on a layer of no size: only that one moves with the pointer.
+    private lazy var lines: CALayer = makeLines()
     private lazy var glow = picture(.glow, CGSize(width: 54, height: 54)) { EffectsArt.glow($0, CGPoint(x: 27, y: 27), radius: EffectsArt.glowRadius, opacity: EffectsArt.glowOpacity) }
     private lazy var drag = DragLayers(in: layer(above: .drag))
     private lazy var mark = picture(.mark, CGSize(width: 36, height: 36)) { EffectsArt.drop($0, CGPoint(x: 18, y: 18), radius: 15, opacity: 1) }
@@ -29,7 +30,14 @@ final class EffectsCanvas {
         wheel.addSublayer(rib)
         return rib
     }
-    private var hole: (layer: CALayer, radius: Double, dark: [CALayer])?
+    private var hole: Hole?
+    /// The pool of light and the dark around it, on a layer of no size that moves with the pointer.
+    private struct Hole {
+        let box = CALayer(), light = CALayer(), dark = (0..<4).map { _ in CALayer() }
+        /// For a display that the pool of light isn't on.
+        let flat = CALayer()
+        var side = 0.0
+    }
     private var leaving = 0
     /// What was shown, so that nothing is touched that isn't used.
     private var shown = PointerScene()
@@ -57,7 +65,7 @@ final class EffectsCanvas {
         window.animationBehavior = .none
         window.isExcludedFromWindowsMenu = true
         // Over menus, the Dock and full-screen apps, on every Space. It isn't in the window list or Mission Control.
-        window.level = .screenSaver
+        window.level = .light
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.setAccessibilityElement(false)
         let view = NSView(frame: CGRect(origin: .zero, size: screenFrame.size))
@@ -92,17 +100,17 @@ final class EffectsCanvas {
 
     // MARK: One frame
 
-    func show(_ scene: PointerScene) {
+    func show(_ whole: PointerScene) {
+        let scene = whole.on(frame)
         guard scene != shown else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        let tip = place(scene.tip), isHere = frame.contains(scene.tip)
+        let tip = place(scene.tip)
 
         if scene.spotlight != nil || shown.spotlight != nil { show(scene.spotlight, at: tip) }
 
-        let clear = isHere ? scene.lines : nil
-        if clear != nil || shown.lines != nil { showLines(clear, at: tip) }
+        if scene.lines != nil || shown.lines != nil { showLines(scene.lines, at: tip) }
 
         if scene.glows || shown.glows {
             glow.isHidden = !scene.glows
@@ -122,7 +130,6 @@ final class EffectsCanvas {
         }
         if scene.wheel != nil || shown.wheel != nil { show(scene.wheel) }
         shown = scene
-        shown.lines = clear
     }
 
     /// Leaves by itself: macOS plays it, no frame of Glyo's is needed.
@@ -223,71 +230,68 @@ final class EffectsCanvas {
         self.wheel.opacity = Float(wheel.opacity)
     }
 
-    private func makeLines() -> [CAGradientLayer] {
-        let holder = layer(above: .lines)
-        return (0..<8).map { i in
-            let stroke = EffectsArt.lineStrokes[i / 4], arm = i % 4, l = CAGradientLayer()
+    /// On whole pixels, so that fine lines stay fine, and nothing shows between the pool of light and the dark around it.
+    private func whole(_ v: Double) -> Double { (v * scale).rounded() / scale }
+
+    private func makeLines() -> CALayer {
+        let holder = layer(above: .lines), gap = EffectsArt.lineGap, far = max(frame.width, frame.height)
+        for i in 0..<8 {
+            let stroke = EffectsArt.lineStrokes[i / 4], arm = i % 4, l = CAGradientLayer(), w = stroke.width
             l.colors = [stroke.color.copy(alpha: 0)!, stroke.color]
-            // From the tip outwards: left, right, down, up.
+            l.locations = [0, NSNumber(value: EffectsArt.lineFade / far)]
+            // From the tip outwards: left, right, down, up. They run on past the display.
             (l.startPoint, l.endPoint) = [(CGPoint(x: 1, y: 0.5), CGPoint(x: 0, y: 0.5)), (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5)),
                                           (CGPoint(x: 0.5, y: 1), CGPoint(x: 0.5, y: 0)), (CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 1))][arm]
+            l.frame = [CGRect(x: -gap - far, y: -w / 2, width: far, height: w), CGRect(x: gap, y: -w / 2, width: far, height: w),
+                       CGRect(x: -w / 2, y: -gap - far, width: w, height: far), CGRect(x: -w / 2, y: gap, width: w, height: far)][arm]
             holder.addSublayer(l)
-            return l
         }
+        return holder
     }
 
     private func showLines(_ clear: Double?, at tip: CGPoint) {
-        lines[0].superlayer?.isHidden = clear == nil
+        lines.isHidden = clear == nil
         guard let clear else { return }
-        lines[0].superlayer?.opacity = Float(clear)
-        // On whole pixels, so that they stay fine.
-        let x = (tip.x * scale).rounded() / scale, y = (tip.y * scale).rounded() / scale, gap = EffectsArt.lineGap
-        for (i, l) in lines.enumerated() {
-            let w = EffectsArt.lineStrokes[i / 4].width
-            let length = [x, frame.width - x, y, frame.height - y][i % 4] - gap
-            l.isHidden = length <= 1
-            guard length > 1 else { continue }
-            l.frame = [CGRect(x: 0, y: y - w / 2, width: length, height: w), CGRect(x: x + gap, y: y - w / 2, width: length, height: w),
-                       CGRect(x: x - w / 2, y: 0, width: w, height: length), CGRect(x: x - w / 2, y: y + gap, width: w, height: length)][i % 4]
-            l.locations = [0, NSNumber(value: min(1, EffectsArt.lineFade / length))]
-        }
+        lines.opacity = Float(clear)
+        lines.position = CGPoint(x: whole(tip.x), y: whole(tip.y))
     }
 
     /// The pool of light is one picture that grows and shrinks; flat dark fills the rest.
     private func show(_ light: PointerScene.Spotlight?, at tip: CGPoint) {
         spotlight.isHidden = light == nil
         guard let light else {
-            hole?.layer.contents = nil
             hole = nil
             spotlight.sublayers = nil
             return
         }
-        if hole == nil {
-            let size = CGSize(width: 480, height: 480), l = CALayer()
-            // Soft everywhere, so one size does for all.
-            l.contents = EffectsArt.image(size, scale: 1) { EffectsArt.spotlight($0, CGPoint(x: 240, y: 240), radius: 200) }
-            l.minificationFilter = .trilinear
-            spotlight.addSublayer(l)
-            let dark = (0..<4).map { _ in
-                let d = CALayer()
-                d.backgroundColor = EffectsArt.darkness(EffectsArt.dark)
-                spotlight.addSublayer(d)
-                return d
-            }
-            hole = (l, 200, dark)
-        }
-        guard let hole else { return }
+        var hole = hole ?? makeHole()
         spotlight.opacity = Float(light.opacity)
-        // Whole pixels: no fine line between the picture and the dark around it.
-        func whole(_ v: Double) -> Double { (v * scale).rounded() / scale }
-        let side = whole(light.radius * 1.2) * 2
-        let box = CGRect(x: whole(tip.x - side / 2), y: whole(tip.y - side / 2), width: side, height: side)
-        hole.layer.frame = box
-        let pieces = CGRect(origin: .zero, size: frame.size).around(box)
-        for (i, d) in hole.dark.enumerated() {
-            d.isHidden = i >= pieces.count
-            if i < pieces.count { d.frame = pieces[i] }
+        hole.flat.isHidden = light.radius > 0
+        hole.box.isHidden = light.radius == 0
+        if light.radius > 0 {
+            let half = whole(light.radius * PointerScene.Spotlight.softness)
+            if hole.side != 2 * half {
+                hole.side = 2 * half
+                let pool = CGRect(x: -half, y: -half, width: 2 * half, height: 2 * half), far = max(frame.width, frame.height).rounded(.up) + 2 * half
+                hole.light.frame = pool
+                for (layer, piece) in zip(hole.dark, CGRect(x: -far, y: -far, width: 2 * far, height: 2 * far).around(pool)) { layer.frame = piece }
+            }
+            hole.box.position = CGPoint(x: whole(tip.x), y: whole(tip.y))
         }
+        self.hole = hole
+    }
+
+    private func makeHole() -> Hole {
+        let hole = Hole(), size = CGSize(width: 480, height: 480)
+        // Soft everywhere, so one size does for all.
+        hole.light.contents = EffectsArt.image(size, scale: 1) { EffectsArt.spotlight($0, CGPoint(x: 240, y: 240), radius: 240 / PointerScene.Spotlight.softness) }
+        hole.light.minificationFilter = .trilinear
+        for dark in hole.dark + [hole.flat] { dark.backgroundColor = EffectsArt.darkness(EffectsArt.dark) }
+        hole.flat.frame = CGRect(origin: .zero, size: frame.size)
+        for part in [hole.light] + hole.dark { hole.box.addSublayer(part) }
+        spotlight.addSublayer(hole.box)
+        spotlight.addSublayer(hole.flat)
+        return hole
     }
 }
 
@@ -373,6 +377,13 @@ private final class DragLayers {
         dots[0].path = tether.dots.white
         dots[1].path = tether.dots.light
     }
+}
+
+extension NSWindow.Level {
+    /// The light around the pointer, with the spotlight's dark.
+    static let light = screenSaver
+    /// The ring is always above the dark, fully bright.
+    static let ring = NSWindow.Level(rawValue: light.rawValue + 1)
 }
 
 /// Nothing in it can be clicked or typed into, so it never takes the keyboard from anyone.

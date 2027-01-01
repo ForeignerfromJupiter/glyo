@@ -51,9 +51,17 @@ enum DevLooks {
             }
             return 0
         case "offscreen": EffectsController.staysOffScreen = true
-        case "hold": effects.press(at: at, time: now)
-        case "letgo": effects.letGo(at: at, time: now, isSecondary: false)
-        case "letgo2": effects.letGo(at: at, time: now, isSecondary: true)
+        case "hold":
+            effects.holdsPretended = true
+            effects.press(at: at, time: now)
+        case "letgo", "letgo2":
+            effects.holdsPretended = false
+            effects.letGo(at: at, time: now, isSecondary: command == "letgo2")
+        // Let go, but a menu kept it to itself.
+        case "lost": effects.holdsPretended = false
+        case "displays":
+            EffectsController.hasNoScreens = word() == "none"
+            effects.screensChanged()
         case "steps": effects.turn(up: number(), right: 0, time: now)
         case "sidesteps": effects.turn(up: 0, right: number(), time: now)
         case "light":
@@ -69,11 +77,11 @@ enum DevLooks {
             let wall = now - c.wall
             print(String(format: "%@: %.2f%% cpu (%.2f%% in frames) at %.1f GHz, %.0f frames a second, %.0f MB", c.name, (cpu() - c.cpu) / wall * 100, (effects.drawingTime - c.drawing) / wall * 100, (cycles() - c.cycles) / (cpu() - c.cpu) / 1e9, Double(effects.framesDrawn - c.frames) / wall, PerformanceSampler.memoryMB()))
         case "overlays":
-            for w in NSApp.windows.filter({ $0.level == .screenSaver }) {
+            for w in NSApp.windows.filter({ $0.level == .light || $0.level == .ring }) {
                 let at = CGPoint(x: w.frame.midX, y: w.frame.midY), hit = NSWindow.windowNumber(at: at, belowWindowWithWindowNumber: 0)
-                print("overlay \(w.frame) visible \(w.isVisible) key \(w.canBecomeKey) \(w.isKeyWindow) main \(w.canBecomeMain) clicks go to \(hit == w.windowNumber ? "IT" : "what is under it") all Spaces \(w.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary]))")
+                print("\(w.level == .ring ? "ring" : "overlay") level \(w.level.rawValue) \(w.frame) visible \(w.isVisible) key \(w.canBecomeKey) \(w.isKeyWindow) main \(w.canBecomeMain) clicks go to \(hit == w.windowNumber ? "IT" : "what is under it") all Spaces \(w.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary]))")
             }
-            print("windows \(NSApp.windows.count { $0.level == .screenSaver && $0.isVisible }) shown, app active \(NSApp.isActive), sees moves \(effects.hearsMoves)")
+            print("windows \(NSApp.windows.count { $0.level == .light && $0.isVisible }) shown, app active \(NSApp.isActive), sees moves \(effects.hearsMoves)")
         case "worn": print("pointers worn \(app.runtime.pointersWorn), trouble \(app.runtime.pointerTrouble.map { "\($0)" } ?? "none")")
         default: return nil
         }

@@ -42,11 +42,35 @@ public struct PointerScene: Equatable, Sendable {
     }
 
     public struct Spotlight: Equatable, Sendable {
+        /// Its light ends this many times its radius from the tip.
+        public static let softness = 1.2
+        /// 0: it's on another display, and this one is all dark.
         public var radius: Double
         public var opacity: Double
     }
 
     public init() {}
+
+    /// What of it is to be seen on one display. The rest goes, and with it every difference to the frame before: then
+    /// there's nothing to draw on that one.
+    public func on(_ display: CGRect) -> PointerScene {
+        func reaches(_ points: [CGPoint], _ room: Double) -> Bool {
+            let xs = points.map(\.x), ys = points.map(\.y), x = xs.min()! - room, y = ys.min()! - room
+            return display.intersects(CGRect(x: x, y: y, width: xs.max()! + room - x, height: ys.max()! + room - y))
+        }
+        var scene = self
+        scene.isMoving = false
+        // The glow is 27 wide and sits a little beside the tip.
+        if glows, !reaches([tip], 36) { scene.glows = false }
+        if !display.contains(tip) { scene.lines = nil }
+        if let thread, !reaches(thread.points, thread.width * 2.2) { scene.thread = nil }
+        if let mark, !reaches([mark.from, tip], mark.radius + 3) { scene.mark = nil }
+        if let wheel, !reaches([wheel.middle], 40) { scene.wheel = nil }
+        // All dark.
+        if let spotlight, !reaches([tip], spotlight.radius * Spotlight.softness) { scene.spotlight?.radius = 0 }
+        if !scene.glows, scene.lines == nil, scene.mark == nil, scene.spotlight?.radius ?? 0 == 0 { scene.tip = .zero }
+        return scene
+    }
 
     /// Nothing to see: the windows can go.
     public var isEmpty: Bool { thread == nil && mark == nil && wheel == nil && !glows && spotlight == nil && lines == nil }
@@ -72,7 +96,7 @@ public struct PointerWave: Equatable, Sendable {
 public struct PointerMotion: Sendable {
     public static let knots = 26
     static let each = 0.0095, threadWidth = 8.0, fullThread = 90.0, leastThread = 5.0
-    static let markRadius = 15.0, markGrows = 0.09, markFades = 0.18, secondClick = 0.35, secondWave = 0.1
+    static let markRadius = 15.0, markGrows = 0.09, markFades = 0.18, secondClick = 0.35, secondWave = 0.1, releaseWaits = 0.05
     static let wheelFollows = 0.05, wheelIn = 0.08, wheelStays = 0.28, wheelOut = 0.3
     static let fastLines = 1100.0, linesIn = 0.14, linesOut = 0.12
     static let spotlightCloses = 0.42, spotlightOpens = 0.28, spotlightPressed = 0.95
@@ -90,7 +114,9 @@ public struct PointerMotion: Sendable {
     private var last: Double?
     private var speed = CGVector.zero
     private var rope: [CGPoint] = []
-    private var isDown = false
+    public private(set) var isDown = false
+    /// Since when no button is down although none was let go.
+    private var looseSince: Double?
     private var press: (at: CGPoint, since: Double, letGo: Double)?
     private var lastLetGo = -Double.infinity
     private var ropeHidden = 0.0
@@ -105,7 +131,13 @@ public struct PointerMotion: Sendable {
     // MARK: The hand
 
     public mutating func pressed(at point: CGPoint, time: Double) {
+        // At rest nobody may have listened to moves, so the last place can be an old one.
+        if last == nil {
+            if let tip, Self.isJump(from: tip, to: point, atRest: true, dt: 0) { jumped() }
+            tip = point
+        }
         isDown = true
+        looseSince = nil
         if effects.contains(.clicks) { press = (point, time, 0) }
     }
 
@@ -118,6 +150,21 @@ public struct PointerMotion: Sendable {
         let isTwice = isSecondary || time - lastLetGo < Self.secondClick
         lastLetGo = time
         return [PointerWave(middle: point, delay: 0)] + (isTwice && !isCalm ? [PointerWave(middle: point, delay: Self.secondWave)] : [])
+    }
+
+    /// What the buttons really do. A menu, a control or a dragged window can keep the release to itself; then the
+    /// press ends here, without a wave. The release itself may only be on its way, so it gets a moment.
+    public mutating func check(isPressed: Bool, time: Double) {
+        guard isDown, !isPressed else {
+            looseSince = nil
+            return
+        }
+        let since = looseSince ?? time
+        looseSince = since
+        guard time - since >= Self.releaseWaits else { return }
+        isDown = false
+        looseSince = nil
+        press?.letGo = time
     }
 
     /// - Parameter steps: up and right are positive.
@@ -136,12 +183,16 @@ public struct PointerMotion: Sendable {
         tip = nil
     }
 
-    /// The pointer moved. False: there's nothing that follows it right now, so no frame is needed.
-    public mutating func moved(to point: CGPoint) -> Bool {
-        let follows = effects.intersection([.glow, .spotlight, .lines]).isEmpty == false || (effects.contains(.thread) && !isCalm)
-        if follows || last != nil || press != nil || spot > 0 || linesOpacity > 0 || wheelOpacity > 0 { return true }
-        tip = point
-        return false
+    /// Something follows the pointer, or is still to be seen: a move needs a frame. With only Clicks and Scroll that's
+    /// while a button is down.
+    public var wantsMoves: Bool {
+        !effects.isDisjoint(with: [.glow, .spotlight, .lines]) || (effects.contains(.thread) && !isCalm)
+            || last != nil || press != nil || spot > 0 || linesOpacity > 0 || wheelOpacity > 0
+    }
+
+    /// No hand crosses that much in one frame, and none starts that fast: something moved the pointer.
+    private static func isJump(from a: CGPoint, to b: CGPoint, atRest: Bool, dt: Double) -> Bool {
+        hypot(b.x - a.x, b.y - a.y) > (atRest ? 80 : max(300, 30_000 * dt))
     }
 
     // MARK: One frame
@@ -149,9 +200,7 @@ public struct PointerMotion: Sendable {
     /// - Parameter screen: the display the pointer is on.
     public mutating func frame(tip now: CGPoint, time: Double, screen: CGRect) -> PointerScene {
         let dt = last.map { min(0.05, max(0.001, time - $0)) } ?? 1 / 60
-        let far = tip.map { hypot(now.x - $0.x, now.y - $0.y) } ?? 0
-        // No hand crosses that much in one frame, and none starts that fast: something moved the pointer.
-        if far > (last == nil ? 80 : max(300, 30_000 * dt)) { jumped() }
+        if let tip, Self.isJump(from: tip, to: now, atRest: last == nil, dt: dt) { jumped() }
         let before = tip ?? now
         let settle = 1 - exp(-dt / 0.03)
         speed.dx += ((now.x - before.x) / dt - speed.dx) * settle
@@ -168,6 +217,7 @@ public struct PointerMotion: Sendable {
         scene.thread = thread(dt, now, &scene.isMoving)
         scene.mark = mark(&scene.isMoving)
         scene.wheel = wheel(dt, now, screen, &scene.isMoving)
+        if looseSince != nil { scene.isMoving = true }
         last = scene.isMoving ? time : nil
         return scene
     }

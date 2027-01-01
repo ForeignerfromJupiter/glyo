@@ -191,31 +191,99 @@ struct PointerMotionTests {
         #expect(hand.scene.wheel?.turn == 2)
     }
 
+    @Test("The first drag after a long way nobody listened to has its line from where it was pressed")
+    func firstDrag() throws {
+        var hand = Hand([.clicks, .scroll])
+        hand.frame()
+        hand.at = CGPoint(x: 90, y: 90)
+        hand.motion.pressed(at: hand.at, time: hand.time)
+        hand.move(4, 0, frames: 30)
+        let mark = try #require(hand.scene.mark)
+        #expect(mark.from == CGPoint(x: 90, y: 90))
+    }
+
+    @Test("Pressed right after the pointer was put somewhere else: the thread doesn't reach back")
+    func pressAfterJump() {
+        var hand = Hand([.thread, .clicks])
+        _ = hand.rest()
+        hand.at = CGPoint(x: 90, y: 90)
+        hand.motion.pressed(at: hand.at, time: hand.time)
+        hand.frame()
+        #expect(hand.scene.thread == nil)
+    }
+
+    @Test("A release that a menu or a dragged window kept: the mark goes by itself, without a wave")
+    func lostRelease() {
+        var hand = Hand([.clicks])
+        hand.motion.pressed(at: hand.at, time: hand.time)
+        for _ in 0..<20 { hand.motion.check(isPressed: true, time: hand.time); hand.frame() }
+        #expect(hand.scene.mark?.opacity == 1 && !hand.scene.isMoving)
+        var frames = 0
+        repeat {
+            hand.motion.check(isPressed: false, time: hand.time)
+            hand.frame()
+            frames += 1
+        } while hand.scene.isMoving && frames < 200
+        #expect(hand.scene.mark == nil && frames < 40, "\(frames)")
+        let waves = hand.motion.released(at: hand.at, time: hand.time, isSecondary: false)
+        #expect(waves.isEmpty)
+    }
+
+    @Test("A release that's only on its way still sends its wave")
+    func lateRelease() {
+        var hand = Hand([.clicks])
+        hand.motion.pressed(at: hand.at, time: hand.time)
+        hand.frame()
+        for _ in 0..<3 { hand.motion.check(isPressed: false, time: hand.time); hand.frame() }
+        let waves = hand.motion.released(at: hand.at, time: hand.time, isSecondary: false)
+        #expect(waves.count == 1)
+    }
+
     @Test("With only Clicks or Scroll, a moving pointer needs no frames until there's something to see")
     func restsWhileNothingFollows() {
-        func wakes(_ motion: PointerMotion, _ x: Double) -> Bool {
-            var motion = motion
-            return motion.moved(to: CGPoint(x: x, y: 100))
-        }
         for fx: Set<PointerEffect> in [[.clicks], [.scroll], [.clicks, .scroll]] {
-            let still = wakes(PointerMotion(effects: fx), 900)
-            #expect(!still)
+            let listens = PointerMotion(effects: fx).wantsMoves
+            #expect(!listens, "\(fx)")
         }
-        let calm = wakes(PointerMotion(effects: [.thread], isCalm: true), 900)
-        #expect(!calm)
-        for e in [PointerEffect.thread, .glow, .spotlight, .lines] {
-            let moves = wakes(PointerMotion(effects: [e]), 900)
-            #expect(moves, "\(e)")
-        }
+        #expect(!PointerMotion(effects: [.thread], isCalm: true).wantsMoves)
+        for e in [PointerEffect.thread, .glow, .spotlight, .lines] { #expect(PointerMotion(effects: [e]).wantsMoves, "\(e)") }
+        var held = PointerMotion(effects: [.clicks])
+        held.pressed(at: .zero, time: 1)
+        #expect(held.wantsMoves)
         // Pressed after a long way without a frame: the line still starts where it was pressed.
         var motion = PointerMotion(effects: [.clicks])
         _ = motion.frame(tip: .zero, time: 1, screen: Self.screen)
-        _ = motion.moved(to: CGPoint(x: 900, y: 500))
         motion.pressed(at: CGPoint(x: 900, y: 500), time: 2)
-        let drags = motion.moved(to: CGPoint(x: 905, y: 500))
-        #expect(drags)
+        #expect(motion.wantsMoves)
         let mark = motion.frame(tip: CGPoint(x: 905, y: 500), time: 2.01, screen: Self.screen).mark
         #expect(mark?.from == CGPoint(x: 900, y: 500))
+    }
+
+    @Test("A display that the light doesn't reach has the same frame again and again, so nothing is drawn there", arguments: [all, [.spotlight], all.union([.spotlight])])
+    func otherDisplay(_ effects: Set<PointerEffect>) {
+        let other = CGRect(x: 1512, y: -449, width: 2544, height: 1431)
+        var hand = Hand(effects)
+        hand.move(0, 0, frames: 80)
+        hand.motion.pressed(at: hand.at, time: hand.time)
+        hand.motion.wheel(steps: 1, sideways: false, time: hand.time)
+        hand.move(4, 2, frames: 20)
+        let first = hand.scene.on(other), here = hand.scene.on(Self.screen)
+        hand.move(4, 2, frames: 1)
+        #expect(hand.scene.on(other) == first)
+        #expect(first.isEmpty != effects.contains(.spotlight) && first.spotlight?.radius ?? 0 == 0)
+        #expect(hand.scene.on(Self.screen) != here)
+    }
+
+    @Test("At the edge between two displays the light is on both")
+    func edge() {
+        let other = CGRect(x: 1512, y: -449, width: 2544, height: 1431)
+        var hand = Hand(Self.all.union([.spotlight]))
+        hand.at = CGPoint(x: 1300, y: 300)
+        hand.move(0, 0, frames: 80)
+        hand.move(8, 0, frames: 25)
+        let here = hand.scene.on(Self.screen), there = hand.scene.on(other)
+        #expect(here.glows && there.glows && here.thread != nil && there.thread != nil && there.spotlight?.radius == here.spotlight?.radius)
+        #expect(here.lines == nil || there.lines == nil)
     }
 
     @Test("Dark around a hole: no gap and no overlap, also when the hole is on another display")

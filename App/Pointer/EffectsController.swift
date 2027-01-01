@@ -20,18 +20,20 @@ final class EffectsController {
     private weak var paceMaker: EffectsCanvas?
     private var lastSteps: [UInt64]?
     private var hide: DispatchWorkItem?
+    private var holding: DispatchWorkItem?
     private var screens: [NSScreen] = []
     private static let patience = 0.1
     private var lastTip = CGPoint.zero, lastMove = 0.0
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "pointer")
     /// A test's own pointer. The real one is never moved.
     var pretend: CGPoint?
+    var holdsPretended = false
     #if DEBUG
     /// Draws without opening a window, for pictures.
     static var staysOffScreen = false
-    #endif
+    /// As if the Mac had no display for a moment.
+    static var hasNoScreens = false
     private(set) var framesDrawn = 0
-    #if DEBUG
     /// Seconds of processor time in all frames so far.
     private(set) var drawingTime = 0.0
     #endif
@@ -62,15 +64,15 @@ final class EffectsController {
 
     /// Displays were added, removed or changed.
     func screensChanged() {
-        guard !canvases.isEmpty else { return }
         finish()
+        // Also when there was none for a moment.
         if !motion.effects.isEmpty { wake() }
     }
 
     // MARK: Listening
 
-    /// Presses and the wheel are always heard. Moves only while nothing is drawn: a frame asks where the pointer is,
-    /// and a fast mouse would wake Glyo hundreds of times a second for nothing.
+    /// Presses and the wheel are always heard. Moves only while something follows the pointer and nothing is drawn: a
+    /// frame asks where the pointer is, and a fast mouse would wake Glyo hundreds of times a second for nothing.
     private func listen() {
         let wantsWheel = motion.effects.contains(.scroll)
         if !motion.effects.isEmpty, !listeners.isEmpty, wantsWheel == listensToWheel { return }
@@ -86,7 +88,7 @@ final class EffectsController {
             lastSteps = wheelSteps?()
         }
         listeners = monitors(events)
-        listenToMoves(true)
+        listenToMoves(motion.wantsMoves)
     }
 
     var hearsMoves: Bool { !moves.isEmpty }
@@ -115,7 +117,7 @@ final class EffectsController {
         }
     }
 
-    func moved() { if !motion.effects.isEmpty, motion.moved(to: tip) { wake() } }
+    func moved() { if !motion.effects.isEmpty, motion.wantsMoves { wake() } }
 
     func press(at point: CGPoint, time: Double) {
         motion.pressed(at: point, time: time)
@@ -165,15 +167,21 @@ final class EffectsController {
     private func makeCanvases() {
         guard canvases.isEmpty else { return }
         screens = NSScreen.screens
+        #if DEBUG
+        if Self.hasNoScreens { screens = [] }
+        #endif
         canvases = screens.map { EffectsCanvas(screen: $0, top: Self.top) }
     }
 
     func wake() {
         hide?.cancel()
         hide = nil
+        holding?.cancel()
         makeCanvases()
+        // No display at all for a moment: `screensChanged` comes when there is one again.
+        guard !canvases.isEmpty else { return }
         let at = tip, home = canvases.firstIndex { $0.frame.contains(at) } ?? 0
-        if canvases.indices.contains(home), link == nil || paceMaker !== canvases[home] {
+        if link == nil || paceMaker !== canvases[home] {
             link?.invalidate()
             link = screens[home].displayLink(target: self, selector: #selector(tick(_:)))
             link?.add(to: .main, forMode: .common)
@@ -186,31 +194,46 @@ final class EffectsController {
     @objc private func tick(_ link: CADisplayLink) { draw() }
 
     func draw() {
-        framesDrawn += 1
         #if DEBUG
+        framesDrawn += 1
         let began = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         defer { drawingTime += Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9 }
         #endif
         let at = tip, home = canvases.first { $0.frame.contains(at) }
+        motion.check(isPressed: isPressed, time: ProcessInfo.processInfo.systemUptime)
         let scene = motion.frame(tip: at, time: ProcessInfo.processInfo.systemUptime, screen: home?.frame ?? canvases.first?.frame ?? .zero)
         for canvas in canvases {
-            // The dark covers every display. Everything else is only where the pointer is, or reaches over an edge.
-            guard canvas === home || scene.spotlight != nil || canvas.isInUse || scene.thread?.points.contains(where: canvas.frame.contains) == true else { continue }
             canvas.show(scene)
-            if !scene.isEmpty { canvas.open() }
+            if canvas.isInUse { canvas.open() }
         }
         if let home, paceMaker !== home { wake() }
         // The hand may only have slowed down. Starting and stopping the clock for every move costs more than a few frames.
         let now = ProcessInfo.processInfo.systemUptime
-        if scene.isMoving || at != lastTip { (lastTip, lastMove) = (at, now) }
+        if scene.isMoving || (at != lastTip && motion.wantsMoves) { (lastTip, lastMove) = (at, now) }
         guard now - lastMove > Self.patience else { return }
         self.link?.isPaused = true
         if !motion.effects.isEmpty {
-            listenToMoves(true)
+            listenToMoves(motion.wantsMoves)
             // It went on while nobody listened.
             if tip != at { moved() }
+            if motion.isDown { watchTheButton() }
         }
         rest(scene.isEmpty)
+    }
+
+    /// A button held still: no frames, and a menu or a dragged window may keep its release. A look now and then.
+    private func watchTheButton() {
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.motion.isDown else { return }
+            if self.isPressed { self.watchTheButton() } else { self.wake() }
+        }
+        holding = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    private var isPressed: Bool {
+        if pretend != nil { return holdsPretended }
+        return NSEvent.pressedMouseButtons & 3 != 0
     }
 
     /// Nothing moves. Windows with nothing in them go after a moment, so they're in nobody's way.
@@ -229,6 +252,7 @@ final class EffectsController {
     private func finish() {
         hide?.cancel()
         hide = nil
+        holding?.cancel()
         link?.invalidate()
         link = nil
         canvases.forEach { $0.close() }
