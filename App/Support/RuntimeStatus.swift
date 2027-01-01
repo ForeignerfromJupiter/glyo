@@ -1,4 +1,5 @@
 import Foundation
+import GestureEmulation
 import Observation
 
 /// App-wide state the settings window shows (kept current by AppDelegate).
@@ -15,4 +16,7 @@ final class RuntimeStatus {
     var frontmostAppName: String?
     /// Profiles that apply right now for the frontmost app (any mouse, any display), least specific first.
     var activeProfileIDs: [UUID] = []
+    /// How many of the Mac's pointers have Glyo's picture now, and why if the picked arrow isn't on.
+    var pointersWorn = 0
+    var pointerTrouble: PointerSwapper.Trouble?
 }

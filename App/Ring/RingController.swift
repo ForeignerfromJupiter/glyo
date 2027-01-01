@@ -41,6 +41,8 @@ final class RingController {
     var smart: SmartRing?
     /// Told when the ring opens and closes, so wheel ticks go to the ring while it's open.
     var onOpenChange: ((Bool) -> Void)?
+    /// Glyo put the pointer back where it was.
+    var onPointerMoved: (() -> Void)?
     /// Set when the wheel moved the highlight: the pointer only takes over again once it moves.
     private var scrollPin: NSPoint?
     /// The wheel turned a dial this time, so letting go of the button just closes the ring.
@@ -262,6 +264,7 @@ final class RingController {
         guard let primary = NSScreen.screens.first else { return }
         CGWarpMouseCursorPosition(CGPoint(x: point.x, y: primary.frame.maxY - point.y))
         CGAssociateMouseAndMouseCursorPosition(1)
+        onPointerMoved?()
     }
 
     /// One wheel tick while the ring is open: turn the highlighted bubble's dial, or move the highlight.

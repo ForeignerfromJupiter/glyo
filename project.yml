@@ -39,6 +39,10 @@ targets:
         product: Profiles
       - package: GlyoKit
         product: WindowLogic
+      - package: GlyoKit
+        product: GestureEmulation
+      - package: GlyoKit
+        product: PointerEffects
       - package: Sparkle
       - sdk: Carbon.framework
 schemes:

@@ -2,6 +2,7 @@ import ActionEngine
 import AppKit
 import DeviceDatabase
 import DeviceKit
+import GestureEmulation
 import GlyoModel
 import InputCore
 import os
@@ -52,12 +53,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let rowPager = RowPager()
     /// Per-mouse pointer speed and acceleration (Dec 4). Undone on pause, quit, emergency off and after a crash.
     let pointer = PointerTuner(journalURL: AppPaths.support.appendingPathComponent("pointer-journal.json"))
+    /// How the pointer looks, for every mouse and app (Jan 1). Undone on pause, quit, emergency off and after a crash.
+    let looks: PointerLookController = {
+        let originals = AppPaths.support.appendingPathComponent("pointer-originals.plist")
+        #if DEBUG
+        // Scripts and pictures never touch this Mac's real pointer, unless they say so.
+        if DevWindow.script != nil || DevMenu.script != nil || DevDemo.script != nil || UserDefaults.standard.string(forKey: "GlyoSnapshot") != nil,
+           !UserDefaults.standard.bool(forKey: "GlyoRealPointer") {
+            return PointerLookController(originals: FileManager.default.temporaryDirectory.appendingPathComponent("glyo-pretend-\(ProcessInfo.processInfo.processIdentifier).plist"),
+                                         access: PretendPointers(isAvailable: !UserDefaults.standard.bool(forKey: "GlyoNoPointerAPI")))
+        }
+        #endif
+        return PointerLookController(originals: originals, access: WindowServerPointers())
+    }()
     private(set) lazy var live = LiveInput(shared: input.shared)
     private(set) lazy var referenceRecorder = ReferenceRecorder(input: input)
     private(set) var pauseReason: PauseReason? {
         didSet { if pauseReason != .user { endTimedPause() } }
     }
     private var steppedAside = false
+    private var mayChangeLooks = false
     /// Set while a pause from the menu ends by itself (Dec 31).
     private(set) var timedPause: TimedPause?
     private var pauseTimer: DispatchSourceTimer?
@@ -162,6 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launchStore.save(decision.stateToSave)
         // A crash may have left a mouse with Glyo's pointer settings: put the originals back first.
         pointer.restoreFromJournal()
+        looks.restoreLeftovers()
         DispatchQueue.main.asyncAfter(deadline: .now() + LaunchGuard.cleanRunSeconds) { [weak self] in
             self?.launchStore.save(LaunchGuard.markClean())
         }
@@ -206,6 +222,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ring.smart = smartRing
         smartRing.perform = { [weak self] action in self?.actions.perform(action) }
         actions.onActionRing = { [weak self] in self?.openRing() }
+        ring.onPointerMoved = { [weak self] in self?.looks.effects.pointerJumped() }
+        looks.effects.wheelSteps = { [weak self] in
+            guard let self, self.input.state == .running else { return nil }
+            let s = self.input.shared
+            return [s.wheelUp.load(), s.wheelDown.load(), s.wheelLeft.load(), s.wheelRight.load()]
+        }
+        looks.onChange = { [runtime] worn, trouble in (runtime.pointersWorn, runtime.pointerTrouble) = (worn, trouble) }
+        looks.onEscape = { [weak self] in self?.settings.settings.pointerLook.effects.remove(.spotlight) }
+        // A spotlight never comes back by itself: nobody starts a Mac in the dark.
+        if settings.settings.pointerLook.effects.contains(.spotlight) { settings.settings.pointerLook.effects.remove(.spotlight) }
         actions.onPageRow = { [weak self] direction in self?.rowPager.step(direction) }
         input.onHoldRelease = { [weak self] in self?.ring.holdReleased() }
         // While the ring is open, the wheel turns its dials or moves its highlight.
@@ -317,6 +343,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             pauseReason = .safeMode(reason)
             log.notice("Starting in safe mode")
         }
+        // Only now is it known whether this is safe mode.
+        mayChangeLooks = true
         reconcile()
         Updater.start()
 
@@ -348,6 +376,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Then hand every Logitech button and wheel back to the mice (PRD: release all diverts on quit).
         devices.releaseLogitechInputAndWait()
         pointer.restoreAll()
+        looks.stop()
         settings.save()
         hotKey?.unregister()
         launchStore.save(LaunchGuard.markClean())
@@ -382,6 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu?.refresh()
         applyLogitech()
         applyPointer()
+        applyLooks()
         offerSetupIfNeeded()
     }
 
@@ -408,7 +438,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Displays added, removed or rearranged: display profiles move with them.
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.applySettings() }
+            MainActor.assumeIsolated {
+                self?.applySettings()
+                self?.looks.effects.screensChanged()
+                self?.looks.lookSoon()
+            }
         }
     }
 
@@ -582,6 +616,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pointer.apply(devices.configurableDevices.filter { !off.contains($0.id) }.map { (senderIDs: $0.senderIDs, settings: s.pointer(for: $0.id)) })
     }
 
+    /// The arrow and the light around it need no permission, only a Glyo that isn't paused, in safe mode or stepped aside.
+    func applyLooks() {
+        guard mayChangeLooks else { return }
+        looks.apply(settings.settings.pointerLook, isActive: pauseReason == nil && !steppedAside, drawsHere: !isOffInFrontmostApp)
+    }
+
     /// Wheel mode and battery changes go to the live feed.
     private func logitechChanged(id: String, old: LogitechDeviceState?, new: LogitechDeviceState?) {
         guard let new else { return }
@@ -613,6 +653,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateMediaContext()
         applyLogitech()
         applyPointer()
+        applyLooks()
         statusMenu?.refresh()
     }
 

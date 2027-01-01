@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "Profiles", targets: ["Profiles"]),
         .library(name: "InputCore", targets: ["InputCore"]),
         .library(name: "WindowLogic", targets: ["WindowLogic"]),
+        .library(name: "PointerEffects", targets: ["PointerEffects"]),
     ],
     targets: [
         // Shared value types. Depends on nothing.
@@ -41,6 +42,8 @@ let package = Package(
             name: "InputCore",
             dependencies: ["GlyoModel", "GlyoRTSupport", "ScrollEngine", "ActionEngine", "GestureEmulation"]
         ),
+        // How the light around the pointer moves: plain values, no drawing.
+        .target(name: "PointerEffects", dependencies: ["GlyoModel"]),
         // What the main window says and where it draws it: plain values, no views.
         .target(name: "WindowLogic", dependencies: ["GlyoModel", "DeviceDatabase", "DeviceKit", "HIDPP", "Profiles"]),
 
@@ -53,6 +56,7 @@ let package = Package(
         .testTarget(name: "GestureEmulationTests", dependencies: ["GestureEmulation", "GlyoModel"]),
         .testTarget(name: "ProfilesTests", dependencies: ["Profiles", "GlyoModel"]),
         .testTarget(name: "InputCoreTests", dependencies: ["InputCore", "GlyoModel"]),
+        .testTarget(name: "PointerEffectsTests", dependencies: ["PointerEffects", "GlyoModel"]),
         .testTarget(name: "WindowLogicTests", dependencies: ["WindowLogic", "GlyoModel", "DeviceDatabase", "DeviceKit"]),
     ]
 )

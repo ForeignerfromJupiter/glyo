@@ -20,7 +20,7 @@ import WindowLogic
 /// Commands: `open` (behind every other window), `close`, `front` (needed for `measure`), `mouse A,B…` (mx, stuck, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
 /// `state active|paused|permission`, `browser unasked|denied`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
 /// `go PART`, `rest next|previous|up|down|left|right|off`, `press N` (a button on the mouse), `search TEXT`, `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
-/// `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`.
+/// `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`, and the pointer's looks (`DevLooks`).
 @MainActor
 enum DevWindow {
     static let isAsked = UserDefaults.standard.bool(forKey: "GlyoNewWindow") || script != nil
@@ -168,7 +168,8 @@ enum DevWindow {
             say("memory \(Int(PerformanceSampler.memoryMB())) MB, window \(controller.isOpen ? "open" : "closed")")
             say("target \(m.target) trial \(m.trial?.result ?? "-") feeling \(m.store.trial.curve.map(\.rawValue) ?? "-")")
             say("open \(m.open.map(\.rawValue) ?? "-") page \(m.page) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' back \(m.justPutBack) parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices) buttons \(m.store.settings.buttons) chords \(m.store.settings.chords)")
-        default: say("unknown command \(command)")
+        default:
+            if let wait = DevLooks.run(command, app, folder: folder, word: word) { delay = wait } else { say("unknown command \(command)") }
         }
         next(after: delay)
     }
