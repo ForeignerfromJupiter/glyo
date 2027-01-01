@@ -22,6 +22,10 @@ public struct SettingChange: Equatable, Sendable {
         case profile(UUID, Profile?, at: Int)
         /// All of them, when a file brings some along.
         case profiles([Profile])
+        /// How pages glide to a stop, in every app and in the ones with scrolling of their own.
+        case glide(GlyoSettings.Scrolling, [Profile])
+        /// The mice Glyo is off for.
+        case offMice(Set<String>)
     }
 
     /// The jobs of a few buttons, and everything they do together with others.
@@ -143,6 +147,10 @@ public struct SettingChange: Equatable, Sendable {
                 s.profiles.insert(v, at: min(at, s.profiles.count))
             }
         case let .profiles(v): s.profiles = v
+        case let .glide(v, places):
+            s.scrolling = v
+            s.profiles = places
+        case let .offMice(v): s.offMice = v
         }
     }
 
@@ -163,7 +171,14 @@ public struct SettingChange: Equatable, Sendable {
         case let .logitech(id, v): s.devices[id]?.logitech == v
         case let .profile(id, v, _): s.profiles.first { $0.id == id } == v
         case let .profiles(v): s.profiles == v
+        case let .glide(v, places): s.scrolling == v && s.profiles == places
+        case let .offMice(v): s.offMice == v
         }
+    }
+
+    /// Glyo on or off for a mouse. `MouseSwitch` says which ones go together.
+    public static func offMice(_ new: Set<String>, in s: GlyoSettings, text: String) -> SettingChange {
+        SettingChange(text: text, before: .offMice(s.offMice), after: .offMice(new))
     }
 
     /// The same drag, a little further: goes back to where the drag began.

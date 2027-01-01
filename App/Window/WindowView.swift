@@ -33,11 +33,12 @@ struct WindowView: View {
                 MouseStage(geometry: geometry, theme: theme, scene: scene(geometry, theme), select: model.go) { model.restingPart = $0 }
                     .frame(width: size.width, height: WindowSize.stage.height)
                     .accessibilityHidden(true)
+                let showsNames = model.isHome && model.homeState == nil
                 HomeNames(geometry: geometry)
-                    .opacity(model.isHome ? 1 : 0)
-                    .animation(calm ? .easeOut(duration: 0.18) : model.isHome ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: model.isHome)
-                    .allowsHitTesting(model.isHome)
-                    .accessibilityHidden(!model.isHome)
+                    .opacity(showsNames ? 1 : 0)
+                    .animation(calm ? .easeOut(duration: 0.18) : showsNames ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: showsNames)
+                    .allowsHitTesting(showsNames)
+                    .accessibilityHidden(!showsNames)
                 if model.page.standsAlone || model.part != nil {
                     PageHolder(part: model.part)
                         // Another button for the ring moves the mouse, not its page.
@@ -49,8 +50,10 @@ struct WindowView: View {
                         .transition(.opacity.animation(.easeOut(duration: 0.12)))
                 }
             } else {
-                NoMouseView()
+                MouseOutline()
+                if model.homeState == nil { NoMouseView() }
             }
+            if let state = model.homeState { HomeState(out: state).transition(.opacity.animation(.easeOut(duration: 0.18))) }
             TopBar()
             BottomStrip().offset(y: WindowSize.stage.height)
         }
@@ -81,7 +84,7 @@ struct WindowView: View {
 
     private func scene(_ geometry: MouseGeometry, _ theme: WindowTheme) -> MouseStage.Scene {
         MouseStage.Scene(
-            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(theme.dark)", open: model.open, isAside: model.page.standsAlone && model.open == nil,
+            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(theme.dark)", open: model.open, isAside: (model.page.standsAlone && model.open == nil) || model.homeState != nil,
             filled: Set(geometry.parts.filter { model.summary($0).isFilled }.map(\.kind)),
             next: model.restingOn, pressed: model.pressedParts,
             numbered: Set((geometry.part(.sideButtons)?.buttons ?? []).filter { button in
@@ -176,6 +179,7 @@ struct PageHolder: View {
             case let .ringApps(place): RingAppsPage(place: place)
             case let .ringJobs(place, group): RingJobsPage(place: place, group: group)
             case let .ringFills(i): RingFillsPage(slot: i)
+            case .tryPage: TryPage()
             case .check: CheckPage()
             case .numbers: NumbersPage()
             case .record: RecordPage()
@@ -233,33 +237,28 @@ struct PageColumn<Content: View>: View {
     }
 }
 
-/// Nothing to change without a mouse, so it says what to do.
-struct NoMouseView: View {
+/// Where a mouse would be.
+private struct MouseOutline: View {
     @Environment(\.windowTheme) private var theme
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Canvas { context, _ in
-                context.translateBy(x: 52, y: 56)
-                context.scaleBy(x: 1.4, y: 1.4)
-                context.stroke(MouseArt.make(.productivity).silhouette, with: .color(theme.softText.opacity(0.7)),
-                               style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [5, 6]))
+        Canvas { context, _ in
+            context.translateBy(x: 52, y: 56)
+            context.scaleBy(x: 1.4, y: 1.4)
+            context.stroke(MouseArt.make(.productivity).silhouette, with: .color(theme.softText.opacity(0.7)),
+                           style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [5, 6]))
+        }
+        .frame(width: WindowSize.column, height: WindowSize.stage.height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Nothing to change without a mouse, so it says what to do.
+struct NoMouseView: View {
+    var body: some View {
+        StatePanel(icon: "computermouse", title: "Connect a mouse", text: "Plug in its cable or receiver, or pair it with Bluetooth. It appears here by itself. Your buttons and scrolling are still saved.") {
+            PushButton(title: "Open Bluetooth Settings…", isMain: true, height: 36) {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") { NSWorkspace.shared.open(url) }
             }
-            .frame(width: WindowSize.column, height: WindowSize.stage.height)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 14) {
-                Image(systemName: "computermouse").font(.system(size: 19, weight: .semibold)).foregroundStyle(theme.text)
-                    .frame(width: 46, height: 46).background(Circle().fill(theme.tile)).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Connect a mouse").font(.system(size: 26, weight: .bold)).foregroundStyle(theme.text)
-                    Text("Plug in its cable or receiver, or pair it with Bluetooth. It appears here by itself. Your buttons and scrolling are still saved.")
-                        .font(.system(size: 14.5)).lineSpacing(3).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
-                }
-                PushButton(title: "Open Bluetooth Settings…", isMain: true, height: 36) {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") { NSWorkspace.shared.open(url) }
-                }
-            }
-            .frame(width: 440, alignment: .leading)
-            .offset(x: 540, y: 224)
         }
     }
 }

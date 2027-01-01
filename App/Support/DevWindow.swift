@@ -68,6 +68,10 @@ enum DevWindow {
             case "paused": app.pause(for: .untilResumed)
             case "hour": app.pause(for: .hour)
             case "permission": app.resume(); DevMenu.pretendStatus = .needsPermission; app.reconcile()
+            case "aside": app.resume(); DevMenu.pretendStatus = .unstable; app.reconcile()
+            case "safe": app.resume(); DevMenu.pretendStatus = .paused(.safeMode(.optionKeyHeld)); app.reconcile()
+            case "other": controller.model.runtime.logiOptionsRunning = true
+            case "off": app.settings.settings.offMice = [controller.model.device?.id ?? ""]
             default: DevMenu.pretendStatus = .active; app.resume()
             }
         case "browser": BrowserPermissions.pretend = word() == "denied" ? .denied : .notAsked
@@ -106,7 +110,7 @@ enum DevWindow {
         case "setup": controller.model.startSetup()
         case "offer": controller.model.offerSetup()
         case "show":
-            let pages: [String: WindowModel.Page] = ["numbers": .numbers, "record": .record, "shapes": .shapes, "more": .wheelMore]
+            let pages: [String: WindowModel.Page] = ["numbers": .numbers, "record": .record, "shapes": .shapes, "try": .tryPage, "more": .wheelMore]
             if let page = pages[word()] { controller.model.show(page) }
         case "turn": controller.model.turned(word() == "right" ? .right : .down, steps: Int(number()))
         case "learn": controller.model.setup?.pretend(Int(words.first ?? "").map { _ in .button(Int(number())) } ?? (word() == "sideways" ? .wheelHorizontal : .wheelVertical))

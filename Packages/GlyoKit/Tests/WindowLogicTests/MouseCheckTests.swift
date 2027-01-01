@@ -118,6 +118,18 @@ import Testing
         #expect(why(nil, online: false) == "Turn the mouse on first")
     }
 
+    /// "Turn Back On", with Undo.
+    @Test func turningAMouseBackOn() {
+        var s = GlyoSettings()
+        s.offMice = ["mx", "g304"]
+        let change = SettingChange.offMice(["g304"], in: s, text: "Glyo works on the MX again")
+        change.apply(to: &s)
+        #expect(s.offMice == ["g304"])
+        #expect(change.canUndo(in: s))
+        change.undo(in: &s)
+        #expect(s.offMice == ["mx", "g304"])
+    }
+
     // MARK: A new mouse
 
     private func flow() -> SetupFlow {

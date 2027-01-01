@@ -8,7 +8,7 @@ struct MouseStage: NSViewRepresentable {
         var pictures: String
         /// The open part, or nil for the whole mouse.
         var open: MousePart.Kind?
-        /// On the page of a ring that no button opens: the whole mouse, pale, beside the page.
+        /// Beside a page that no part belongs to, or while something keeps Glyo from working: the whole mouse, pale.
         var isAside = false
         /// Parts Glyo works on.
         var filled: Set<MousePart.Kind>
@@ -530,7 +530,7 @@ final class MouseStageView: NSView {
     }
 
     private func part(at point: CGPoint) -> MousePart.Kind? {
-        guard let geometry, let scene, !scene.isAside else { return nil }
+        guard let geometry, let scene else { return nil }
         // Close up, the drawing ends where the settings begin.
         if scene.open != nil, point.x > (theme.hasCrispSheet ? WindowSize.sheet : WindowSize.column * 0.9) { return nil }
         let v = camera.value

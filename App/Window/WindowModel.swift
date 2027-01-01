@@ -13,7 +13,7 @@ import WindowLogic
 @Observable
 final class WindowModel {
     /// Why Glyo does nothing right now, if it doesn't.
-    enum Out: Equatable { case paused, permission, off, offHere }
+    enum Out: Equatable { case paused, permission, steppedAside, safeMode, off, offHere }
 
     /// The pages of a part, by what's on them. `parent(of:)` says where the way back goes.
     enum Page: Hashable {
@@ -38,6 +38,8 @@ final class WindowModel {
         case ringJobs(RingWords.Place, JobGroup?)
         /// What a bubble fills itself with.
         case ringFills(Int)
+        /// Something to scroll on.
+        case tryPage
         /// About the mouse itself: what it sends and what Glyo knows.
         case check, numbers, record
         /// Press each button once, and the shapes to pick from.
@@ -72,7 +74,6 @@ final class WindowModel {
 
     /// What the window needs from the app around it.
     struct App {
-        var out: () -> GlyoStatus
         var deviceLines: () -> [DeviceLine]
         /// False in safe mode or beside another mouse app: then nothing may be written to a mouse.
         var mayWriteToMouse: () -> Bool
@@ -90,6 +91,10 @@ final class WindowModel {
         var recorder: ReferenceRecorder
         var aboutThisMac: () -> String
         var giveFeedback: (Feedback.Kind) -> Void
+        var isAllowed: (PermissionMonitor.Permission) -> Bool
+        /// Asks macOS the first time, and opens the right list after that.
+        var allow: (PermissionMonitor.Permission) -> Void
+        var showInFinder: () -> Void
     }
 
     @ObservationIgnored let store: SettingsStore
@@ -130,6 +135,9 @@ final class WindowModel {
     private(set) var setup: SetupModel?
     /// Mice whose setup opened by itself already.
     @ObservationIgnored var offered: Set<String> = []
+    var tryKind = TryKind.page
+    /// The two feels, while they're compared.
+    var trial: GlideTrial?
     /// A file that waits for an answer.
     var loading: LoadedPlaces?
     /// The word whose list is open.
@@ -224,12 +232,14 @@ final class WindowModel {
     }
 
     var out: Out? {
-        guard let device else { return nil }
-        // `isActive` changes with the status, so the window redraws when it does.
-        if !runtime.isActive {
-            if case .paused = app.out() { return .paused }
-            return app.out() == .active ? nil : .permission
+        switch runtime.status {
+        case .active: break
+        case .paused(.safeMode): return .safeMode
+        case .paused: return .paused
+        case .needsPermission: return .permission
+        case .unstable: return .steppedAside
         }
+        guard let device else { return nil }
         return MouseSwitch(devices: devices, store: store).offNow.contains(device.id) ? .off : scope.isOff ? .offHere : nil
     }
 
@@ -238,6 +248,8 @@ final class WindowModel {
         case nil: nil
         case .paused: "Glyo is paused, so buttons and scrolling work as they came"
         case .permission: "Glyo needs permission, so buttons and scrolling work as they came"
+        case .steppedAside: "Glyo stepped aside, so buttons and scrolling work as they came"
+        case .safeMode: "Glyo is in safe mode, so buttons and scrolling work as they came"
         case .off: "Glyo is off for this mouse, so it works as it came"
         case .offHere: "Glyo is off \(scope.inPlace), so buttons and scrolling work as they came"
         }
@@ -253,7 +265,8 @@ final class WindowModel {
 
     /// Whatever is moving, this takes over at once.
     func go(to kind: MousePart.Kind) {
-        guard let geometry, geometry.part(kind) != nil else { return }
+        // A click beside the button that's asked for doesn't throw away what was learned.
+        guard let geometry, geometry.part(kind) != nil, setup == nil else { return }
         closeList()
         if zoomed == kind, page == .part { return }
         let order = geometry.parts.map(\.kind)
@@ -312,6 +325,7 @@ final class WindowModel {
 
     private func set(_ to: Page) {
         if setup != nil, to != .setup, to != .shapes { endSetup(decline: false) }
+        if to != .tryPage { endTrial() }
         page = to
         search = ""
         restingMove = nil
@@ -391,7 +405,7 @@ final class WindowModel {
         case .ringGroup, .ringFills: .ring
         case let .ringJobs(place, .some): .ringJobs(place, nil)
         case let .ringJobs(place, nil), let .ringApps(place): place.inside == nil ? .ring : .ringGroup(place.slot)
-        case .wheelMore, .button, .turnThumb: .part
+        case .wheelMore, .button, .turnThumb, .tryPage: .part
         case let .pick(place, .some): .pick(place, nil)
         case let .pick(.move(n, _), nil): .moves(n)
         case let .pick(place, nil): self.page(ofButton: place.button)
@@ -458,7 +472,7 @@ final class WindowModel {
 
     private var isPicking: Bool {
         switch page {
-        case .pick, .moves, .scroll, .partner, .turnThumb: true
+        case .pick, .moves, .scroll, .partner, .turnThumb, .tryPage: true
         // A press would open the ring here. That's what Try It is for.
         case .ring, .ringGroup, .ringApps, .ringJobs, .ringFills: true
         case .part, .wheelMore, .button, .check, .numbers, .record, .setup, .shapes: false
@@ -669,6 +683,8 @@ final class WindowModel {
     /// Where the last thing you touched works, for the bottom line.
     var place: WindowPlace? {
         if open == .pointer, !page.standsAlone { return .thisMouse }
+        // What's kept there is for all of them, whichever app is picked.
+        if page == .tryPage, !scope.isEvery { return .everyMouse }
         let place = (openWord ?? (visibleChange == nil ? nil : changedWord))?.place
         return place == .everyApp ? nil : place
     }

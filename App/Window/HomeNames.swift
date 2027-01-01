@@ -30,6 +30,14 @@ struct HomeNames: View {
             .buttonStyle(.bare)
             .frame(width: 300, height: 60, alignment: .leading)
             .offset(x: HomeColumns.right, y: Stage.ringRow - 30)
+            if model.otherAppRuns {
+                HStack(spacing: 7) {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(theme.text)
+                    Text("Another mouse app is running. Quit it if scrolling feels odd.").foregroundStyle(theme.text)
+                }
+                .font(.window13)
+                .offset(x: 20, y: WindowSize.stage.height - 60)
+            }
             HStack {
                 DotLegend(glyoIsOut: model.outText)
                 Spacer()

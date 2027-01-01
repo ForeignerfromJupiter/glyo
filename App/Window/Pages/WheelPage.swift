@@ -165,10 +165,7 @@ private struct FlickBox: View {
                     Text("Scroll here to feel it").font(.window13Bold).foregroundStyle(theme.text)
                     Text(line(curve)).font(.window12).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    // Comes with a later part. Plainly off until then.
-                    PushButton(title: "Try on a page", height: 28) {}
-                        .disabled(true)
-                        .help("Trying it on a page isn’t ready yet")
+                    PushButton(title: "Try on a page", height: 28) { model.show(.tryPage) }
                 }
                 .frame(width: 142, alignment: .leading)
                 ZStack {

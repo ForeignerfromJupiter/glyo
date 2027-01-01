@@ -93,7 +93,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #if DEBUG
     /// The main window that will replace Settings (`docs/plans/new-window.md`). Only opens with `-GlyoNewWindow YES`.
     private lazy var newWindow = WindowController(model: WindowModel(store: settings, devices: devices, live: live, runtime: runtime, app: .init(
-        out: { [weak self] in self?.status ?? .active },
         deviceLines: { [weak self] in self?.deviceLines() ?? [] },
         mayWriteToMouse: { [weak self] in
             guard let self, !self.optionsDetector.isRunning else { return false }
@@ -115,7 +114,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return "" }
             return Feedback.aboutThisMac(devices: self.devices, optionsPlusRunning: self.optionsDetector.isRunning)
         },
-        giveFeedback: { [weak self] in self?.showFeedback($0) })))
+        giveFeedback: { [weak self] in self?.showFeedback($0) },
+        // A script never asks macOS for anything.
+        isAllowed: { [permissions] in DevWindow.script != nil ? $0 == .accessibility : $0 == .accessibility ? permissions.accessibility : permissions.inputMonitoring },
+        allow: { [permissions] in if DevWindow.script == nil { permissions.request($0) } },
+        showInFinder: { [permissions] in permissions.revealAppInFinder() })))
     #endif
     private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,
@@ -597,6 +600,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             input.stop()
         }
         runtime.isActive = status == .active
+        if runtime.status != status { runtime.status = status }
         updateMediaContext()
         applyLogitech()
         applyPointer()

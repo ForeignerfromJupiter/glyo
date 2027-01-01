@@ -17,6 +17,9 @@ struct BottomStrip: View {
                 only(.thisMouse, everywhere: false)
                 Spacer(minLength: 0)
                 hint("Nothing here is sent")
+            } else if model.homeState == .off {
+                hint(model.stillWorksOn)
+                Spacer(minLength: 0)
             } else if model.mice.isEmpty {
                 hint(alone ?? "")
                 Spacer(minLength: 0)
@@ -38,12 +41,15 @@ struct BottomStrip: View {
     private func hint(_ text: String) -> some View { Text(text).font(.window13).foregroundStyle(theme.softText) }
 
     private var hintText: String {
+        if let state = model.homeState { return state == .permission ? "Nothing is recorded or sent" : "" }
         if model.isHome { return model.out == nil ? "Click a part, or press it on your mouse" : "Click a part" }
         if model.hasList { return "" }
         if model.part?.isLocked == true { return "" }
         switch model.page {
         case .pick(_, .keys), .pick(_, .more), .ringJobs(_, .keys), .ringJobs(_, .more): return ""
         case .pick, .scroll, .turnThumb, .ringApps, .ringJobs, .ringFills: return "Click one and it works right away"
+        case .tryPage where model.tryKind == .compare: return model.trial?.result == nil ? "Which is which shows after you keep one" : "Changes work right away"
+        case .tryPage: return ""
         case .partner: return "Pick the other button first"
         default: break
         }

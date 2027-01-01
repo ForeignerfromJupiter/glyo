@@ -83,6 +83,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         monitor = nil
         model.closeList()
         model.endSetup(decline: false)
+        model.endTrial()
         model.live.unwatch()
         // A closed window costs next to no memory.
         isOpen = false

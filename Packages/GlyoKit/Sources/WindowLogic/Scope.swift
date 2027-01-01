@@ -141,7 +141,7 @@ public struct Scope: Equatable, Sendable {
                 next.overrides.setBinding(b == settings.binding(for: n) ? nil : b, for: n)
             }
             if now.chords != was.chords { next.overrides.chords = now.chords == settings.chords ? nil : now.chords }
-        case .device, .video, .pointer, .name, .logitech, .profile, .profiles: return change
+        case .device, .video, .pointer, .name, .logitech, .profile, .profiles, .glide, .offMice: return change
         }
         return putting(next, text: "\(change.text), \(inPlace)")
     }
