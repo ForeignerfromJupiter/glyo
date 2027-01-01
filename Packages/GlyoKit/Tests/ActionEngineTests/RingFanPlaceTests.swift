@@ -108,33 +108,46 @@ import GlyoModel
         #expect(aim(0, 0) == .folds(nil))
     }
 
-    /// A name is readable: all of it on screen, clear of its own bubble, and never over the middle of another fan bubble.
+    /// A name is readable: all of it on screen, by its own bubble and by no other, and it covers none.
     @Test(arguments: [40.0, 120, RingGeometry.nameWidth]) func namesAreReadable(_ width: Double) {
         func gap(_ b: RingGeometry.Offset, _ n: RingGeometry.Offset) -> Double {
             hypot(max(abs(b.dx - n.dx) - width / 2, 0), max(abs(b.dy - n.dy) - RingGeometry.nameHeight / 2, 0))
         }
         let all = Self.all.map { ($0, placed($0, width: width)) }
-        func failures(_ name: String, _ bad: (Case, RingGeometry.PlacedFan) -> Bool) {
-            let found = all.filter(bad)
+        func failures(_ name: String, _ bad: (Case, RingGeometry.PlacedFan, [RingGeometry.Offset]) -> Bool) {
+            let found = all.filter { c, fan in fan.names.map { bad(c, fan, $0) } ?? false }
             #expect(found.isEmpty, "\(name): \(found.count) of \(all.count), like \(found.first?.0.description ?? "")")
         }
-        failures("cut off") { c, fan in
+        failures("cut off") { c, fan, names in
             let room = c.room.moved(by: fan.shift)
-            return fan.names.contains { !(room.minX <= $0.dx - width / 2 && $0.dx + width / 2 <= room.maxX && room.minY <= $0.dy - 10 && $0.dy + 10 <= room.maxY) }
+            return names.contains { !(room.minX <= $0.dx - width / 2 && $0.dx + width / 2 <= room.maxX && room.minY <= $0.dy - 10 && $0.dy + 10 <= room.maxY) }
         }
-        failures("outside the panel") { c, fan in
+        failures("outside the panel") { c, _, names in
             let half = RingGeometry.reach(radius: c.radius)
-            return fan.names.contains { abs($0.dx) + width / 2 > half.dx || abs($0.dy) + 10 > half.dy }
+            return names.contains { abs($0.dx) + width / 2 > half.dx || abs($0.dy) + 10 > half.dy }
         }
-        failures("on its own bubble") { _, fan in
-            zip(fan.bubbles, fan.names).contains { gap($0, $1) < RingGeometry.fanBubble / 2 * RingGeometry.grown }
+        failures("on its own bubble") { _, fan, names in
+            zip(fan.bubbles, names).contains { gap($0, $1) < RingGeometry.fanBubble / 2 * RingGeometry.grown }
         }
-        // Near enough to belong to it.
-        failures("far away") { _, fan in
-            zip(fan.bubbles, fan.names).contains { gap($0, $1) > 70 }
+        // Near enough to belong to it, and nearer to it than to any other.
+        failures("far away") { _, fan, names in
+            zip(fan.bubbles, names).contains { gap($0, $1) > 70 }
         }
-        failures("on another") { _, fan in
-            fan.names.indices.contains { j in fan.bubbles.indices.contains { $0 != j && gap(fan.bubbles[$0], fan.names[j]) < 12 } }
+        failures("by another") { _, fan, names in
+            names.indices.contains { j in fan.bubbles.indices.contains { $0 != j && gap(fan.bubbles[$0], names[j]) < gap(fan.bubbles[j], names[j]) } }
         }
+        failures("on another") { _, fan, names in
+            names.indices.contains { j in fan.bubbles.indices.contains { $0 != j && gap(fan.bubbles[$0], names[j]) < RingGeometry.fanBubble / 2 } }
+        }
+        failures("on the ring") { c, _, names in
+            (0..<c.slots).contains { i in
+                let o = RingGeometry.offset(slot: i, count: c.slots, radius: c.radius)
+                return names.contains { gap(.init(dx: o.dx, dy: o.dy), $0) < RingGeometry.bubble / 2 }
+            }
+        }
+        // Where that can't be done the names go in the middle of the ring. Only ever near an edge.
+        let inTheMiddle = all.filter { $0.1.names == nil }
+        #expect(inTheMiddle.allSatisfy { $0.0.spot != "middle" })
+        print("width \(width): \(inTheMiddle.count) of \(all.count) fans say their names in the middle")
     }
 }

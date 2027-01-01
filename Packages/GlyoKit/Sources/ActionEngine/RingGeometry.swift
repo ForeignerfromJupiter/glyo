@@ -86,9 +86,26 @@ public func angleBetween(_ a: Double, _ b: Double) -> Double {
 
 extension RingGeometry {
     /// Bubble sizes, and how much the one you're on grows.
-    public static let bubble = 56.0, fanBubble = 46.0, grown = 1.2
+    public static let bubble = 56.0, fanBubble = 46.0, grown = 1.16
     /// A name's height, and the widest it gets before it ends in "…".
     public static let nameHeight = 20.0, nameWidth = 230.0
+
+    /// How wide the name in the middle can be when it's this high, so that no corner of it comes near a bubble, also not
+    /// one that has grown.
+    public static func middleWidth(radius: Double, height: Double) -> Double {
+        let free = radius - bubble / 2 * grown - 4
+        return 2 * max(free * free - height * height / 4, 0).squareRoot()
+    }
+
+    /// How many lines words of these widths take. Nil: one of them is wider than a line.
+    public static func lines(_ words: [Double], space: Double, room: Double) -> Int? {
+        var count = 1, at = 0.0
+        for word in words {
+            guard word <= room else { return nil }
+            if at > 0, at + space + word > room { count += 1; at = word } else { at += (at > 0 ? space : 0) + word }
+        }
+        return count
+    }
 
     /// A place relative to the ring's centre (dx right, dy up).
     public struct Offset: Equatable, Sendable {
@@ -113,8 +130,11 @@ extension RingGeometry {
         public var fan: Fan
         /// How far the whole ring moves in, so all of it is on screen.
         public var shift: Offset
-        /// The middle of each bubble and of its name.
-        public var bubbles: [Offset], names: [Offset]
+        /// The middle of each bubble.
+        public var bubbles: [Offset]
+        /// The middle of each name, by its bubble. Nil: one of them would cover another bubble, so all of them go in the
+        /// middle of the ring.
+        public var names: [Offset]?
     }
 
     public enum Aim: Equatable, Sendable {
@@ -166,9 +186,8 @@ extension RingGeometry {
         }
         let b = bubbles(best.fan), ring = (0..<slots).map { let o = offset(slot: $0, count: slots, radius: radius); return Offset(dx: o.dx, dy: o.dy) }
         let room = room.moved(by: best.shift)
-        return PlacedFan(fan: best.fan, shift: best.shift, bubbles: b, names: b.indices.map { j in
-            name(of: j, angle: best.fan.angle(of: j), width: names[j], bubbles: b, ring: ring, room: room)
-        })
+        let placed = b.indices.compactMap { j in name(of: j, angle: best.fan.angle(of: j), width: names[j], bubbles: b, ring: ring, room: room) }
+        return PlacedFan(fan: best.fan, shift: best.shift, bubbles: b, names: placed.count == b.count ? placed : nil)
     }
 
     /// The smallest step that brings the ring and its fan on screen, with room above and below each bubble for its name.
@@ -184,9 +203,9 @@ extension RingGeometry {
                       dy: step(min((y.min() ?? 0) - end, -ring), max((y.max() ?? 0) + end, ring), room.minY, room.maxY))
     }
 
-    /// On the far side of its bubble, away from the ring. Where that runs off the screen or into the fan's other bubbles,
-    /// wherever it covers least.
-    private static func name(of j: Int, angle a: Double, width: Double, bubbles: [Offset], ring: [Offset], room: Room) -> Offset {
+    /// On the far side of its bubble, away from the ring. Where that runs off the screen or into another bubble, the first
+    /// place near it that doesn't. Nil: there is none.
+    private static func name(of j: Int, angle a: Double, width: Double, bubbles: [Offset], ring: [Offset], room: Room) -> Offset? {
         let b = bubbles[j], w = width / 2, right = sin(a) > 0 ? 1.0 : -1, up = cos(a) > 0 ? 1.0 : -1
         let sides = [right, -right].map { (way: Double) in Offset(dx: b.dx + way * (beside + w), dy: b.dy) }
         // Over or under it, in the middle or to one side, and always on screen. A long one may need to go past its neighbours.
@@ -198,16 +217,17 @@ extension RingGeometry {
                 }
             }
         }
-        func covered(_ n: Offset, _ o: Offset, _ r: Double) -> Double {
-            max(r - hypot(max(abs(o.dx - n.dx) - w, 0), max(abs(o.dy - n.dy) - nameHeight / 2, 0)), 0)
+        // Anywhere else near it.
+        let near = [0.0, 1, -1, 2, -2, 3, -3, 4, -4].flatMap { (x: Double) in
+            [0.0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60].map { Offset(dx: b.dx + x / 4 * right * (beside + w), dy: b.dy + $0 * up) }
         }
-        var best = (place: ends[0], cost: Double.infinity)
-        for (order, n) in (abs(sin(a)) > 0.6 ? sides + ends : ends + sides).enumerated() where room.holds(n, w, nameHeight / 2) {
-            var cost = Double(order) * 0.1
-            for i in bubbles.indices where i != j { cost += covered(n, bubbles[i], fanBubble / 2) * 10 }
-            for o in ring { cost += covered(n, o, bubble / 2) }
-            if cost < best.cost { best = (n, cost) }
+        func gap(_ n: Offset, _ o: Offset) -> Double { hypot(max(abs(o.dx - n.dx) - w, 0), max(abs(o.dy - n.dy) - nameHeight / 2, 0)) }
+        return ((abs(sin(a)) > 0.6 ? sides + ends : ends + sides) + near).first { n in
+            let own = gap(n, b)
+            // By its own bubble, which has grown, and nearer to it than to any other.
+            return room.holds(n, w, nameHeight / 2) && own >= fanBubble / 2 * grown + 1 && own <= 60
+                && !bubbles.indices.contains { $0 != j && gap(n, bubbles[$0]) < max(own, fanBubble / 2 + 1) }
+                && !ring.contains { gap(n, $0) < bubble / 2 + 1 }
         }
-        return best.place
     }
 }

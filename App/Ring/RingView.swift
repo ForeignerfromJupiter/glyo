@@ -89,8 +89,8 @@ final class RingModel {
     }
 }
 
-/// The action ring (M6): bubbles on a disc around the pointer. The highlighted bubble grows and turns orange, its name
-/// shows beside it, and a small comet in the middle points where the pointer is heading.
+/// The action ring (M6): bubbles on a disc around the pointer. The highlighted bubble grows and turns orange, and its
+/// name stands in the middle. On nothing, the middle says what letting go does.
 /// Used live at the pointer and as the preview in settings.
 struct RingView: View {
     let model: RingModel
@@ -101,13 +101,14 @@ struct RingView: View {
     /// Preview: bubbles can be dragged onto each other to swap them.
     var onSwap: ((Int, Int) -> Void)?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @RingIsCalm private var reduceMotion
     @Environment(\.colorScheme) private var look
     @Environment(\.colorSchemeContrast) private var contrast
     private var theme: WindowTheme { WindowTheme(dark: look == .dark, strong: contrast == .increased) }
 
     static let bubble = CGFloat(RingGeometry.bubble)
-    /// Room for the bubbles, the chosen one's growth, its glow and its label (the glow was being clipped).
+    /// Room for the bubbles, the chosen one's growth and its glow. Also how near a screen edge the ring opens, so it stays
+    /// as it is.
     static func diameter(for size: ActionRingConfig.Size) -> CGFloat { (CGFloat(size.radius) + bubble / 2 * 1.2 + 52) * 2 }
     /// The live ring's panel: the ring plus room for the largest fan, its glow and its names.
     static func panelSize(for size: ActionRingConfig.Size) -> CGSize {
@@ -154,11 +155,10 @@ struct RingView: View {
                 .opacity(model.visible ? 1 : 0)
                 .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8), value: model.visible)
         }
-        // Over the ring's own bubbles: near a screen edge a fan's name may have to go there.
         .overlay {
-            if let fan = model.fan, let j = model.fanHighlighted, model.visible, fan.items.indices.contains(j) {
+            if let fan = model.fan, let names = fan.placed.names, let j = model.fanHighlighted, model.visible, fan.items.indices.contains(j) {
                 RingName(text: fan.items[j].title, theme: theme)
-                    .offset(x: CGFloat(fan.placed.names[j].dx), y: -CGFloat(fan.placed.names[j].dy))
+                    .offset(x: CGFloat(names[j].dx), y: -CGFloat(names[j].dy))
                     .id(j)
                     .transition(.opacity)
                     .allowsHitTesting(false)
@@ -180,21 +180,14 @@ struct RingView: View {
         let on = model.highlighted == i && (fanParent != i || model.fanHighlighted == nil)
         let dim = fanParent.map { $0 != i } ?? (model.highlighted != nil && !on)
         let view = RingBubble(item: item, on: on)
-            // Only the chosen bubble gets a label, floating just below it, so the ring stays a clean cloud.
-            .overlay(alignment: .bottom) {
-                if on, let item {
-                    RingName(text: item.title, theme: theme)
-                        .offset(y: 26)
-                        .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .top)))
-                }
-            }
             .opacity(dim ? (fanParent != nil ? 0.3 : 0.72) : 1)
             .contentShape(Circle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item?.title ?? "Empty")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onSlot?(i) }
-        .help(item?.title ?? "Empty")
+        // Its name is in the middle, so no tooltip beside it.
+        .accessibilityHint(item?.title ?? "Empty")
 
         if let onSwap {
             view
@@ -210,52 +203,77 @@ struct RingView: View {
         }
     }
 
+    /// What the name in the middle is of.
+    private struct Named: Hashable {
+        var title: String
+        /// Letting go fans it out.
+        var fansOut = false
+        /// The pointer is in its fan, and the one you're on there has its name beside it.
+        var isSoft = false
+    }
+
+    private var named: Named? {
+        guard let item = model.highlighted.flatMap({ model.items[safe: $0] ?? nil }) else { return nil }
+        guard let fan = model.fan, let j = model.fanHighlighted, let inFan = fan.items[safe: j] else { return Named(title: item.title, fansOut: item.isGroup && model.fan == nil) }
+        // Far from the middle, so beside the bubble. Near a screen edge there isn't always a free place there.
+        return fan.placed.names == nil ? Named(title: inFan.title) : Named(title: item.title, isSoft: true)
+    }
+
     private var center: some View {
-        let item = model.highlighted.flatMap { model.items.indices.contains($0) ? model.items[$0] : nil }
+        let named = named
         return ZStack {
-            Circle()
-                .fill(theme.ringBubble)
-                .overlay(Circle().strokeBorder(theme.bubbleEdge, lineWidth: 1))
-                .shadow(color: theme.shadow, radius: 5, y: 2)
-            // Direction comet: where the pointer is heading.
-            if let angle = model.pointerAngle, item == nil || onSwap == nil {
-                Circle()
-                    .fill(theme.dotSmall)
-                    .overlay { if let edge = theme.dotSmallEdge { Circle().strokeBorder(edge, lineWidth: 1) } }
-                    .frame(width: 8, height: 8)
-                    .offset(x: 27 * sin(angle), y: -27 * cos(angle))
-            }
-            VStack(spacing: 1) {
-                if let item {
-                    // The chosen bubble carries its own label; the middle only hints what letting go does.
-                    if onSwap != nil {
-                        Text(item.title).font(.system(size: 10, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2)
-                    } else if item.isGroup {
-                        Image(systemName: "arrow.up.forward.circle").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.softText)
+            // Where you let go to cancel. A name takes its place, and it's back as soon as the pointer is.
+            if named == nil {
+                ZStack {
+                    Circle()
+                        .fill(theme.ringBubble)
+                        .overlay(Circle().strokeBorder(theme.bubbleEdge, lineWidth: 1))
+                        .shadow(color: theme.shadow, radius: 5, y: 2)
+                    // Direction comet: where the pointer is heading.
+                    if let angle = model.pointerAngle {
+                        Circle()
+                            .fill(theme.dotSmall)
+                            .overlay { if let edge = theme.dotSmallEdge { Circle().strokeBorder(edge, lineWidth: 1) } }
+                            .frame(width: 8, height: 8)
+                            .offset(x: 27 * sin(angle), y: -27 * cos(angle))
                     }
-                } else if model.inGroup {
-                    Image(systemName: "chevron.backward").font(.system(size: 13, weight: .bold))
-                    Text("Back").font(.system(size: 10, weight: .semibold))
-                } else {
-                    Text(onSwap == nil ? "Cancel" : "Drag to\nswap")
-                        .font(.system(size: 10, weight: .medium))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(theme.softText)
+                    VStack(spacing: 1) {
+                        if model.inGroup {
+                            Image(systemName: "chevron.backward").font(.system(size: 13, weight: .bold))
+                            Text("Back").font(.system(size: 10, weight: .semibold))
+                        } else {
+                            Text(onSwap == nil ? "Cancel" : "Drag to\nswap")
+                                .font(.system(size: 10, weight: .medium))
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(theme.softText)
+                        }
+                    }
+                    .foregroundStyle(theme.text)
+                    .padding(6)
                 }
+                .transition(.opacity)
             }
-            .foregroundStyle(theme.text)
-            .padding(6)
-            .contentTransition(.opacity)
         }
         .frame(width: 70, height: 70)
+        .overlay {
+            if let named {
+                RingMiddleName(text: named.title, radius: Double(radius), hint: named.fansOut ? "arrow.up.forward.circle" : nil,
+                               ink: named.isSoft ? theme.softText : theme.text, softInk: theme.softText)
+                    .fixedSize()
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+            }
+        }
+        .contentShape(Circle())
         .onTapGesture { onCenter?() }
-        .accessibilityLabel(item?.title ?? (model.inGroup ? "Back" : "Cancel"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.highlighted.flatMap { model.items[safe: $0] ?? nil }?.title ?? (model.inGroup ? "Back" : "Cancel"))
         .accessibilityAddTraits(.isButton)
     }
 }
 
 /// A fan: a soft half-circle track with bubbles that spring out from the ring bubble they belong to. The ring draws the
-/// name of the one the pointer is on.
+/// name of the one the pointer is on, beside it or in the middle.
 struct FanView: View {
     let fan: RingModel.Fan
     /// The centre of the ring bubble the fan opens from, relative to the ring's centre (SwiftUI: y down).
@@ -263,7 +281,7 @@ struct FanView: View {
     let highlighted: Int?
 
     @State private var out = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @RingIsCalm private var reduceMotion
     @Environment(\.colorScheme) private var look
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -305,7 +323,19 @@ struct FanView: View {
     }
 }
 
-/// The name beside the bubble you're on.
+/// Reduce Motion. Debug builds can ask for it with `-GlyoCalm YES`.
+@propertyWrapper private struct RingIsCalm: DynamicProperty {
+    @Environment(\.accessibilityReduceMotion) private var system
+    var wrappedValue: Bool {
+        #if DEBUG
+        system || UserDefaults.standard.bool(forKey: "GlyoCalm")
+        #else
+        system
+        #endif
+    }
+}
+
+/// The name beside the fan bubble you're on.
 private struct RingName: View {
     let text: String, theme: WindowTheme
 
@@ -336,7 +366,7 @@ struct RingBubble: View {
     var on = false
     var size: CGFloat = RingView.bubble
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @RingIsCalm private var reduceMotion
 
     @Environment(\.colorScheme) private var look
     @Environment(\.colorSchemeContrast) private var contrast
