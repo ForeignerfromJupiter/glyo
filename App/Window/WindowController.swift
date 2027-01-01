@@ -102,7 +102,10 @@ final class WindowController: NSObject, NSWindowDelegate {
 
     /// The window is as big as always, and smaller only where that doesn't fit between the menu bar and the Dock.
     private func fits() {
-        guard isOpen, let window, var screen = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        guard isOpen, let window else { return }
+        // Before it's shown it has no display yet, only a place from last time.
+        let itsPlace = NSScreen.screens.first { $0.frame.contains(CGPoint(x: window.frame.midX, y: window.frame.midY)) }
+        guard var screen = (window.screen ?? itsPlace ?? NSScreen.main)?.visibleFrame else { return }
         #if DEBUG
         if let size = standInScreen { screen = CGRect(x: screen.minX, y: screen.maxY - size.height, width: size.width, height: size.height) }
         #endif
