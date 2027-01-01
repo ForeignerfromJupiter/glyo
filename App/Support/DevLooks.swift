@@ -11,7 +11,7 @@ import QuartzCore
 @MainActor
 enum DevLooks {
     private static var cost: (name: String, cpu: Double, cycles: Double, wall: Double, frames: Int, drawing: Double)?
-    private static var timer: Timer?, clock: Timer?
+    private static var timer: Timer?, clock: DispatchSourceTimer?
     /// Moves the pretend hand, before each frame.
     private static var hand: (() -> Void)?
 
@@ -22,8 +22,12 @@ enum DevLooks {
         let now = ProcessInfo.processInfo.systemUptime, at = effects.pretend ?? CGPoint(x: 600, y: 400)
         // A display that sleeps has no frames. Pictures need some anyway.
         if clock == nil, CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
-            clock = Timer(timeInterval: 1 / 120, repeats: true) { _ in MainActor.assumeIsolated { hand?(); if effects.link?.isPaused == false { effects.draw() } } }
-            RunLoop.main.add(clock!, forMode: .common)
+            // Not a run loop's timer: setting that again each time costs more than a frame does.
+            let source = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
+            source.schedule(deadline: .now(), repeating: 1 / 120, leeway: .nanoseconds(0))
+            source.setEventHandler { MainActor.assumeIsolated { hand?(); if effects.link?.isPaused == false { effects.draw() } } }
+            source.resume()
+            clock = source
         }
         switch command {
         case "look":
@@ -41,7 +45,8 @@ enum DevLooks {
                     let u = min(1, (ProcessInfo.processInfo.systemUptime - start) / seconds), turns = max(1, (seconds / 1.2).rounded())
                     let way = (1 - cos(u * turns * .pi)) / 2
                     effects.pretend = CGPoint(x: at.x + (to.x - at.x) * way, y: at.y + (to.y - at.y) * way + 90 * sin(way * .pi * 2))
-                    effects.nudge()
+                    // Like a real hand: nobody listens to moves while frames are drawn.
+                    if effects.hearsMoves { effects.nudge() }
                     if u >= 1 { hand = nil; timer?.invalidate() }
             }
             // With the display awake, the hand needs a clock of its own.
@@ -71,7 +76,7 @@ enum DevLooks {
         case "cost":
             cost = (word(), cpu(), cycles(), now, effects.framesDrawn, effects.drawingTime)
             // The stand-in for the display's clock costs 1% by itself.
-            if cost?.name.hasSuffix("idle") == true { clock?.invalidate(); clock = nil }
+            if cost?.name.hasSuffix("idle") == true { clock?.cancel(); clock = nil }
         case "costed":
             guard let c = cost else { return 0 }
             let wall = now - c.wall

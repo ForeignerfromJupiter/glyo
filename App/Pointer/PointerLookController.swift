@@ -55,7 +55,7 @@ final class PretendPointers: PointerPictureAccess {
     init(isAvailable: Bool = true) { self.isAvailable = isAvailable }
 
     func read(_ kind: PointerKind) -> PointerPicture? {
-        registered[kind] ?? PointerPicture(size: kind.box, tip: kind.tip, images: [.init(width: 8, height: 8, bytes: Data(count: 256))])
+        registered[kind] ?? PointerPicture(size: kind.macs.size, tip: kind.macs.tip, images: [.init(width: 8, height: 8, bytes: Data(count: 256))])
     }
     func isGlyos(_ kind: PointerKind) -> Bool? { read(kind)?.isGlyos }
     func write(_ picture: PointerPicture, as kind: PointerKind) -> Bool {
