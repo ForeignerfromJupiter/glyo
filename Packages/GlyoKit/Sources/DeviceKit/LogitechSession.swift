@@ -28,8 +28,10 @@ public struct LogitechDesired: Equatable, Sendable {
     /// Hands everything back to the mouse but keeps hardware settings as they are.
     public var releasingInput: LogitechDesired { LogitechDesired(settings: settings) }
 
-    public static var handsOff: LogitechDesired {
-        var d = LogitechDesired()
+    public static var handsOff: LogitechDesired { handsOff(from: LogitechSettings()) }
+    /// With what it would be set to, so a change in the meantime is noticed.
+    public static func handsOff(from settings: LogitechSettings) -> LogitechDesired {
+        var d = LogitechDesired(settings: settings)
         d.standAside = true
         return d
     }
@@ -69,6 +71,8 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     /// The wheel's own invert bit, as last read. Kept when diverting or giving the wheel back, even if a read fails.
     private var wheelInverted = false
     private var applied: LogitechDesired?
+    /// What "Put it back" couldn't do. It stays said until it worked, or the mouse is set to something else.
+    private var notPutBack: String?
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "logitech")
 
     init(id: String, endpoint: HIDPPEndpoint, name: String?) {
@@ -229,7 +233,8 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     /// Brings the mouse in line with `desired`. Writes only what differs, backing up originals first.
     func apply(_ desired: LogitechDesired, journal: DivertJournal, backups: LogitechBackupStore) {
         log.debug("\(self.id, privacy: .public): apply standAside \(desired.standAside), wheel \(desired.settings.wheelMode?.rawValue ?? "-", privacy: .public) threshold \(desired.settings.smartShiftThreshold ?? -1), dpi \(desired.settings.dpi ?? -1), diverts \(desired.divert.count)")
-        state.problem = nil
+        if let applied, !applied.standAside, applied.settings != desired.settings { notPutBack = nil }
+        state.problem = notPutBack
         if desired.standAside {
             // Another app owns the diverts now. Handing them "back" would switch off its features, so Glyo
             // just forgets what it held, without writing anything to the mouse. The main wheel is the exception:
@@ -241,7 +246,8 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
             router.configure { $0.mainWheelDiverted = false }
             router.releaseAll()
             journal.set(DivertJournal.Entry(), for: id)
-            applied = desired
+            // Without its settings: they haven't reached the mouse, so they're written when that app is gone.
+            applied = .handsOff
             state.problem = "Another mouse app is running, so Glyo leaves this mouse's extra features to it."
             publishControls()
             return
@@ -309,10 +315,10 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     }
 
     /// Undo: puts the wheel back exactly as it was before a change. The saved settings can't do that alone, because one
-    /// that was never chosen means "leave the wheel alone". False if the mouse didn't answer.
+    /// that was never chosen means "leave the wheel alone". False if the mouse didn't answer, or isn't Glyo's right now.
     @discardableResult
     func writeWheel(_ old: LogitechDeviceState.Wheel) -> Bool {
-        guard applied?.standAside != true else { return true }
+        guard applied?.standAside != true else { return false }
         readWheel()
         guard let now = state.wheel, now.freeSpinning != old.freeSpinning || now.autoDisengage != old.autoDisengage || now.torque != old.torque,
               let i = index[enhancedSmartShift ? HIDPPFeature.smartShiftEnhanced.rawValue : HIDPPFeature.smartShift.rawValue] else { return true }
@@ -330,7 +336,7 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
     /// Undo for the sensor, for the same reason as `writeWheel`. False if the mouse didn't answer.
     @discardableResult
     func writeSensor(_ old: LogitechDeviceState.Sensor) -> Bool {
-        guard applied?.standAside != true else { return true }
+        guard applied?.standAside != true else { return false }
         do {
             if let dpi = old.dpi, let now = state.dpi, now.current != dpi, let i = index[HIDPPFeature.adjustableDPI.rawValue] {
                 try endpoint.setDPI(index: i, dpi)
@@ -477,24 +483,43 @@ final class LogitechSession: @unchecked Sendable {   // confined to the HID++ wo
         applyDPI(next, backups: backups)
     }
 
-    /// Writes back the values saved before Glyo's first change.
-    func restoreDefaults(backups: LogitechBackupStore) {
-        guard let b = backups.backup(for: backupKey) else { return }
-        if let i = index[enhancedSmartShift ? HIDPPFeature.smartShiftEnhanced.rawValue : HIDPPFeature.smartShift.rawValue],
-           b.wheelMode != nil || b.autoDisengage != nil {
-            try? endpoint.setSmartShift(index: i, enhanced: enhancedSmartShift, mode: b.wheelMode, autoDisengage: b.autoDisengage, torque: b.torque)
+    /// Writes back the values saved before Glyo's first change. What the mouse didn't take stays saved, so it can be
+    /// tried again. False, with the problem said, when something is left.
+    @discardableResult
+    func restoreDefaults(backups: LogitechBackupStore) -> Bool {
+        guard let b = backups.backup(for: backupKey) else { return true }
+        // Not ours to write while another app runs the mouse.
+        if applied?.standAside == true { return false }
+        var left = b, failure: String?
+        if b.wheelMode != nil || b.autoDisengage != nil {
+            do {
+                guard let i = index[enhancedSmartShift ? HIDPPFeature.smartShiftEnhanced.rawValue : HIDPPFeature.smartShift.rawValue] else { throw HIDPPError.timeout }
+                try endpoint.setSmartShift(index: i, enhanced: enhancedSmartShift, mode: b.wheelMode, autoDisengage: b.autoDisengage, torque: b.torque)
+                (left.wheelMode, left.autoDisengage, left.torque) = (nil, nil, nil)
+            } catch { failure = "The mouse didn't take its old wheel setting back (\(error))." }
             readWheel()
         }
-        if let dpi = b.dpi, let i = index[HIDPPFeature.adjustableDPI.rawValue] {
-            try? endpoint.setDPI(index: i, dpi)
-            readDPI()
+        if let dpi = b.dpi {
+            do {
+                guard let i = index[HIDPPFeature.adjustableDPI.rawValue] else { throw HIDPPError.timeout }
+                try endpoint.setDPI(index: i, dpi)
+                readDPI()
+                if state.dpi?.current == dpi { left.dpi = nil } else { failure = "The mouse kept \(state.dpi?.current ?? 0) DPI. It may be using its onboard profile." }
+            } catch { failure = "The mouse didn't take its old sensor setting back (\(error))." }
         }
-        if let ms = b.reportRateMs, let i = index[HIDPPFeature.reportRate.rawValue] {
-            try? endpoint.setReportRate(index: i, ms: ms)
-            readReportRate()
+        if let ms = b.reportRateMs {
+            do {
+                guard let i = index[HIDPPFeature.reportRate.rawValue] else { throw HIDPPError.timeout }
+                try endpoint.setReportRate(index: i, ms: ms)
+                left.reportRateMs = nil
+                readReportRate()
+            } catch { failure = "The mouse didn't take its old report rate back (\(error))." }
         }
-        backups.remove(backupKey)
-        state.hasBackup = false
+        backups.keep(left, for: backupKey)
+        state.hasBackup = backups.backup(for: backupKey) != nil
+        notPutBack = failure
+        state.problem = failure
         applied?.settings = LogitechSettings()
+        return failure == nil
     }
 }

@@ -27,7 +27,11 @@ final class ReplayDevice: HIDPPDeviceIO, @unchecked Sendable {
 
     var sent: [[UInt8]] { lock.withLock { _sent } }
 
+    /// What it doesn't answer: feature indexes, as if it fell asleep in between. Nil: everything.
+    var deaf: Set<UInt8>? = []
+
     func send(_ report: [UInt8]) throws(HIDPPError) {
+        if deaf?.contains(report[2]) != false { throw .timeout }
         lock.withLock { _sent.append(report) }
         onSend?(report)
         let key = report.map { String(format: "%02x", $0) }.joined(separator: " ")
@@ -156,6 +160,104 @@ struct LogitechSessionTests {
         #expect(!containsRequest(Array(device.sent.dropFirst(count)), write))
         #expect(session.writeWheel(before))
         #expect(containsRequest(Array(device.sent.dropFirst(count)), write + [0x02, 12]))
+    }
+
+    /// "Put the mouse back": what the mouse didn't take stays saved, and it says so.
+    @Test func putBackKeepsWhatTheMouseDidNotTake() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir), backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        session.apply(LogitechDesired(settings: .init(wheelMode: .ratchet, dpi: 1000)), journal: journal, backups: backups)
+        let saved = try #require(backups.backup(for: "MX Master 3S"))
+        #expect(saved.wheelMode != nil && saved.dpi == 2350)
+        session.apply(LogitechDesired(), journal: journal, backups: backups)
+
+        // Asleep: nothing was written, so nothing is thrown away.
+        device.deaf = nil
+        #expect(!session.restoreDefaults(backups: backups))
+        #expect(backups.backup(for: "MX Master 3S") == saved)
+        #expect(session.state.hasBackup && session.state.problem != nil)
+        // It still says so after the next app switch.
+        device.deaf = []
+        session.apply(LogitechDesired(), journal: journal, backups: backups)
+        #expect(session.state.problem != nil)
+
+        // Only the sensor (index 0x0D) doesn't answer: the wheel is done, the sensor's old speed stays.
+        device.deaf = [0x0D]
+        #expect(!session.restoreDefaults(backups: backups))
+        #expect(backups.backup(for: "MX Master 3S") == .init(dpi: 2350))
+        #expect(LogitechBackupStore(directory: dir).backup(for: "MX Master 3S") == .init(dpi: 2350))
+
+        device.deaf = []
+        #expect(session.restoreDefaults(backups: backups))
+        #expect(backups.backup(for: "MX Master 3S") == nil)
+        #expect(!session.state.hasBackup && session.state.problem == nil)
+    }
+
+    /// The mouse answers, but keeps its own speed: that isn't put back either.
+    @Test func putBackNoticesASpeedTheMouseKept() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir), backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        backups.record(for: "MX Master 3S") { $0.dpi = 2350 }
+        device.setReply("11 ff 0d 2a" + String(repeating: " 00", count: 16), "11 ff 0d 2a 00 03 e8 03 e8" + String(repeating: " 00", count: 11))
+        #expect(!session.restoreDefaults(backups: backups))
+        #expect(backups.backup(for: "MX Master 3S")?.dpi == 2350)
+    }
+
+    @Test func nothingIsPutBackWhileStandingAside() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir), backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        backups.record(for: "MX Master 3S") { $0.dpi = 1000 }
+        let wheel = LogitechDeviceState.Wheel(freeSpinning: true, autoDisengage: 12)
+        session.apply(.handsOff, journal: journal, backups: backups)
+        let count = device.sent.count
+        #expect(!session.restoreDefaults(backups: backups))
+        // Not done: the old values have to wait.
+        #expect(!session.writeWheel(wheel))
+        #expect(!session.writeSensor(.init(dpi: 1000, reportRateMs: nil)))
+        #expect(device.sent.count == count)
+        #expect(backups.backup(for: "MX Master 3S")?.dpi == 1000)
+    }
+
+    /// Undo while the mouse was away or asleep: its old values wait until it really took them.
+    @Test func oldValuesWaitUntilTheMouseTookThem() throws {
+        let (device, channel, features) = try ReplayDevice.mxMaster()
+        let dir = tempDirectory()
+        let journal = DivertJournal(directory: dir), backups = LogitechBackupStore(directory: dir)
+        let session = LogitechSession(id: "mx", endpoint: .direct(channel), name: "MX Master 3S")
+        session.attach(features: features, journal: journal, backups: backups)
+        session.apply(LogitechDesired(), journal: journal, backups: backups)
+        let old = LogitechDeviceState.Wheel(freeSpinning: true, autoDisengage: 12)
+        func wheelWrites() -> Int { device.sent.filter { $0[2] == 0x0E && $0[3] >> 4 == 1 }.count }
+
+        var waiting = WaitingValues()
+        waiting.put(wheel: old, sensor: .init(dpi: 1000, reportRateMs: nil), for: "mx")
+        device.deaf = nil
+        waiting.give(to: session)
+        #expect(waiting.wheels["mx"] == old && waiting.sensors["mx"]?.dpi == 1000)
+        // Another mouse app took over and left again, with the same settings: still waiting.
+        var aside = LogitechDesired(); aside.standAside = true
+        waiting.settingsChanged(from: LogitechDesired(), to: aside, for: "mx")
+        waiting.settingsChanged(from: aside, to: LogitechDesired(), for: "mx")
+        #expect(waiting.wheels["mx"] == old)
+
+        device.deaf = []
+        waiting.give(to: session)
+        #expect(waiting.wheels.isEmpty && waiting.sensors.isEmpty)
+        #expect(wheelWrites() == 1)
+
+        // Set again since: that wins, and the sensor's old speed still waits.
+        waiting.put(wheel: old, sensor: .init(dpi: 1000, reportRateMs: nil), for: "mx")
+        waiting.settingsChanged(from: LogitechDesired(), to: LogitechDesired(settings: .init(wheelMode: .ratchet)), for: "mx")
+        #expect(waiting.wheels.isEmpty && waiting.sensors["mx"] != nil)
     }
 
     /// The same for the sensor: Undo writes the speed the mouse had, because "never chosen" writes nothing.

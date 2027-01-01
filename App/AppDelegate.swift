@@ -550,7 +550,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Logi Options+ owns the mouse: hands off entirely. Safe mode writes nothing; a pause, or turning this mouse
             // off, only gives the buttons back.
             if optionsDetector.isRunning {
-                desired[device.id] = .handsOff
+                desired[device.id] = .handsOff(from: logitech)
             } else {
                 desired[device.id] = safeMode ? LogitechDesired() : (active && !off.contains(device.id) ? wanted : wanted.releasingInput)
             }

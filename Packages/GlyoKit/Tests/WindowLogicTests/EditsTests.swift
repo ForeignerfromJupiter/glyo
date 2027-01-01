@@ -173,6 +173,26 @@ import Testing
         #expect(s == old)
     }
 
+    // MARK: Undo and the mouse itself
+
+    @Test func undoSaysWhenTheMouseStaysAsItIs() {
+        var change = SettingChange(text: "", before: .logitech("mx", nil), after: .logitech("mx", .init(wheelMode: .freeSpin)))
+        var now = LogitechDeviceState()
+        now.wheel = .init(freeSpinning: true, autoDisengage: 12, autoDisengageDefault: 10)
+        // Nothing of the mouse was touched.
+        #expect(change.leftOnMouse(now, name: "MX", besideAnotherApp: false) == nil)
+        // It already is how it was.
+        change.wheelBefore = .init(freeSpinning: true, autoDisengage: 12)
+        #expect(change.leftOnMouse(now, name: "MX", besideAnotherApp: false) == nil)
+        change.wheelBefore = .init(freeSpinning: false, autoDisengage: 12)
+        #expect(change.leftOnMouse(now, name: "MX", besideAnotherApp: false) == "Your settings are back. The MX itself stays as it is for now, because Glyo is in safe mode and leaves every mouse alone.")
+        #expect(change.leftOnMouse(now, name: "MX", besideAnotherApp: true) == "Your settings are back. The MX itself stays as it is while another mouse app is running, and follows once that one is closed.")
+        now.wheel = change.wheelBefore
+        now.dpi = .init(current: 1000, defaultValue: 1000, choices: [1000, 2000])
+        change.sensorBefore = .init(dpi: 2000, reportRateMs: nil)
+        #expect(change.leftOnMouse(now, name: "MX", besideAnotherApp: false) != nil)
+    }
+
     @Test func pickingAnotherPlaceEndsTheDrag() throws {
         var s = GlyoSettings(), e = Edits()
         try speed(1.5, &e, &s)

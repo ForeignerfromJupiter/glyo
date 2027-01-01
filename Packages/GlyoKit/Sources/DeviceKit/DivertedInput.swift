@@ -277,9 +277,10 @@ final class LogitechBackupStore: @unchecked Sendable {
         }
     }
 
-    func remove(_ key: String) {
+    /// What's still to be put back. Nothing left: the mouse is as it was.
+    func keep(_ left: Backup, for key: String) {
         lock.withLock {
-            backups[key] = nil
+            backups[key] = left == Backup() ? nil : left
             save()
         }
     }

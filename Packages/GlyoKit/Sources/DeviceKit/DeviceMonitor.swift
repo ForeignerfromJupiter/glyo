@@ -63,8 +63,11 @@ public final class DeviceMonitor {
         prober.setStandAside(on)
     }
 
-    public func restoreLogitechDefaults(deviceID: String) {
-        prober.restoreDefaults(id: deviceID)
+    /// - Parameter onLeft: the mouse didn't take all of it. What's left stays saved, so it can be tried again.
+    public func restoreLogitechDefaults(deviceID: String, onLeft: @escaping @MainActor () -> Void = {}) {
+        prober.restoreDefaults(id: deviceID) { worked in
+            if !worked { Task { @MainActor in onLeft() } }
+        }
     }
 
     /// Undo of a change to the wheel itself. Call after the settings were put back.

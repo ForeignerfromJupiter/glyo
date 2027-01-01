@@ -26,9 +26,8 @@ final class LogitechProber: @unchecked Sendable {
     /// One sender ID per device grouping key, so virtual buttons can say which mouse they came from.
     private var senders: [String: UInt64] = [:]
     private var lastActiveID: String?
-    /// Wheel values to put back once a mouse that's away connects again (Undo while it was off).
-    private var oldWheels: [String: LogitechDeviceState.Wheel] = [:]
-    private var oldSensors: [String: LogitechDeviceState.Sensor] = [:]
+    /// What to put back once a mouse can take it (Undo while it was off).
+    private var waiting = WaitingValues()
     private let journal: DivertJournal
     private let backups: LogitechBackupStore
     private let supportDirectory: URL
@@ -238,7 +237,7 @@ final class LogitechProber: @unchecked Sendable {
                 session.forgetDiverts()
                 session.readBattery()
                 session.apply(self.desired[session.id] ?? self.standAsideDefault, journal: self.journal, backups: self.backups)
-                self.putBack(session)
+                self.waiting.give(to: session)
                 self.publish(session)
             }
         }
@@ -257,7 +256,7 @@ final class LogitechProber: @unchecked Sendable {
         session.attach(features: features, journal: journal, backups: backups,
                        standAside: (desired[session.id] ?? standAsideDefault).standAside)
         session.apply(desired[session.id] ?? standAsideDefault, journal: journal, backups: backups)
-        putBack(session)
+        waiting.give(to: session)
         publish(session)
     }
 
@@ -285,27 +284,25 @@ final class LogitechProber: @unchecked Sendable {
     /// What every mouse should look like now. Applies right away; mice that connect later get it on connect.
     func setDesired(_ all: [String: LogitechDesired]) {
         queue.async { [self] in
-            // The wheel was set again since: that wins over old values that are still waiting.
-            for id in oldWheels.keys where !Self.sameWheel(desired[id]?.settings, all[id]?.settings) { oldWheels[id] = nil }
-            for id in oldSensors.keys where desired[id]?.settings.dpi != all[id]?.settings.dpi || desired[id]?.settings.reportRateMs != all[id]?.settings.reportRateMs { oldSensors[id] = nil }
+            let before = desired
+            for (id, new) in all { waiting.settingsChanged(from: before[id], to: new, for: id) }
             desired = all
             for (id, session) in sessions {
                 session.apply(all[id] ?? standAsideDefault, journal: journal, backups: backups)
+                // The other mouse app is gone: what couldn't be written beside it goes in now.
+                if before[id]?.standAside == true, all[id]?.standAside == false { waiting.give(to: session) }
                 publish(session)
             }
         }
     }
 
-    private static func sameWheel(_ a: LogitechSettings?, _ b: LogitechSettings?) -> Bool {
-        a?.wheelMode == b?.wheelMode && a?.smartShiftThreshold == b?.smartShiftThreshold && a?.smartShiftTorque == b?.smartShiftTorque
-    }
-
     /// Undo: the wheel as it was before the last change. Waits if the mouse is away.
     func restoreWheel(id: String, _ wheel: LogitechDeviceState.Wheel) {
         queue.async { [self] in
-            guard let session = sessions[id] else { oldWheels[id] = wheel; return }
+            waiting.put(wheel: wheel, for: id)
             // Asleep: it gets them when it wakes up and connects again.
-            oldWheels[id] = session.writeWheel(wheel) ? nil : wheel
+            guard let session = sessions[id] else { return }
+            waiting.give(to: session)
             publish(session)
         }
     }
@@ -313,16 +310,11 @@ final class LogitechProber: @unchecked Sendable {
     /// Undo: the sensor as it was before the last change. Waits if the mouse is away.
     func restoreSensor(id: String, _ sensor: LogitechDeviceState.Sensor) {
         queue.async { [self] in
-            guard let session = sessions[id] else { oldSensors[id] = sensor; return }
-            oldSensors[id] = session.writeSensor(sensor) ? nil : sensor
+            waiting.put(sensor: sensor, for: id)
+            guard let session = sessions[id] else { return }
+            waiting.give(to: session)
             publish(session)
         }
-    }
-
-    /// Old values that waited for the mouse to come back.
-    private func putBack(_ session: LogitechSession) {
-        if let old = oldWheels.removeValue(forKey: session.id) { session.writeWheel(old) }
-        if let old = oldSensors.removeValue(forKey: session.id) { session.writeSensor(old) }
     }
 
     /// The mouse's own button changes its wheel without telling Glyo, so a page that shows it asks first.
@@ -334,12 +326,14 @@ final class LogitechProber: @unchecked Sendable {
         }
     }
 
-    func restoreDefaults(id: String) {
+    /// - Parameter done: false when something is still to be put back.
+    func restoreDefaults(id: String, done: @escaping @Sendable (Bool) -> Void) {
         queue.async { [self] in
-            guard let session = sessions[id] else { return }
+            guard let session = sessions[id] else { done(false); return }
             desired[id]?.settings = .init()
-            session.restoreDefaults(backups: backups)
+            let worked = session.restoreDefaults(backups: backups)
             publish(session)
+            done(worked)
         }
     }
 

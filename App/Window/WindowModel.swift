@@ -429,7 +429,13 @@ final class WindowModel {
         guard let device, let change = puttingBack?.change else { return }
         make(change)
         // After the settings, so nothing of Glyo's is written again.
-        devices.restoreLogitechDefaults(deviceID: device.id)
+        let name = mouseName
+        devices.restoreLogitechDefaults(deviceID: device.id) { [weak self] in
+            guard let self else { return }
+            // It says the mouse is back, and it isn't. What it was before is still saved.
+            if self.change == change { edit { $0.undo(in: &$1) } }
+            problem = "The \(name) didn’t take its old settings back, so Glyo left everything as it was. If it was asleep, move it and try again."
+        }
     }
 
     func back() { if let to = parent(of: page) { show(to) } }
@@ -788,7 +794,12 @@ final class WindowModel {
             justPutBack = true
         }
         // After the settings, so the mouse ends with its own old values.
-        if let id = change.deviceID, app.mayWriteToMouse() {
+        let besideAnotherApp = runtime.logiOptionsRunning
+        if let id = change.deviceID, !app.mayWriteToMouse() {
+            problem = change.leftOnMouse(devices.logitech[id], name: mice.first { $0.id == id }.map(store.displayName) ?? mouseName, besideAnotherApp: besideAnotherApp)
+        }
+        // Beside another mouse app they wait until that one is gone.
+        if let id = change.deviceID, app.mayWriteToMouse() || besideAnotherApp {
             if let wheel = change.wheelBefore { devices.restoreWheel(deviceID: id, wheel) }
             if let sensor = change.sensorBefore { devices.restoreSensor(deviceID: id, sensor) }
         }

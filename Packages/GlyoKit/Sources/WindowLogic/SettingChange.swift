@@ -176,6 +176,17 @@ public struct SettingChange: Equatable, Sendable {
         }
     }
 
+    /// Undo put the settings back, but Glyo may not write to the mouse right now: then it says so. Nil: the mouse is
+    /// how it was anyway.
+    public func leftOnMouse(_ now: LogitechDeviceState?, name: String, besideAnotherApp: Bool) -> String? {
+        let wheel = wheelBefore.map { old in now?.wheel.map { $0.freeSpinning != old.freeSpinning || $0.autoDisengage != old.autoDisengage || $0.torque != old.torque } ?? false } ?? false
+        let sensor = sensorBefore.map { $0 != now?.sensor } ?? false
+        guard wheel || sensor else { return nil }
+        return "Your settings are back. The \(name) itself stays as it is " + (besideAnotherApp
+            ? "while another mouse app is running, and follows once that one is closed."
+            : "for now, because Glyo is in safe mode and leaves every mouse alone.")
+    }
+
     /// Glyo on or off for a mouse. `MouseSwitch` says which ones go together.
     public static func offMice(_ new: Set<String>, in s: GlyoSettings, text: String) -> SettingChange {
         SettingChange(text: text, before: .offMice(s.offMice), after: .offMice(new))
