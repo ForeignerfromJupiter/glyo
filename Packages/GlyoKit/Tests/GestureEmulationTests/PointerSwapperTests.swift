@@ -49,7 +49,7 @@ struct PointerSwapperTests {
     let screen = FakeScreen()
     let note = FileManager.default.temporaryDirectory.appendingPathComponent("glyo-pointer-\(UUID().uuidString)/originals.plist")
 
-    func glyo() -> PointerSwapper { PointerSwapper(originals: note, access: screen) }
+    func glyo(numbersAreChecked: Bool = true) -> PointerSwapper { PointerSwapper(originals: note, access: screen, numbersAreChecked: numbersAreChecked) }
 
     nonisolated static func look(_ byte: UInt8, _ kinds: [PointerKind] = PointerKind.allCases) -> [PointerKind: PointerPicture] {
         Dictionary(uniqueKeysWithValues: kinds.map { kind in
@@ -283,6 +283,16 @@ struct PointerSwapperTests {
     }
 
     // MARK: Other versions of macOS
+
+    @Test("On a macOS nobody tried, only pointers that can't be mistaken for another one change, and they come back")
+    func untriedMac() {
+        let glyo = glyo(numbersAreChecked: false)
+        glyo.wear(Self.look(1))
+        #expect(glyo.worn == [.arrow, .bar, .alias, .hand, .col, .cross, .rowNorth, .rowSouth, .row, .vbar])
+        #expect(glyo.trouble == nil)
+        glyo.restoreAll()
+        #expect(PointerKind.allCases.allSatisfy { screen.registered[$0] == FakeScreen.macs($0) })
+    }
 
     @Test("A number that means another pointer on this macOS is left alone, and doesn't count")
     func otherNumbers() {

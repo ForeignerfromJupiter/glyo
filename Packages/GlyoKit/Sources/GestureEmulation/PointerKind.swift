@@ -95,6 +95,14 @@ public enum PointerKind: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// The macOS the numbers were tried on.
+    public static let checkedOn = 27
+
+    /// No other pointer has this size and tip, so a number that means something else is noticed.
+    var cannotBeMistaken: Bool {
+        hasName || !Self.allCases.contains { $0 != self && $0.macs.size == macs.size && $0.macs.tip == macs.tip }
+    }
+
     /// Known by its name, not only by a number.
     var hasName: Bool { self == .arrow || self == .bar }
 

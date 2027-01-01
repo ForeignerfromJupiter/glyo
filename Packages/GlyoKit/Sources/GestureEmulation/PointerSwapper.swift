@@ -47,7 +47,13 @@ public final class PointerSwapper {
     private var returns = 0
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "pointer")
 
-    public init(originals note: URL, access: PointerPictureAccess) { (self.note, self.access) = (note, access) }
+    /// Whether the numbers were tried on this macOS. Elsewhere only the pointers that can't be mistaken are changed.
+    private let numbersAreChecked: Bool
+
+    public init(originals note: URL, access: PointerPictureAccess,
+                numbersAreChecked: Bool = ProcessInfo.processInfo.operatingSystemVersion.majorVersion == PointerKind.checkedOn) {
+        (self.note, self.access, self.numbersAreChecked) = (note, access, numbersAreChecked)
+    }
 
     // MARK: Changing them
 
@@ -69,6 +75,7 @@ public final class PointerSwapper {
         }
         let here = PointerKind.allCases.filter { kind in
             guard pictures[kind] != nil, let own = known[kind], access.isGlyos(kind) != nil else { return false }
+            guard numbersAreChecked || kind.cannotBeMistaken else { return false }
             return Self.isTheOne(own, kind, beside: known[.arrow])
         }
         guard pictures[.arrow] == nil || here.contains(.arrow) else {
