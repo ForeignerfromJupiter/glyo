@@ -156,6 +156,7 @@ enum DevWindow {
         case "search": controller.model.search = word().replacingOccurrences(of: "_", with: " ")
         case "keepb": controller.model.tryOut(.compare); controller.model.feel(.b); controller.model.keepTrial()
         case "undo": controller.model.undo()
+        case "feel": if let feel = ScrollPreset(rawValue: word()) { controller.model.make(controller.model.words.choosing(feel: feel)) }
         case "flick": controller.model.addForTesting(flick())
         case "quick": for _ in 0..<Int(number()) { controller.model.next() }
         case "go": MousePart.Kind(rawValue: word()).map { controller.model.go(to: $0) }

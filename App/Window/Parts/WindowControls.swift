@@ -151,7 +151,8 @@ struct WindowSlider: View {
                 Spacer(minLength: 4)
                 if let value {
                     Text(value).font(.window12).monospacedDigit().foregroundStyle(theme.softText)
-                        .contentTransition(reduceMotion || dragging ? .identity : .numericText())
+                        // Not `numericText`: macOS keeps every size it drew a rolling digit in, over 1 MB per change, until Glyo quits.
+                        .contentTransition(reduceMotion || dragging ? .identity : .opacity)
                 }
             }
             // The same height with a switch and without, so two sliders beside each other line up.
