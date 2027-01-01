@@ -547,9 +547,10 @@ final class WindowModel {
 
     private func withPage(_ change: () -> Void) {
         // A slider that leaves with its page never says it was let go.
-        edits.endDrag()
         // The pages bring their own timing (`PageMove`); this only makes them take part.
-        withAnimation(.linear(duration: 0.4), change)
+        withAnimation(.linear(duration: 0.4)) { edits.endDrag(); change() }
+        // `endDrag` has to be inside. Two changes right after each other, one with an animation and one without, make SwiftUI
+        // forget that a view watched the first: then the whole window stays in memory each time it closes.
     }
 
     // MARK: A press on the real mouse
