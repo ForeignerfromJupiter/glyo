@@ -64,4 +64,48 @@ import Testing
         let loaded = GlyoSettings.load(try file { $0["scrolling"] = ["preset": "natural", "tuning": ["speed": 1e300, "acceleration": -5, "glide": 1e300, "momentum": true]] })
         #expect(loaded.settings.scrolling.tuning == ScrollTuning(speed: 2, acceleration: 0, glide: 2, momentum: true))
     }
+
+    // MARK: Saying so, and the copy
+
+    @Test func itSaysWhatIsGone() {
+        let copy = URL(fileURLWithPath: "/tmp/x.json")
+        #expect(UnreadSettings(copy: copy, isAll: true).text == "Glyo couldn’t read its settings, so it started fresh. It kept a copy of the old file.")
+        #expect(UnreadSettings(copy: copy, isAll: false).text == "Glyo couldn’t read some of its settings, so those are as they came. The rest is still yours. It kept a copy of the old file.")
+        #expect(!UnreadSettings(copy: nil, isAll: true).text.contains("copy"))
+    }
+
+    /// Opened again and again before anyone has read the note: one copy, not one for each time.
+    @Test func theSameFileIsKeptOnce() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("glyo-unread-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("settings.json")
+        try Data("{ not json".utf8).write(to: file)
+        let first = try UnreadSettings.keepCopy(of: file, now: Date(timeIntervalSince1970: 0)), again = try UnreadSettings.keepCopy(of: file, now: Date(timeIntervalSince1970: 60))
+        #expect(first.resolvingSymlinksInPath() == again.resolvingSymlinksInPath())
+        #expect(try Data(contentsOf: first) == Data("{ not json".utf8))
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        try Data("{ also not".utf8).write(to: file)
+        let other = try UnreadSettings.keepCopy(of: file, now: Date(timeIntervalSince1970: 120))
+        #expect(other.lastPathComponent != first.lastPathComponent)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 3)
+    }
+
+    /// Most people open the window long after Glyo started. It's still said then, and never again once it was read.
+    @Test func itWaitsUntilSomeoneReadsIt() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("glyo-waiting-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(UnreadSettings.waiting(in: folder) == nil)
+        let copy = folder.appendingPathComponent("settings-unreadable-1.json")
+        try Data("{".utf8).write(to: copy)
+        UnreadSettings(copy: copy, isAll: false).wait(in: folder)
+        #expect(UnreadSettings.waiting(in: folder)?.isAll == false)
+        #expect(UnreadSettings.waiting(in: folder)?.copy?.lastPathComponent == copy.lastPathComponent)
+        // Thrown away meanwhile: then it isn't promised.
+        try FileManager.default.removeItem(at: copy)
+        #expect(UnreadSettings.waiting(in: folder)?.copy == nil && UnreadSettings.waiting(in: folder) != nil)
+        UnreadSettings.wasRead(in: folder)
+        #expect(UnreadSettings.waiting(in: folder) == nil)
+    }
 }

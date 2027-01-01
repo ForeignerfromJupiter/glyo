@@ -34,6 +34,9 @@ final class SettingsStore {
     /// What the scroll engine runs: the saved settings, plus the glide being tried.
     var effective: GlyoSettings { trial.curve.map(settings.withGlideCurve) ?? settings }
 
+    /// The settings file was damaged, and nobody has read that yet.
+    private(set) var unread: UnreadSettings?
+
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private let url = AppPaths.support.appendingPathComponent("settings.json")
@@ -43,10 +46,13 @@ final class SettingsStore {
         if FileManager.default.fileExists(atPath: url.path) {
             let loaded = (try? Data(contentsOf: url)).map(GlyoSettings.load) ?? (settings: GlyoSettings(), complete: false)
             settings = loaded.settings
-            if !loaded.complete { Self.keepCopy(of: url, log: log) }
+            if !loaded.complete {
+                UnreadSettings(copy: Self.keepCopy(of: url, log: log), isAll: loaded.settings == GlyoSettings()).wait(in: AppPaths.support)
+            }
         } else {
             settings = GlyoSettings()
         }
+        unread = UnreadSettings.waiting(in: AppPaths.support)
         // An untouched starting ring gets your apps in its app bubbles (saved, so it only happens once).
         let seeded = settings.ring.seedingApps(RingApps.suggested())
         if seeded != settings.ring {
@@ -179,16 +185,22 @@ final class SettingsStore {
     // MARK: Saving
 
     /// Glyo couldn't read all of the file, and the next save replaces it: keep the original beside it first.
-    private static func keepCopy(of url: URL, log: Logger) {
-        let stamp = Date().formatted(.iso8601.year().month().day().dateSeparator(.dash).time(includingFractionalSeconds: false).timeSeparator(.omitted))
-        let copy = url.deletingLastPathComponent().appendingPathComponent("settings-unreadable-\(stamp).json")
+    private static func keepCopy(of url: URL, log: Logger) -> URL? {
         do {
-            // An unreadable file can't be copied, but it can still be moved out of the way.
-            do { try FileManager.default.copyItem(at: url, to: copy) } catch { try FileManager.default.moveItem(at: url, to: copy) }
+            let copy = try UnreadSettings.keepCopy(of: url)
             log.error("Some settings couldn't be read. The original file is kept as \(copy.lastPathComponent, privacy: .public)")
+            return copy
         } catch {
             log.error("Some settings couldn't be read, and keeping a copy failed: \(String(describing: error), privacy: .public)")
+            return nil
         }
+    }
+
+    /// It has been read. What's there now is the file from here on, so it isn't said again next time.
+    func knowsAboutUnread() {
+        if unread?.copy != nil { save() }
+        UnreadSettings.wasRead(in: AppPaths.support)
+        unread = nil
     }
 
     private func scheduleSave() {
