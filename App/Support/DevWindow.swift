@@ -93,7 +93,7 @@ enum DevWindow {
         case "only": if let d = controller.model.device { controller.model.pick(.mouse(d.id, name: app.settings.displayName(d))) }
         case "places": app.settings.settings.profiles = places(Int(number()))
         case "popup":
-            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse, "putback": .putBack]
+            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse, "putback": .putBack, "gear": .glyo, "licenses": .licenses]
             if let popup = all[word()] { controller.model.toggle(popup) }
         case "type":
             // Into the field of this window that has the cursor, in place of what's there.
@@ -101,6 +101,8 @@ enum DevWindow {
             if let field = window?.firstResponder as? NSTextView { field.selectAll(nil); field.insertText(text, replacementRange: field.selectedRange()) } else { say("no field to type in") }
         case "ring": controller.model.showRing()
         case "check": controller.model.showCheck()
+        case "updates": Updater.pretendToRun()
+        case "load": controller.model.load(URL(fileURLWithPath: word()))
         case "setup": controller.model.startSetup()
         case "offer": controller.model.offerSetup()
         case "show":

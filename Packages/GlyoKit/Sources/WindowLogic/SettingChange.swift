@@ -20,6 +20,8 @@ public struct SettingChange: Equatable, Sendable {
         case logitech(String, LogitechSettings?)
         /// An app, display or mouse with changes of its own, whole, and its place in the list. Nil: there is none.
         case profile(UUID, Profile?, at: Int)
+        /// All of them, when a file brings some along.
+        case profiles([Profile])
     }
 
     /// The jobs of a few buttons, and everything they do together with others.
@@ -140,6 +142,7 @@ public struct SettingChange: Equatable, Sendable {
             } else if let v {
                 s.profiles.insert(v, at: min(at, s.profiles.count))
             }
+        case let .profiles(v): s.profiles = v
         }
     }
 
@@ -159,6 +162,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .name(id, v): s.deviceSettings(for: id).nickname == v
         case let .logitech(id, v): s.devices[id]?.logitech == v
         case let .profile(id, v, _): s.profiles.first { $0.id == id } == v
+        case let .profiles(v): s.profiles == v
         }
     }
 

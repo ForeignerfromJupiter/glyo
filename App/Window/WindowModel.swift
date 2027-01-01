@@ -60,7 +60,7 @@ final class WindowModel {
     }
 
     /// What floats over the page of the ring, and under the name of a mouse.
-    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, putBack, addPlace, morePlaces, whichMice, placeMenu, forget }
+    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, putBack, addPlace, morePlaces, whichMice, placeMenu, forget, glyo, licenses, load }
 
     /// A pause, as the top of the window says it.
     struct Pause: Equatable {
@@ -130,6 +130,8 @@ final class WindowModel {
     private(set) var setup: SetupModel?
     /// Mice whose setup opened by itself already.
     @ObservationIgnored var offered: Set<String> = []
+    /// A file that waits for an answer.
+    var loading: LoadedPlaces?
     /// The word whose list is open.
     private(set) var openWord: WindowWord?
     private(set) var popup: Popup?

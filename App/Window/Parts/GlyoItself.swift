@@ -1,0 +1,145 @@
+import AppKit
+import SwiftUI
+import WindowLogic
+
+/// Behind the gear: what's about Glyo and not about a mouse.
+struct GlyoItself: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+    @State private var opensAtLogin = LoginItem.isEnabled
+    @State private var loginFailed = false
+    @State private var looksByItself = Updater.checksAutomatically
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            line("Open Glyo at login", loginFailed ? "macOS didn’t take it. Look in System Settings, General, Login Items" : nil) {
+                WindowSwitch(title: "Open Glyo at login", isOn: opensAtLogin) { on in
+                    LoginItem.setEnabled(on)
+                    opensAtLogin = LoginItem.isEnabled
+                    loginFailed = opensAtLogin != on
+                }
+            }
+            if Updater.isRunning {
+                line("Look for updates by itself", "The only time Glyo goes online") {
+                    WindowSwitch(title: "Look for updates by itself", isOn: looksByItself) { on in
+                        Updater.checksAutomatically = on
+                        looksByItself = Updater.checksAutomatically
+                    }
+                }
+                line(Updater.waitingVersion.map { "Glyo \($0) is out, you have \(Self.version)" } ?? "You have \(Self.version)") {
+                    PushButton(title: Updater.waitingVersion == nil ? "Check Now" : "Update…", height: 26) { model.closeList(); Updater.checkForUpdates() }
+                }
+            } else {
+                line("You have \(Self.version)", "This copy doesn’t update itself. The one from Glyo’s page does") { EmptyView() }
+            }
+            line("Pause right away, anywhere", "Hold ⌥ while opening Glyo to start it paused") {
+                Text(EmergencyHotKey.displayString).font(.window13Bold).foregroundStyle(theme.text)
+                    .padding(.horizontal, 8).frame(height: 24).background(windowShape(6).fill(theme.tile))
+            }
+            hair
+            door("Save what’s different per app to a file…", isOn: !model.store.settings.profiles.isEmpty) { model.closeList(); model.save(model.store.settings.profiles, name: "Glyo per app") }
+            door("Load it from a file…") { model.closeList(); model.load() }
+            hair
+            door("Request a Feature…") { model.closeList(); model.app.giveFeedback(.feature) }
+            door("Report a Problem…") { model.closeList(); model.app.giveFeedback(.problem) }
+            door("Licenses", leads: true) { model.toggle(.licenses) }
+        }
+        .padding(8)
+    }
+
+    static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "an unknown version" }
+
+    private var hair: some View { WindowHair().padding(.horizontal, 8).padding(.vertical, 6) }
+
+    private func line(_ title: String, _ detail: String? = nil, @ViewBuilder control: () -> some View) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
+                if let detail { Text(detail).font(.window12).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true) }
+            }
+            Spacer(minLength: 4)
+            control()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .frame(minHeight: detail == nil ? 36 : 46)
+    }
+
+    private func door(_ title: String, isOn: Bool = true, leads: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(isOn ? theme.text : theme.offText)
+                Spacer()
+                if leads { Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.softText) }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 32)
+        }
+        .buttonStyle(Pressable(.row))
+        .disabled(!isOn)
+        .help(isOn ? "" : "Nothing is different in any app yet")
+    }
+}
+
+/// The two files that ship inside Glyo.
+struct Licenses: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Glyo \(GlyoItself.version)").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text)
+                Text("Free and open source, under the MIT License. Not affiliated with or endorsed by Logitech.").font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                PushButton(title: "Glyo’s License") { open("LICENSE", nil) }
+                PushButton(title: "What It’s Made With") { open("THIRD_PARTY_NOTICES", "md") }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func open(_ name: String, _ type: String?) {
+        model.closeList()
+        if let url = Bundle.main.url(forResource: name, withExtension: type), NSWorkspace.shared.open(url) { return }
+        model.problem = "The file couldn’t be opened. It’s also on Glyo’s page on GitHub."
+    }
+}
+
+/// Before a file is loaded: what's in it, and what could do harm.
+struct LoadQuestion: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+
+    var body: some View {
+        if let file = model.loading {
+            if file.risky.isEmpty {
+                PopupQuestion(title: file.question, text: "It’s added to what you have. Undo takes it out again.",
+                              yes: "Load It", no: "Cancel", action: { model.finishLoading(keepRisky: false) }, cancel: model.closeList)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(file.question).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text).fixedSize(horizontal: false, vertical: true)
+                    Text("These run code or open things on your Mac. Only keep them if you trust whoever made this file.").font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(file.risky.enumerated()), id: \.offset) { Text($1).font(.window13).foregroundStyle(theme.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                    }
+                    .frame(maxHeight: 160)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(windowShape(8).fill(theme.tile))
+                    HStack(spacing: 8) {
+                        PushButton(title: "Load Without Them", isMain: true) { model.finishLoading(keepRisky: false) }
+                        PushButton(title: "Load Everything") { model.finishLoading(keepRisky: true) }
+                        PushButton(title: "Cancel", action: model.closeList)
+                    }
+                }
+                .padding(16)
+            }
+        }
+    }
+}

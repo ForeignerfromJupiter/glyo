@@ -33,17 +33,31 @@ enum Updater {
 
     #if DEBUG
     static func pretend(waiting version: String) { waitingVersion = version }
+    /// For pictures of the window: looks as in a release, and still never goes online.
+    private(set) static var isPretending = false
+    static func pretendToRun() { isRunning = true; isPretending = true }
     #endif
 
     static func checkForUpdates() {
         guard isRunning else { return }
+        #if DEBUG
+        if isPretending { return }
+        #endif
         controller.checkForUpdates(nil)
     }
 
     /// Sparkle keeps this setting itself (on by default, from `SUEnableAutomaticChecks` in Info.plist).
     static var checksAutomatically: Bool {
-        get { isRunning && controller.updater.automaticallyChecksForUpdates }
+        get {
+            #if DEBUG
+            if isPretending { return true }
+            #endif
+            return isRunning && controller.updater.automaticallyChecksForUpdates
+        }
         set {
+            #if DEBUG
+            if isPretending { return }
+            #endif
             guard isRunning else { return }
             controller.updater.automaticallyChecksForUpdates = newValue
         }

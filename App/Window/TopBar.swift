@@ -18,9 +18,10 @@ struct TopBar: View {
             Spacer(minLength: 6)
             changed.layoutPriority(1)
             if model.out == .paused { PausePill().layoutPriority(2).transition(.opacity) }
-            // Search and Glyo's own settings come in a later part. Plainly off until then.
-            RoundTopButton(icon: "magnifyingglass", title: "Search")
-            RoundTopButton(icon: "gearshape", title: "Glyo itself")
+            // Search comes next. Plainly off until then.
+            RoundTopButton(icon: "magnifyingglass", title: "Search") {}.disabled(true)
+            RoundTopButton(icon: "gearshape", title: "Glyo itself", isOpen: model.popup?.isAtTheGear == true) { model.toggle(.glyo) }
+                .anchorPreference(key: PopupFrameKey.self, value: .bounds) { model.popup?.isAtTheGear == true ? $0 : nil }
         }
         .padding(.leading, 88)
         .padding(.trailing, 14)
@@ -172,15 +173,17 @@ private struct ComesDown: Transition {
 
 struct RoundTopButton: View {
     @Environment(\.windowTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
     let icon: String
     let title: String
+    var isOpen = false
+    let action: () -> Void
     var body: some View {
-        Button {} label: {
-            Image(systemName: icon).font(.system(size: 15)).foregroundStyle(theme.offText).frame(width: 34, height: 34)
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 15)).foregroundStyle(!isEnabled ? theme.offText : isOpen ? theme.onAction : theme.text).frame(width: 34, height: 34)
         }
-        .buttonStyle(Pressable(.quiet, radius: 17))
-        .disabled(true)
-        .help("\(title) isn’t ready yet")
+        .buttonStyle(Pressable(isOpen ? .picked : .quiet, radius: 17))
+        .help(title)
         .accessibilityLabel(title)
     }
 }
