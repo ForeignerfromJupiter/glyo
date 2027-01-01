@@ -36,6 +36,7 @@ struct GlyoItself: View {
                 Text(EmergencyHotKey.displayString).font(.window13Bold).foregroundStyle(theme.text)
                     .padding(.horizontal, 8).frame(height: 24).background(windowShape(6).fill(theme.tile))
             }
+            .accessibilityElement(children: .combine)
             hair
             door("Save what’s different per app to a file…", isOn: !model.store.settings.profiles.isEmpty) { model.closeList(); model.save(model.store.settings.profiles, name: "Glyo per app") }
             door("Load it from a file…") { model.closeList(); model.load() }

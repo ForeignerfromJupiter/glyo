@@ -26,7 +26,7 @@ private struct AboutThisMouse: View {
             HStack {
                 Text(mouse.isOnline ? connection(mouse.connection) : "Off or asleep")
                 Spacer()
-                if let battery { Text("\(battery.text)\(battery.charging ? ", charging" : "")").monospacedDigit() }
+                if let battery { Text("\(battery.text)\(battery.charging ? ", charging" : "")").monospacedDigit().accessibilityLabel("Battery \(battery.text)\(battery.charging ? ", charging" : "")") }
             }
             .font(.window13)
             .foregroundStyle(theme.softText)

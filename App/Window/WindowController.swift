@@ -155,7 +155,8 @@ final class WindowController: NSObject, NSWindowDelegate {
         if window?.firstResponder is NSText, event.keyCode != 53, model.openWord == nil || ![125, 126, 36, 76].contains(event.keyCode) { return false }
         let listIsOpen = model.hasList
         switch Int(event.keyCode) {
-        case 53: return model.escape()
+        // From the whole mouse there's only out. A key that's still held down from leaving a page doesn't close the window too.
+        case 53: if !model.escape(), !event.isARepeat { window?.performClose(nil) }
         case 125 where listIsOpen && !model.sliderHasFocus: model.moveInList(1)
         case 126 where listIsOpen && !model.sliderHasFocus: model.moveInList(-1)
         case 36, 76: guard listIsOpen, model.litOption != nil else { return false }; model.chooseLit()

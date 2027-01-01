@@ -150,7 +150,7 @@ struct RecordPage: View {
                         if recorder.recording == reference {
                             Text("\(recorder.secondsLeft) seconds left").font(.window13Bold).monospacedDigit().foregroundStyle(theme.text)
                         } else {
-                            PushButton(title: isSaved ? "Record Again" : "Record") { recorder.record(reference) }.disabled(isOut || recorder.recording != nil)
+                            PushButton(title: isSaved ? "Record Again" : "Record") { recorder.record(reference) }.disabled(isOut || recorder.recording != nil).accessibilityLabel("\(isSaved ? "Record again" : "Record"): \(reference.title)")
                         }
                     }
                     .padding(.horizontal, 14)

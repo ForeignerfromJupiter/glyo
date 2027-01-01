@@ -20,7 +20,7 @@ import WindowLogic
 /// Commands: `open` (behind every other window), `close`, `front` (needed for `measure`), `mouse A,B…` (mx, stuck, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
 /// `state active|paused|permission`, `browser unasked|denied`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
 /// `go PART`, `rest next|previous|up|down|left|right|off`, `press N` (a button on the mouse), `search TEXT`, `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
-/// `way settings|again|permission|setup ID`, `typed SECONDS` (lets the window open by itself), `use` (prints what it's doing), `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`, and the pointer's looks (`DevLooks`).
+/// `way settings|again|permission|setup ID`, `typed SECONDS` (lets the window open by itself), `use` (prints what it's doing), `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `tree NAME` (what VoiceOver reads), `print`, and the pointer's looks (`DevLooks`).
 @MainActor
 enum DevWindow {
     static let isAsked = UserDefaults.standard.bool(forKey: "GlyoNewWindow") || script != nil
@@ -169,6 +169,8 @@ enum DevWindow {
             if let panel = NSApp.windows.first(where: { $0.level == .ring && $0.isVisible }) {
                 draw(panel, ground: NSColor(srgbRed: 0.55, green: 0.66, blue: 0.72, alpha: 1), to: folder.appendingPathComponent(name + ".png"))
             } else { say("no ring is open") }
+        // What VoiceOver would read: `tree NAME` writes every element to NAME.txt and prints the ones without a name.
+        case "tree": DevTree.write(window, to: folder.appendingPathComponent(word() + ".txt"), say)
         case "wait": delay = number()
         case "shot": shoot(word()); delay = 0.5
         case "film":

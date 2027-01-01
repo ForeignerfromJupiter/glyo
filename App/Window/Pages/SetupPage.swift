@@ -50,13 +50,13 @@ struct SetupPage: View {
             case .skipped: Image(systemName: "minus").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.softText).frame(width: 18, height: 18).overlay(Circle().strokeBorder(theme.softText, lineWidth: 1.5))
             case .later: Circle().strokeBorder(theme.softText, lineWidth: 1.5).frame(width: 18, height: 18)
             }
-            Text(row.title).font(.system(size: 14, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.onAction : row.state == .later ? theme.softText : theme.text)
+            Text(row.title).accessibilityLabel("\(row.title), \(row.note)").font(.system(size: 14, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.onAction : row.state == .later ? theme.softText : theme.text)
             Spacer()
             // Pressed the wrong one, or it was skipped too soon.
             if row.id != "known", !row.id.hasPrefix("extra"), row.state == .skipped || (row.state == .done && row.note == "Got it"), setup.flow?.freeLearn == false {
                 Button("Again") { setup.retry(row.id) }.buttonStyle(.bare).font(.window13Bold).foregroundStyle(theme.text).accessibilityLabel("\(row.title) again")
             }
-            Text(row.note).font(.system(size: 13, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.onAction : theme.softText)
+            Text(row.note).font(.system(size: 13, weight: isNow ? .semibold : .regular)).foregroundStyle(isNow ? theme.onAction : theme.softText).accessibilityHidden(true)
         }
         .padding(.horizontal, 14)
         .frame(height: 44)

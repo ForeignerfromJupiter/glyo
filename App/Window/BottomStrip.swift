@@ -83,13 +83,14 @@ struct BottomStrip: View {
         HStack(spacing: 8) {
             hint("Works on").padding(.trailing, 4)
             HStack(spacing: 7) {
-                Image(systemName: place == .everyMouse ? "globe" : "computermouse.fill").font(.system(size: 13)).foregroundStyle(theme.softText)
+                Image(systemName: place == .everyMouse ? "globe" : "computermouse.fill").font(.system(size: 13)).foregroundStyle(theme.softText).accessibilityHidden(true)
                 Text(place == .everyMouse ? "Every mouse, in every app" : "Only the \(model.mouseName)\(everywhere ? ", in every app" : "")").font(.window13Bold).foregroundStyle(theme.text).lineLimit(1)
             }
             .padding(.horizontal, 12)
             .frame(height: 34)
             .overlay(Capsule(style: .circular).strokeBorder(theme.edge, lineWidth: 1))
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

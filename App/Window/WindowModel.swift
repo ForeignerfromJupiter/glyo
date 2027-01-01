@@ -495,7 +495,7 @@ final class WindowModel {
 
     private func depth(_ page: Page) -> Int { parent(of: page).map { depth($0) + 1 } ?? 0 }
 
-    /// Esc: a list first, then back to the whole mouse. False when there's nothing left to leave.
+    /// Esc: a list first, then back to the whole mouse. False when there's only the window left to close.
     func escape() -> Bool {
         if hasList { closeList(); return true }
         if !search.isEmpty { search = ""; return true }
