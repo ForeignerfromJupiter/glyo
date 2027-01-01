@@ -169,6 +169,11 @@ enum DevWindow {
             // on the screen ("middle", "bottomright").
             ringShot(word(), on: Int(number()), fan: Int(number()), spot: word())
             delay = 1.2
+        // Every size and number of bubbles at once, on one with a long name, a middling one or a group: `ringsheet NAME long 1`.
+        // `-GlyoRingText 20` makes the name bigger.
+        case "ringsheet": ringSheet(word(), word()); delay = 1.2
+        // The page's picture, with the pointer on that bubble.
+        case "ringpoint": pointedBubble = Int(number())
         case "ringlive":
             // The one that's open right now, by "Try It".
             let name = word()
@@ -279,6 +284,37 @@ enum DevWindow {
         }
         let panel = NSPanel(contentRect: NSRect(x: -9000, y: -9000, width: screen.width, height: screen.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.contentView = NSHostingView(rootView: RingView(model: model).position(x: c.x, y: screen.height - c.y).frame(width: screen.width, height: screen.height))
+        panel.contentView?.wantsLayer = true
+        panel.isReleasedWhenClosed = false
+        panel.orderFrontRegardless()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+            draw(panel, ground: NSColor(srgbRed: 0.55, green: 0.66, blue: 0.72, alpha: 1), to: folder.appendingPathComponent(name + ".png"))
+            DevTree.write(panel, to: folder.appendingPathComponent(name + ".txt"), say)
+            panel.close()
+        }
+    }
+
+    /// For `RingPicture`, which has no pointer on a locked screen.
+    static let pointing = Pointing()
+    @Observable final class Pointing { var bubble: Int? }
+    private static var pointedBubble: Int { get { pointing.bubble ?? -1 } set { pointing.bubble = newValue < 0 ? nil : newValue } }
+
+    private static func ringSheet(_ name: String, _ kind: String) {
+        let titles = ["long": "Reopen the last closed window of the browser", "middle": "Mission Control", "group": "Window tools and tabs", "word": "Bildschirmaufnahmewerkzeug"]
+        let title = titles[kind] ?? kind
+        let sheet = VStack(spacing: 0) {
+            ForEach(ActionRingConfig.Size.allCases, id: \.self) { size in
+                HStack(spacing: 0) {
+                    ForEach(4...8, id: \.self) { count in
+                        let model = RingModel(size: size, items: (0..<count).map { RingItem(title: $0 == count - 4 ? title : "B", icon: .symbol("star"), kind: kind == "group" && $0 == count - 4 ? .group(title: title, items: []) : .run {}) })
+                        let _ = { model.visible = true; model.highlighted = count - 4 }()
+                        RingView(model: model).frame(width: 370, height: 370)
+                    }
+                }
+            }
+        }
+        let panel = NSPanel(contentRect: NSRect(x: -9000, y: -9000, width: 1850, height: 1110), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.contentView = NSHostingView(rootView: sheet)
         panel.contentView?.wantsLayer = true
         panel.isReleasedWhenClosed = false
         panel.orderFrontRegardless()

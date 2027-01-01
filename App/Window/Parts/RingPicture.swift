@@ -1,8 +1,11 @@
+import ActionEngine
 import GlyoModel
 import SwiftUI
 import WindowLogic
 
-/// The ring as it opens, to change in place: click a bubble, or drag it onto another to swap the two.
+/// The ring as it opens, to change in place: click a bubble, or drag it onto another to swap the two. The one you're on
+/// grows and says its name in the middle, as on the screen. The others keep theirs
+/// beside them, so you can find one. The two that stand inside make way.
 struct RingPicture: View {
     @Environment(\.windowTheme) private var theme
     @Environment(\.windowIsCalm) private var calm
@@ -11,6 +14,8 @@ struct RingPicture: View {
     @State private var ids = Array(0..<ActionRingConfig.slotRange.upperBound)
     @State private var held: Held?
     @State private var didSwap = false
+    /// The bubble under the pointer, by who it is.
+    @State private var pointed: Int?
     @FocusState private var focused: Int?
 
     private struct Held: Equatable { var id: Int, hand: CGPoint }
@@ -22,26 +27,50 @@ struct RingPicture: View {
     /// A little less different than on the screen, so all three fit here.
     private var radius: Double { switch model.seen.ring.size { case .small: 90; case .medium: 104; case .large: 114 } }
 
+    /// The bubble that's named in the middle: the one whose list is open, or the one you're on.
+    private var named: Int? {
+        guard held == nil else { return nil }
+        let open = slots.indices.first { model.popup == .bubble($0) }
+        #if DEBUG
+        let on = DevWindow.pointing.bubble ?? (pointed ?? focused).flatMap { ids.firstIndex(of: $0) }
+        #else
+        let on = (pointed ?? focused).flatMap { ids.firstIndex(of: $0) }
+        #endif
+        return (open ?? on).flatMap { slots.indices.contains($0) && slots[$0] != nil ? $0 : nil }
+    }
+
     var body: some View {
+        let named = named
         let layout = RingLayout(count: slots.count, radius: radius), outer = (radius + Self.bubble / 2 + 7) * 2
         let from = held.flatMap { ids.firstIndex(of: $0.id) }, over = held.flatMap { h in from.flatMap { layout.over(h.hand, from: $0) } }
         ZStack {
             Circle().strokeBorder(theme.ringBand, lineWidth: Self.bubble + 14).frame(width: outer, height: outer).animation(calm ? nil : .easeOut(duration: 0.22), value: radius)
-            Text("Drag to swap").font(.window12).foregroundStyle(theme.softText).accessibilityHidden(true)
+            Group {
+                if let named, let slot = slots[named] {
+                    RingMiddleName(text: RingWords.name(slot), radius: radius, ink: theme.text, softInk: theme.softText, size: 13)
+                } else {
+                    Text("Drag to swap").font(.window12).foregroundStyle(theme.softText)
+                }
+            }
+            .transition(.opacity)
+            .accessibilityHidden(true)
             ForEach(Array(zip(ids, slots.indices)), id: \.0) { id, i in
                 let isHeld = held?.id == id, makesRoom = over == i
                 let at = isHeld ? held!.hand : layout.place(makesRoom ? from! : i)
                 bubble(id, i, isHeld: isHeld, layout: layout)
-                    .background(alignment: .center) { name(i, in: layout).opacity(isHeld || makesRoom ? 0 : 1) }
+                    .onHover { on in if on { pointed = id } else if pointed == id { pointed = nil } }
+                    .scaleEffect(named == i && !calm ? RingGeometry.grown : 1)
+                    .background(alignment: .center) { name(i, in: layout).opacity(isHeld || makesRoom || named == i || named != nil && layout.side(i) == .inside ? 0 : 1).allowsHitTesting(false) }
                     .offset(x: at.x, y: at.y)
                     .animation(calm ? nil : .smooth(duration: 0.30), value: Spot(index: i, count: slots.count, makesRoom: makesRoom, isHeld: isHeld))
                     .animation(calm ? nil : .easeOut(duration: 0.22), value: radius)
-                    .zIndex(isHeld ? 1 : 0)
+                    .zIndex(isHeld ? 2 : named == i ? 1 : 0)
                     .transition(.opacity)
             }
         }
         .frame(width: WindowSize.columnWidth, height: outer)
         .animation(calm ? nil : .easeOut(duration: 0.22), value: radius)
+        .animation(calm ? nil : .snappy(duration: 0.14), value: named)
         .onChange(of: slots) { old, new in follow(old, new) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("The ring, \(slots.count) bubbles")
@@ -83,8 +112,8 @@ struct RingPicture: View {
     @ViewBuilder
     private func name(_ i: Int, in layout: RingLayout) -> some View {
         if let slot = slots[i] {
-            let isOpen = model.popup == .bubble(i), far = Self.bubble / 2 + 8
-            let text = Text(RingWords.name(slot)).font(.system(size: 13, weight: isOpen ? .semibold : .medium)).foregroundStyle(theme.text).lineLimit(1).accessibilityHidden(true)
+            let far = Self.bubble / 2 + 8
+            let text = Text(RingWords.name(slot)).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text).lineLimit(1).accessibilityHidden(true)
             // As wide as the page has room for.
             let room = WindowSize.columnWidth / 2 - abs(layout.place(i).x) - far
             switch layout.side(i) {
