@@ -21,9 +21,12 @@ struct HomeState: View {
                     WindowHair(inset: 48)
                     row(.inputMonitoring, "Input Monitoring", "To tell which mouse you’re using")
                 }
-                HStack(spacing: 10) {
-                    Text("Glyo not in the list?").font(.window13).foregroundStyle(theme.softText)
-                    PushButton(title: "Show Glyo in Finder", action: model.app.showInFinder)
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 10) {
+                        Text("Glyo not in the list?").font(.window13).foregroundStyle(theme.softText)
+                        PushButton(title: "Show Glyo in Finder", action: model.app.showInFinder)
+                    }
+                    Text("Click + in that list, or drag Glyo into it.").font(.window13).foregroundStyle(theme.softText)
                 }
             }
         case .steppedAside:
