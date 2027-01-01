@@ -16,7 +16,7 @@ struct AboutMouse: View {
                     .overlay(alignment: .trailing) { Image(systemName: "pencil").font(.system(size: 12)).foregroundStyle(theme.softText).padding(.trailing, 10).accessibilityHidden(true) }
                     .accessibilityLabel("Its name in Glyo")
                 HStack {
-                    Text(mouse.isOnline ? connection(mouse.connection) : "Asleep, or not in reach")
+                    Text(mouse.isOnline ? connection(mouse.connection) : "Off or asleep")
                     Spacer()
                     if let battery { Text("\(battery.text)\(battery.charging ? ", charging" : "")").monospacedDigit() }
                 }
@@ -25,10 +25,10 @@ struct AboutMouse: View {
                 .padding(.horizontal, 2)
                 WindowHair()
                 VStack(spacing: 2) {
-                    row("hand.tap", "Set up its buttons again", "If a button does nothing in Glyo") { model.closeList(); model.app.setUp(mouse.id) }
-                    // These two come with a later part. Plainly off until then.
-                    row("arrow.counterclockwise", "Put the mouse back to how it was", "Not ready here yet") {}.disabled(true)
-                    row("waveform.path.ecg", "Check this mouse", "Not ready here yet") {}.disabled(true)
+                    row("hand.tap", mouse.identification == .needsSetup ? "Set up its buttons" : "Set up its buttons again", mouse.isOnline ? "If a button does nothing in Glyo" : "Turn the mouse on first") { model.startSetup() }.disabled(!mouse.isOnline)
+                    let back = model.puttingBack
+                    row("arrow.counterclockwise", "Put the mouse back to how it was", back?.reason ?? "Its wheel and sensor, before Glyo") { model.toggle(.putBack) }.disabled(back?.change == nil)
+                    row("waveform.path.ecg", "Check this mouse", "See what it sends, and how Glyo knows it") { model.showCheck() }
                 }
                 .padding(.horizontal, -6)
             }

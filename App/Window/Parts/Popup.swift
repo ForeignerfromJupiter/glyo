@@ -36,6 +36,7 @@ struct PointingPanel: ViewModifier {
 }
 
 extension WindowModel.Popup {
+    var isAtTheName: Bool { self == .mouse || self == .putBack }
     /// It belongs to the line at the bottom, which is as wide as the window.
     var isAtTheBottom: Bool { [.addPlace, .morePlaces, .whichMice, .placeMenu, .forget].contains(self) }
 }
@@ -56,8 +57,8 @@ struct PopupOverlay: View {
                 let fitsBelow = frame.maxY + 9 + tall <= bottom, fitsAbove = frame.minY - 9 - tall >= top
                 // A bubble in the middle has too little room on both sides: then it stands as low as it can.
                 let isBelow = fitsBelow || !fitsAbove, y = fitsBelow ? frame.maxY + 9 : bottom - tall
-                let left = popup == .mouse ? frame.minX : popup.isAtTheBottom ? 14 : WindowSize.column - 20
-                let x = min(max(popup == .mouse ? left : popup.isAtTheBottom ? frame.minX - 8 : frame.midX - width / 2, left), WindowSize.window.width - width - 14)
+                let left = popup.isAtTheName ? frame.minX : popup.isAtTheBottom ? 14 : WindowSize.column - 20
+                let x = min(max(popup.isAtTheName ? left : popup.isAtTheBottom ? frame.minX - 8 : frame.midX - width / 2, left), WindowSize.window.width - width - 14)
                 let tip = fitsBelow || fitsAbove ? min(max(frame.midX - x - 9, 16), width - 34) : nil
                 Group {
                     switch popup {
@@ -65,6 +66,10 @@ struct PopupOverlay: View {
                     case .howItWorks: HowItWorks()
                     case .reset: ResetRing()
                     case .mouse: AboutMouse()
+                    case .putBack:
+                        PopupQuestion(title: "Put the \(model.mouseName) back to how it was?",
+                                      text: "How its wheel turns and how fast its sensor is go back to before Glyo. Your buttons and your scrolling stay. Undo brings this back.",
+                                      yes: "Put It Back", no: "Keep It", action: model.putMouseBack, cancel: model.closeList)
                     case .forget:
                         PopupQuestion(title: "Forget what’s different \(model.scope.inPlace)?", text: "Everything works there as in every \(model.scope.per) again. Undo brings it back.",
                                       yes: "Forget It", no: "Keep It", action: model.forgetPlace, cancel: model.closeList)
@@ -87,12 +92,12 @@ struct PopupOverlay: View {
     }
 
     private static func width(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse, .forget: 340; case .addPlace, .morePlaces, .whichMice: 270; case .placeMenu: 320 }
+        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse, .putBack, .forget: 340; case .addPlace, .morePlaces, .whichMice: 270; case .placeMenu: 320 }
     }
 
     /// What it needs, to choose between above and below.
     private static func height(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .forget: 130; default: 0 }
+        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .forget, .putBack: 150; default: 0 }
     }
 }
 

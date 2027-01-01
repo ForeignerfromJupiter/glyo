@@ -38,10 +38,10 @@ struct WindowView: View {
                     .animation(calm ? .easeOut(duration: 0.18) : model.isHome ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: model.isHome)
                     .allowsHitTesting(model.isHome)
                     .accessibilityHidden(!model.isHome)
-                if model.page.isRing || model.part != nil {
+                if model.page.standsAlone || model.part != nil {
                     PageHolder(part: model.part)
                         // Another button for the ring moves the mouse, not its page.
-                        .id("\(model.page.isRing ? "" : model.part?.kind.rawValue ?? "") \(model.page)")
+                        .id("\(model.page.standsAlone ? "" : model.part?.kind.rawValue ?? "") \(model.page)")
                         .transition(PageMove(from: calm ? 0 : model.slide, delay: calm ? 0 : model.slideDelay))
                     PointedName(geometry: geometry)
                     NextControl(geometry: geometry)
@@ -81,7 +81,7 @@ struct WindowView: View {
 
     private func scene(_ geometry: MouseGeometry, _ theme: WindowTheme) -> MouseStage.Scene {
         MouseStage.Scene(
-            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(theme.dark)", open: model.open, isAside: model.page.isRing && model.open == nil,
+            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(theme.dark)", open: model.open, isAside: model.page.standsAlone && model.open == nil,
             filled: Set(geometry.parts.filter { model.summary($0).isFilled }.map(\.kind)),
             next: model.restingOn, pressed: model.pressedParts,
             numbered: Set((geometry.part(.sideButtons)?.buttons ?? []).filter { button in
@@ -176,6 +176,11 @@ struct PageHolder: View {
             case let .ringApps(place): RingAppsPage(place: place)
             case let .ringJobs(place, group): RingJobsPage(place: place, group: group)
             case let .ringFills(i): RingFillsPage(slot: i)
+            case .check: CheckPage()
+            case .numbers: NumbersPage()
+            case .record: RecordPage()
+            case .setup: SetupPage()
+            case .shapes: ShapesPage()
             case .part: if let part { first(part) }
             }
         }

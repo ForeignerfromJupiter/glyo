@@ -42,11 +42,15 @@ final class WindowController: NSObject, NSWindowDelegate {
         isOpen = true
         let window = window ?? make()
         self.window = window
+        // Before the first picture, so it opens on the right page.
+        model.offerSetup()
         let view = NSHostingView(rootView: WindowView(model: model))
         view.sizingOptions = []
         view.safeAreaRegions = []
         window.contentView = view
         window.setContentSize(WindowSize.window)
+        // AppKit gives the first field the keyboard. Buttons that type would fill in the name of a new mouse.
+        DispatchQueue.main.async { [weak window] in if window?.firstResponder is NSText { window?.makeFirstResponder(nil) } }
         model.live.watch()
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { [weak self] event in
             // AppKit calls this on the main thread. The event itself can't cross, so only the answer does.
@@ -78,6 +82,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         model.closeList()
+        model.endSetup(decline: false)
         model.live.unwatch()
         // A closed window costs next to no memory.
         isOpen = false

@@ -42,7 +42,7 @@ let package = Package(
             dependencies: ["GlyoModel", "GlyoRTSupport", "ScrollEngine", "ActionEngine", "GestureEmulation"]
         ),
         // What the main window says and where it draws it: plain values, no views.
-        .target(name: "WindowLogic", dependencies: ["GlyoModel", "DeviceDatabase", "DeviceKit", "Profiles"]),
+        .target(name: "WindowLogic", dependencies: ["GlyoModel", "DeviceDatabase", "DeviceKit", "HIDPP", "Profiles"]),
 
         .testTarget(name: "GlyoModelTests", dependencies: ["GlyoModel"]),
         .testTarget(name: "HIDPPTests", dependencies: ["HIDPP"]),

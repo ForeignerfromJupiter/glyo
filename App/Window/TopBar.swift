@@ -37,12 +37,12 @@ struct TopBar: View {
                 Button { if isPicked { model.toggle(.mouse) } else { model.pick(device: mouse.id) } } label: {
                     MouseTab(name: model.store.displayName(mouse), battery: line?.battery, isPicked: isPicked,
                              isOff: MouseSwitch(devices: model.devices, store: model.store).offNow.contains(mouse.id),
-                             isAway: !mouse.isOnline, isTight: list.count > 2, isOpen: isPicked && model.popup == .mouse)
+                             isAway: !mouse.isOnline, isTight: list.count > 2, isOpen: isPicked && model.popup == .mouse, isNew: mouse.identification == .needsSetup)
                 }
                 .buttonStyle(Pressable(isPicked ? .quiet : .row, radius: 18))
                 .accessibilityAddTraits(isPicked ? .isSelected : [])
                 .accessibilityHint(isPicked ? "Its name and its buttons" : "Shows this mouse")
-                .anchorPreference(key: PopupFrameKey.self, value: .bounds) { isPicked && model.popup == .mouse ? $0 : nil }
+                .anchorPreference(key: PopupFrameKey.self, value: .bounds) { isPicked && model.popup?.isAtTheName == true ? $0 : nil }
             }
         }
     }
@@ -190,7 +190,7 @@ private struct MouseTab: View {
     @Environment(\.windowTheme) private var theme
     let name: String
     let battery: DeviceLine.Battery?
-    let isPicked: Bool, isOff: Bool, isAway: Bool, isTight: Bool, isOpen: Bool
+    let isPicked: Bool, isOff: Bool, isAway: Bool, isTight: Bool, isOpen: Bool, isNew: Bool
 
     var body: some View {
         HStack(spacing: 9) {
@@ -203,7 +203,7 @@ private struct MouseTab: View {
             if isOff {
                 Text("Glyo is off").font(.window12).foregroundStyle(theme.softText)
             } else if isAway {
-                Text("Asleep").font(.window12).foregroundStyle(theme.softText)
+                Text("Off or asleep").font(.window12).foregroundStyle(theme.softText)
             } else if let battery {
                 if battery.isLow { Text("Battery low").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.warning) }
                 HStack(spacing: 4) {
@@ -218,6 +218,7 @@ private struct MouseTab: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Battery \(battery.text)\(battery.charging ? ", charging" : "")")
             }
+            if isNew, !isOff { Text("New").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text) }
             if isPicked { Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.softText).padding(.leading, -2) }
         }
         .fixedSize()

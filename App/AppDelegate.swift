@@ -6,6 +6,7 @@ import GlyoModel
 import InputCore
 import os
 import Profiles
+import WindowLogic
 
 /// Why Glyo is currently out of the event path, if it is.
 enum PauseReason: Equatable {
@@ -107,7 +108,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         },
         extendPause: { [weak self] in self?.extendPause(minutes: 15) },
         resume: { [weak self] in self?.resume() },
-        setUp: { [weak self] in self?.openSetup(deviceID: $0) })))
+        beginSetup: { [weak self] in self?.beginSetup(deviceID: $0) },
+        endSetup: { [weak self] in self?.endSetup(decline: $0) },
+        recorder: referenceRecorder,
+        aboutThisMac: { [weak self] in
+            guard let self else { return "" }
+            return Feedback.aboutThisMac(devices: self.devices, optionsPlusRunning: self.optionsDetector.isRunning)
+        },
+        giveFeedback: { [weak self] in self?.showFeedback($0) })))
     #endif
     private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,
@@ -128,7 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var setupWindow: WindowPresenter<SetupWizardView>?
     private var setupDeviceID: String?
     private var setupOffered: Set<String> = []
-    private var learning: Bool { setupWindow != nil }
+    private var learning: Bool { setupWindow != nil || setupInWindow != nil }
+    /// The same, on a page of the main window.
+    private var setupInWindow: SetupModel?
     private var terminationSource: DispatchSourceSignal?
 
     var status: GlyoStatus {
@@ -461,6 +471,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupDeviceID = deviceID
         applySettings()   // out of the way while learning
         presenter.show()
+    }
+
+    /// Setup on a page of the main window. The same steps and the same file as the wizard.
+    private func beginSetup(deviceID: String) -> SetupModel? {
+        guard let device = devices.devices.first(where: { $0.id == deviceID }) else { return nil }
+        setupWindow?.close()
+        endSetup(decline: false)
+        let model = SetupModel(device: device, templates: devices.database.templates.map(SetupWords.inOrder), userDirectory: AppPaths.devices)
+        model.beginsAtOnce = true
+        model.onFinish = { [weak self] entry in
+            guard let self, entry != nil else { return }
+            self.reloadDatabase()
+            self.settings.settings.setupDeclined.remove(deviceID)
+            self.endSetup(decline: false)
+        }
+        setupInWindow = model
+        applySettings()   // out of the way while learning
+        #if DEBUG
+        // A script's mouse isn't there to listen to.
+        if DevWindow.script == nil { model.start() }
+        #else
+        model.start()
+        #endif
+        model.beginConfirming()
+        return model
+    }
+
+    /// - Parameter decline: "Do This Later": it doesn't open by itself for this mouse again.
+    private func endSetup(decline: Bool) {
+        guard let model = setupInWindow else { return }
+        model.stop()
+        setupInWindow = nil
+        if decline, model.device.identification == .needsSetup { settings.settings.setupDeclined.insert(model.device.id) }
+        applySettings()   // back in the event path
     }
 
     private func reloadDatabase() {

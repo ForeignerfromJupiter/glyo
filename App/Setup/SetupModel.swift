@@ -65,7 +65,42 @@ final class SetupModel {
             ? "productivity" : TemplateGuess.guess(buttonCount: report.buttonCount, keyboardInterface: report.hasKeyboardInterface)
         guessed = guess
         if step == .template { chosen = guess }
+        // Already asking for the first button: start over with the better shape.
+        if beginsAtOnce, step == .confirm, chosen != guess, flow?.results.isEmpty == true {
+            chosen = guess
+            beginConfirming()
+        }
     }
+
+    /// In the main window there's no step for picking a shape: it begins with the guess, and another shape is one click away.
+    @ObservationIgnored var beginsAtOnce = false
+
+    /// "It Has Another Shape".
+    func choose(shape: String) {
+        chosen = shape
+        beginConfirming()
+    }
+
+    /// "It Has More Buttons": the next bigger shape, with everything learned so far. False: there is none.
+    var biggerShape: DeviceEntry? {
+        guard let flow, !flow.freeLearn else { return nil }
+        let count = { (t: DeviceEntry) in (t.controls ?? []).count { $0.kind == .button } }
+        return templates.filter { count($0) > count(flow.template) }.min { count($0) < count($1) }
+    }
+
+    func takeBiggerShape() {
+        guard let bigger = biggerShape, var flow else { return }
+        flow.switchTemplate(to: bigger)
+        for id in hidppHandledIDs { flow.markHandledElsewhere(id) }
+        self.flow = flow
+        chosen = bigger.id
+        suggestion = nil
+        promptStarted = Date()
+    }
+
+    #if DEBUG
+    func pretend(_ input: LearnedInput) { receive(input) }
+    #endif
 
     // MARK: Steps
 

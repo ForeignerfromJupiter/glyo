@@ -8,7 +8,16 @@ struct BottomStrip: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if model.mice.isEmpty {
+            if let setup = model.setup {
+                hint("Buttons do nothing else while you do this")
+                Spacer(minLength: 0)
+                PushButton(title: "Do This Later", height: 32) { model.endSetup(decline: true) }
+                PushButton(title: "Done", isMain: true, height: 32, action: model.finishSetup).disabled(setup.flow?.freeLearn == true ? setup.flow?.prompts.isEmpty != false : setup.flow?.isComplete != true)
+            } else if [.check, .numbers, .record].contains(model.page) {
+                only(.thisMouse, everywhere: false)
+                Spacer(minLength: 0)
+                hint("Nothing here is sent")
+            } else if model.mice.isEmpty {
                 hint(alone ?? "")
                 Spacer(minLength: 0)
                 hint("Trackpads and Apple mice already scroll well, so Glyo doesn’t touch them")
@@ -63,12 +72,12 @@ struct BottomStrip: View {
         }
     }
 
-    private func only(_ place: WindowPlace) -> some View {
+    private func only(_ place: WindowPlace, everywhere: Bool = true) -> some View {
         HStack(spacing: 8) {
             hint("Works on").padding(.trailing, 4)
             HStack(spacing: 7) {
                 Image(systemName: place == .everyMouse ? "globe" : "computermouse.fill").font(.system(size: 13)).foregroundStyle(theme.softText)
-                Text(place == .everyMouse ? "Every mouse, in every app" : "Only the \(model.mouseName), in every app").font(.window13Bold).foregroundStyle(theme.text).lineLimit(1)
+                Text(place == .everyMouse ? "Every mouse, in every app" : "Only the \(model.mouseName)\(everywhere ? ", in every app" : "")").font(.window13Bold).foregroundStyle(theme.text).lineLimit(1)
             }
             .padding(.horizontal, 12)
             .frame(height: 34)

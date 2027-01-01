@@ -36,6 +36,8 @@ enum DevWindow {
     static func run(_ app: AppDelegate, controller: WindowController) {
         self.app = app
         self.controller = controller
+        // The pointer of whoever works on this Mac isn't over a window that's behind theirs.
+        if script != nil { controller.model.takesPresses = { true } }
         guard let script else { controller.show(); return }
         if isReal, !app.isInSafeMode { say("real mice only in safe mode"); NSApp.terminate(nil); return }
         if !isReal { app.resume() }   // a script never starts the event path, so "paused by safe mode" would only hide what's being tried
@@ -91,13 +93,21 @@ enum DevWindow {
         case "only": if let d = controller.model.device { controller.model.pick(.mouse(d.id, name: app.settings.displayName(d))) }
         case "places": app.settings.settings.profiles = places(Int(number()))
         case "popup":
-            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse]
+            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse, "putback": .putBack]
             if let popup = all[word()] { controller.model.toggle(popup) }
         case "type":
             // Into the field of this window that has the cursor, in place of what's there.
             let text = word().replacingOccurrences(of: "_", with: " ")
             if let field = window?.firstResponder as? NSTextView { field.selectAll(nil); field.insertText(text, replacementRange: field.selectedRange()) } else { say("no field to type in") }
         case "ring": controller.model.showRing()
+        case "check": controller.model.showCheck()
+        case "setup": controller.model.startSetup()
+        case "offer": controller.model.offerSetup()
+        case "show":
+            let pages: [String: WindowModel.Page] = ["numbers": .numbers, "record": .record, "shapes": .shapes, "more": .wheelMore]
+            if let page = pages[word()] { controller.model.show(page) }
+        case "turn": controller.model.turned(word() == "right" ? .right : .down, steps: Int(number()))
+        case "learn": controller.model.setup?.pretend(Int(words.first ?? "").map { _ in .button(Int(number())) } ?? (word() == "sideways" ? .wheelHorizontal : .wheelVertical))
         case "bubble": controller.model.toggle(.bubble(Int(number())))
         case "press": controller.model.pressed(Int(number()))
         case "search": controller.model.search = word().replacingOccurrences(of: "_", with: " ")
@@ -264,6 +274,9 @@ enum DevWindow {
                 state.battery = .init(percent: 50, level: nil, charging: false)
                 state.wheel = .init(freeSpinning: false, autoDisengage: 16, autoDisengageDefault: 16)
                 state.dpi = .init(current: 1000, defaultValue: 1000, choices: Array(stride(from: 200, through: 8000, by: 50)))
+                state.hasBackup = true
+                state.controls = [.init(cid: 0xC3, divertable: true, rawXY: true, diverted: true)]
+                state.thumbWheelDiverted = true
                 state.hiRes = .init(enabled: false, multiplier: 15)
                 return (DeviceMonitor.demoMouse(id: "mx", name: "MX Master 3S", entry: database.entries.first { $0.id == "logitech-mx-master-3s" },
                                                 features: [.reprogControlsV4, .smartShiftEnhanced, .hiResWheel, .thumbWheel, .adjustableDPI], sender: sender), state)

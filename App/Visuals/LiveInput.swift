@@ -27,6 +27,9 @@ final class LiveInput {
     /// The last physical button pressed, so a view can jump to its settings.
     private(set) var lastPressed: (button: Int, at: Date)?
 
+    /// The wheel or the thumb wheel moved, and how many steps. For "Check this mouse".
+    private(set) var lastTurn: (way: WheelDirection, steps: Int, at: Date)?
+
     @ObservationIgnored private let shared: RTShared
     @ObservationIgnored private var timer: Timer?
     private var watchers = 0
@@ -56,6 +59,11 @@ final class LiveInput {
             MainActor.assumeIsolated { self?.poll() }
         }
     }
+
+    #if DEBUG
+    func pretend(press button: Int) { lastPressed = (button, Date()) }
+    func pretend(turn way: WheelDirection, steps: Int) { lastTurn = (way, steps, Date()) }
+    #endif
 
     func unwatch() {
         watchers = max(0, watchers - 1)
@@ -117,6 +125,7 @@ final class LiveInput {
         for i in 0..<4 where wheel[i] != lastWheel[i] {
             let ticks = Int(wheel[i] &- lastWheel[i])
             wheelPulse = directions[i]
+            lastTurn = (directions[i], ticks, now)
             pulseClearAt = now.addingTimeInterval(0.25)
             let name = i < 2 ? "Wheel" : "Thumb wheel / tilt"
             let way = ["up", "down", "left", "right"][i]

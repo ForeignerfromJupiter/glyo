@@ -16,6 +16,8 @@ public struct SettingChange: Equatable, Sendable {
         case pointer(String, DevicePointer)
         case ring(ActionRingConfig)
         case name(String, String?)
+        /// Everything a mouse keeps inside itself. Nil: as it came.
+        case logitech(String, LogitechSettings?)
         /// An app, display or mouse with changes of its own, whole, and its place in the list. Nil: there is none.
         case profile(UUID, Profile?, at: Int)
     }
@@ -99,7 +101,7 @@ public struct SettingChange: Equatable, Sendable {
     /// The mouse this change belongs to, if it's only for one.
     public var deviceID: String? {
         switch before {
-        case let .device(id, _), let .pointer(id, _), let .name(id, _): id
+        case let .device(id, _), let .pointer(id, _), let .name(id, _), let .logitech(id, _): id
         default: nil
         }
     }
@@ -128,6 +130,10 @@ public struct SettingChange: Equatable, Sendable {
             var device = s.deviceSettings(for: id)
             device.nickname = v
             s.devices[id] = device == .default ? nil : device
+        case let .logitech(id, v):
+            var device = s.deviceSettings(for: id)
+            device.logitech = v
+            s.devices[id] = device == .default ? nil : device
         case let .profile(id, v, at):
             if let i = s.profiles.firstIndex(where: { $0.id == id }) {
                 if let v { s.profiles[i] = v } else { s.profiles.remove(at: i) }
@@ -151,6 +157,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .pointer(id, v): DevicePointer(s.deviceSettings(for: id)) == v
         case let .ring(v): s.ring == v
         case let .name(id, v): s.deviceSettings(for: id).nickname == v
+        case let .logitech(id, v): s.devices[id]?.logitech == v
         case let .profile(id, v, _): s.profiles.first { $0.id == id } == v
         }
     }

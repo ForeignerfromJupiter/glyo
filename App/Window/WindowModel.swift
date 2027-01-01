@@ -38,6 +38,10 @@ final class WindowModel {
         case ringJobs(RingWords.Place, JobGroup?)
         /// What a bubble fills itself with.
         case ringFills(Int)
+        /// About the mouse itself: what it sends and what Glyo knows.
+        case check, numbers, record
+        /// Press each button once, and the shapes to pick from.
+        case setup, shapes
 
         var isRing: Bool {
             switch self {
@@ -45,10 +49,18 @@ final class WindowModel {
             default: false
             }
         }
+
+        /// It isn't the page of one part, so there's no Next. What's lit on the mouse follows from the page.
+        var standsAlone: Bool {
+            switch self {
+            case .check, .numbers, .record, .setup, .shapes: true
+            default: isRing
+            }
+        }
     }
 
     /// What floats over the page of the ring, and under the name of a mouse.
-    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, addPlace, morePlaces, whichMice, placeMenu, forget }
+    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, putBack, addPlace, morePlaces, whichMice, placeMenu, forget }
 
     /// A pause, as the top of the window says it.
     struct Pause: Equatable {
@@ -72,8 +84,12 @@ final class WindowModel {
         /// 15 minutes longer.
         var extendPause: () -> Void
         var resume: () -> Void
-        /// Press its buttons one after the other, so Glyo knows them.
-        var setUp: (_ deviceID: String) -> Void
+        /// Press its buttons one after the other, so Glyo knows them. While that goes on, no button does its job.
+        var beginSetup: (_ deviceID: String) -> SetupModel?
+        var endSetup: (_ decline: Bool) -> Void
+        var recorder: ReferenceRecorder
+        var aboutThisMac: () -> String
+        var giveFeedback: (Feedback.Kind) -> Void
     }
 
     @ObservationIgnored let store: SettingsStore
@@ -91,16 +107,29 @@ final class WindowModel {
     /// The part you went to.
     private var zoomed: MousePart.Kind?
     /// The part you're close to. Nil: the whole mouse. On the pages of the ring it's the button that opens it.
-    var open: MousePart.Kind? { page.isRing ? ringWords.openerPart?.kind : zoomed }
+    var open: MousePart.Kind? {
+        switch page {
+        case .check, .numbers, .record: checkedPart.flatMap { geometry?.part($0)?.kind }
+        case .setup: setup?.flow?.current.flatMap { SetupWords.part(for: $0.id, in: geometry?.parts ?? []) }
+        case .shapes: nil
+        default: page.isRing ? ringWords.openerPart?.kind : zoomed
+        }
+    }
     /// The whole mouse with its names.
-    var isHome: Bool { zoomed == nil && !page.isRing }
+    var isHome: Bool { zoomed == nil && !page.standsAlone }
     /// Which of its pages. Every part starts with its own first page.
     private(set) var page = Page.part
-    var isDeeper: Bool { page != .part && page != .ring }
+    var isDeeper: Bool { parent(of: page) != nil }
     /// Where the new page comes from, in points. Set before the page changes.
     private(set) var slide = 24.0
     /// The page follows the camera from the whole mouse a little later.
     private(set) var slideDelay = 0.0
+    /// What the mouse sent, on "Check this mouse", and the part it came from.
+    private(set) var checkFeed = CheckFeed()
+    private var checkedPart: MousePart.Kind?
+    private(set) var setup: SetupModel?
+    /// Mice whose setup opened by itself already.
+    @ObservationIgnored var offered: Set<String> = []
     /// The word whose list is open.
     private(set) var openWord: WindowWord?
     private(set) var popup: Popup?
@@ -174,7 +203,15 @@ final class WindowModel {
     }
 
     /// Worked out once per mouse, and again when Glyo learns more about it.
-    var geometry: MouseGeometry? { device.map(geometry(of:)) }
+    var geometry: MouseGeometry? {
+        device.map { device in
+            // While a new mouse is learned, it looks like the shape that's picked.
+            guard let setup, setup.device.id == device.id else { return geometry(of: device) }
+            var drawn = device
+            drawn.entry = setup.flow?.freeLearn == true ? nil : setup.flow?.template
+            return geometry(of: drawn)
+        }
+    }
 
     func geometry(of device: PointingDevice) -> MouseGeometry {
         let made = MadeFrom(device)
@@ -236,7 +273,7 @@ final class WindowModel {
 
     func neighbour(_ way: Int) -> MousePart? {
         // The ring has no place in the row of parts.
-        guard let geometry, let open = zoomed, !page.isRing else { return nil }
+        guard let geometry, let open = zoomed, !page.standsAlone else { return nil }
         return way > 0 ? MouseParts.next(after: open, in: geometry.parts) : MouseParts.previous(before: open, in: geometry.parts)
     }
 
@@ -272,10 +309,68 @@ final class WindowModel {
     }
 
     private func set(_ to: Page) {
+        if setup != nil, to != .setup, to != .shapes { endSetup(decline: false) }
         page = to
         search = ""
         restingMove = nil
         ringNote = nil
+    }
+
+    // MARK: About the mouse itself
+
+    func showCheck() {
+        checkFeed = CheckFeed()
+        checkedPart = nil
+        standAlone(.check)
+    }
+
+    func openSetup(_ new: SetupModel) {
+        setup = new
+        standAlone(.setup)
+    }
+
+    /// "Do This Later", or the window closes.
+    func endSetup(decline: Bool) {
+        guard setup != nil else { return }
+        setup = nil
+        app.endSetup(decline)
+        if page == .setup || page == .shapes { goHome() }
+    }
+
+    private func standAlone(_ to: Page) {
+        closeList()
+        slide = 24
+        slideDelay = isHome ? 0.1 : 0
+        changedWord = nil
+        withPage { zoomed = nil; set(to) }
+    }
+
+    func turned(_ way: LiveInput.WheelDirection, steps: Int) {
+        guard page == .check, takesPresses() else { return }
+        checkFeed.turn(way == .up ? .up : way == .down ? .down : way == .left ? .left : .right, steps: steps, at: Date())
+        checkedPart = way == .up || way == .down ? .wheel : .thumbWheel
+    }
+
+    func noticed(_ text: String) { checkFeed.say(text, at: Date()) }
+
+    private func check(_ button: Int) {
+        let row = button > 1 ? buttonWords.rows(button).first : nil
+        let does = row.map { $0.what == "Nothing" ? "does nothing" : $0.byGlyo && $0.action != .actionRing ? $0.what : $0.what.prefix(1).lowercased() + $0.what.dropFirst() }
+        checkFeed.press(button, does: does, at: Date())
+        if let part = MouseParts.part(forButton: button, in: geometry?.parts ?? [])?.kind { if checkedPart == part { pulses += 1 } else { checkedPart = part } }
+    }
+
+    /// Nil: there's nothing to put back, and the row says why.
+    var puttingBack: PutBack? {
+        device.map { PutBack.make(store.settings, deviceID: $0.id, name: mouseName, state: devices.logitech[$0.id], isOnline: $0.isOnline, mayWrite: app.mayWriteToMouse()) }
+    }
+
+    func putMouseBack() {
+        closeList()
+        guard let device, let change = puttingBack?.change else { return }
+        make(change)
+        // After the settings, so nothing of Glyo's is written again.
+        devices.restoreLogitechDefaults(deviceID: device.id)
     }
 
     func back() { if let to = parent(of: page) { show(to) } }
@@ -288,7 +383,9 @@ final class WindowModel {
 
     func parent(of page: Page) -> Page? {
         switch page {
-        case .part, .ring: nil
+        case .part, .ring, .check, .setup: nil
+        case .numbers, .record: .check
+        case .shapes: .setup
         case .ringGroup, .ringFills: .ring
         case let .ringJobs(place, .some): .ringJobs(place, nil)
         case let .ringJobs(place, nil), let .ringApps(place): place.inside == nil ? .ring : .ringGroup(place.slot)
@@ -322,11 +419,14 @@ final class WindowModel {
         // A page for one button only makes sense on the mouse that has it. The ring is the same for all of them.
         if page != .wheelMore || open != .wheel, !page.isRing { set(.part) }
         pickedButton = nil
+        offerSetup()
     }
 
     /// The mouse that was shown is gone: another one stands there, and it may not have this part.
     func devicesChanged() {
+        if let setup, setup.device.id != device?.id { endSetup(decline: false) }
         if let zoomed, geometry?.part(zoomed) == nil { goHome() }
+        offerSetup()
     }
 
     private func withPage(_ change: () -> Void) {
@@ -337,6 +437,8 @@ final class WindowModel {
     // MARK: A press on the real mouse
 
     func pressed(_ button: Int) {
+        if page == .check { check(button); return }
+        if page.standsAlone, !page.isRing { return }
         guard let geometry, let part = MouseParts.part(forButton: button, in: geometry.parts) else { return }
         // While something is being picked only the part lights up, so nobody loses their place.
         guard !hasList, !isPicking else { if open == part.kind { pulses += 1 }; return }
@@ -357,7 +459,7 @@ final class WindowModel {
         case .pick, .moves, .scroll, .partner, .turnThumb: true
         // A press would open the ring here. That's what Try It is for.
         case .ring, .ringGroup, .ringApps, .ringJobs, .ringFills: true
-        case .part, .wheelMore, .button: false
+        case .part, .wheelMore, .button, .check, .numbers, .record, .setup, .shapes: false
         }
     }
 
@@ -564,7 +666,7 @@ final class WindowModel {
 
     /// Where the last thing you touched works, for the bottom line.
     var place: WindowPlace? {
-        if open == .pointer { return .thisMouse }
+        if open == .pointer, !page.standsAlone { return .thisMouse }
         let place = (openWord ?? (visibleChange == nil ? nil : changedWord))?.place
         return place == .everyApp ? nil : place
     }
