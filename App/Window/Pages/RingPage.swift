@@ -71,7 +71,7 @@ struct RingGroupPage: View {
                 if let size = words.groupSize { SentenceView(sentence: size) }
             }
             .onAppear { name = group.name }
-            .onChange(of: name) { _, new in model.drag(model.ringWords.naming(new, at: slot)) }
+            .onChange(of: name) { _, new in model.drag(model.ringWords.naming(new, at: slot), of: .groupName(slot)) }
             // Undo, or a change in another place. An emptied field stays empty while you type.
             .onChange(of: group.name) { _, new in
                 if !name.trimmingCharacters(in: .whitespaces).isEmpty, name.trimmingCharacters(in: .whitespaces) != new { name = new }

@@ -227,7 +227,7 @@ extension WindowModel {
         }
         func way(_ title: String, _ page: Page, _ kind: MousePart.Kind) -> Way { Way(title: title) { self.open(page, of: kind) } }
         func job(_ page: (Int) -> Page) -> Way? { someButton.map { way(PartSummary.title(of: $0.part), page($0.number), $0.part.kind) } }
-        func trying(_ kind: TryKind) -> Way { Way(title: "Try it") { self.tryKind = kind; self.open(.tryPage, of: .wheel) } }
+        func trying(_ kind: TryKind) -> Way { Way(title: "Try it") { self.open(.tryPage, of: .wheel); self.tryOut(kind) } }
         switch finding.goal {
         case let .part(kind): return geometry?.part(kind).map { way(kind == .wheel ? "Wheel" : PartSummary.title(of: $0), .part, kind) }
         case .wheelMore: return way("More about the wheel", .wheelMore, .wheel)

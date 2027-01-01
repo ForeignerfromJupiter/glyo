@@ -321,7 +321,7 @@ public struct RingWords: PageWords, Equatable, Sendable {
         return change(text) { $0.slots[place.slot] = new }
     }
 
-    /// What it did goes in first, so nothing is lost.
+    /// The action it had goes in first. One that filled itself starts empty.
     public func holdingMore(at i: Int) -> SettingChange? {
         guard ring.slots.indices.contains(i), ring.slots[i]?.group == nil else { return nil }
         return setting(.group(RingGroup(slots: [ring.slots[i]?.action])), at: Place(i))

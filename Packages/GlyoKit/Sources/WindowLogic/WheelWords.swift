@@ -376,8 +376,6 @@ public struct WheelWords: PageWords, Equatable, Sendable {
 
     // MARK: The sliders in the list about turning
 
-    public static let forceRange = 1.0...100.0
-
     /// How hard a flick has to be, while the wheel spins free on one. Nil: the slider isn't there.
     public var flickForce: Int? {
         guard let wheel, turnMode == .smartShift else { return nil }

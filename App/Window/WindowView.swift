@@ -75,6 +75,8 @@ struct WindowView: View {
             if let button = model.live.lastPressed?.button, model.takesPresses() { model.pressed(button) }
         }
         .onChange(of: model.mice.map(\.id)) { model.devicesChanged() }
+        // The same mice, but the one you see fell asleep and another one stands there.
+        .onChange(of: model.device?.id) { model.devicesChanged() }
     }
 
     private var arrows: MouseStage.Arrows? {

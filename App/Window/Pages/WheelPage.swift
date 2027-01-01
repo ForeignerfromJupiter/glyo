@@ -96,7 +96,7 @@ struct SpeedSlider: View {
     var isBare = false
     var body: some View {
         WindowSlider(title: "Speed", value: "\(words.speedPercent)%", low: "Slower", high: "Faster", position: Double(words.speedPercent) / 100, isBare: isBare,
-                     change: { model.drag(model.words.settingSpeed(value($0, ScrollTuning.speedRange))) }, ended: { model.endDrag() })
+                     change: { model.drag(model.words.settingSpeed(value($0, ScrollTuning.speedRange)), of: .speed) }, ended: { model.endDrag() })
     }
 }
 
@@ -109,7 +109,7 @@ struct GlideSlider: View {
     var body: some View {
         WindowSlider(title: "Glide", value: words.glides ? "\(words.glidePercent)%" : "Off", low: low, high: high, position: Double(words.glidePercent) / 100, isBare: isBare,
                      isOn: words.glides, toggle: { model.make(model.words.switchingGlide(on: $0)) },
-                     change: { model.drag(model.words.settingGlide(value($0, ScrollTuning.glideRange))) }, ended: { model.endDrag() })
+                     change: { model.drag(model.words.settingGlide(value($0, ScrollTuning.glideRange)), of: .glide) }, ended: { model.endDrag() })
     }
 }
 
@@ -226,13 +226,14 @@ struct AnimatableHeights: VectorArithmetic {
 }
 
 private struct FlickCurve: View, Animatable {
-    var heights: AnimatableHeights
-    var split: Double
+    // SwiftUI moves these on a thread of its own, so they don't belong to the main one.
+    nonisolated var heights: AnimatableHeights
+    nonisolated var split: Double
     let line: Color, width: Double, area: [Color], soft: Color
 
     nonisolated var animatableData: AnimatablePair<AnimatableHeights, Double> {
-        get { MainActor.assumeIsolated { AnimatablePair(heights, split) } }
-        set { MainActor.assumeIsolated { heights = newValue.first; split = newValue.second } }
+        get { AnimatablePair(heights, split) }
+        set { heights = newValue.first; split = newValue.second }
     }
 
     var body: some View {

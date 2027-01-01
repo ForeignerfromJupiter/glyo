@@ -43,6 +43,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         let window = window ?? make()
         self.window = window
         // Before the first picture, so it opens on the right page.
+        model.showsMouse()
         model.offerSetup()
         let view = NSHostingView(rootView: WindowView(model: model))
         view.sizingOptions = []
@@ -82,6 +83,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         model.closeList()
+        model.endDrag()
         model.endSetup(decline: false)
         model.endTrial()
         model.live.unwatch()

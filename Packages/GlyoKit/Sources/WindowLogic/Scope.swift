@@ -18,10 +18,16 @@ public struct Scope: Equatable, Sendable {
     public let target: Target
     /// Nil for every app, and for a mouse that has nothing of its own yet.
     public let profile: Profile?
+    /// This mouse's place a moment ago, in the same drag: it's the same one when it comes back.
+    private let was: Was?
+    private struct Was: Equatable { let id: UUID, profile: Profile?, at: Int }
 
-    public init(_ settings: GlyoSettings, _ target: Target) {
+    public init(_ settings: GlyoSettings, _ target: Target) { self.init(settings, target, after: nil) }
+
+    init(_ settings: GlyoSettings, _ target: Target, after earlier: SettingChange?) {
         self.settings = settings
         self.target = target
+        if case let .profile(id, before, at)? = earlier?.before { was = Was(id: id, profile: before, at: at) } else { was = nil }
         profile = switch target {
         case .every: nil
         case let .profile(id): settings.profiles.first { $0.id == id }
@@ -148,12 +154,12 @@ public struct Scope: Equatable, Sendable {
 
     private var empty: Profile {
         guard case let .mouse(id, name) = target else { return Profile(name: "", match: .app()) }
-        return Profile(name: name, match: .device(id))
+        return was?.profile ?? Profile(id: was?.id ?? UUID(), name: name, match: .device(id))
     }
 
     /// A place for one mouse goes again when nothing is left in it, so it comes and goes with what's different.
     private func putting(_ next: Profile?, text: String) -> SettingChange {
-        let id = (profile ?? next)?.id ?? UUID(), at = settings.profiles.firstIndex { $0.id == id } ?? settings.profiles.count
+        let id = (profile ?? next)?.id ?? UUID(), at = settings.profiles.firstIndex { $0.id == id } ?? was?.at ?? settings.profiles.count
         var next = next
         if case .mouse = target, next?.changesNothing == true { next = nil }
         return SettingChange(text: text, before: .profile(id, profile, at: at), after: .profile(id, next, at: at))

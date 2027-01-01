@@ -79,7 +79,6 @@ final class WindowModel {
         var deviceLines: () -> [DeviceLine]
         /// False in safe mode or beside another mouse app: then nothing may be written to a mouse.
         var mayWriteToMouse: () -> Bool
-        var openSettings: () -> Void
         /// Opens the ring for real, without a button.
         var tryRing: (ActionRingConfig) -> Void
         /// Nil: not paused by anyone.
@@ -105,8 +104,10 @@ final class WindowModel {
     @ObservationIgnored let runtime: RuntimeStatus
     @ObservationIgnored let app: App
 
-    /// Where a change works: every app, or the place that's picked at the bottom.
-    private(set) var target = Scope.Target.every
+    /// Where a change goes, and the newest one.
+    private var edits = Edits()
+    /// Every app, or the place that's picked at the bottom.
+    var target: Scope.Target { edits.target }
     /// Something that went wrong, said once over the window.
     var problem: String?
     /// The mouse that was picked at the top. Nil: the first one.
@@ -158,7 +159,7 @@ final class WindowModel {
     var litOption: Int?
     /// The last word that was changed, so the bottom line keeps saying where that works.
     private(set) var changedWord: WindowWord?
-    private(set) var change: SettingChange?
+    var change: SettingChange? { edits.change }
     /// Right after Undo.
     private(set) var justPutBack = false
     /// The part you point at, or the one Next goes to while the pointer rests on it.
@@ -192,8 +193,8 @@ final class WindowModel {
     @ObservationIgnored private var putBackTask: Task<Void, Never>?
     @ObservationIgnored private var pressedTask: Task<Void, Never>?
     @ObservationIgnored private var chosenTask: Task<Void, Never>?
-    /// A slider that's being moved: all of it is one change.
-    @ObservationIgnored private var isDragging = false
+    /// The mouse that was in the picture last.
+    @ObservationIgnored private var shownDevice: String?
     @ObservationIgnored private var geometries: [String: (made: MadeFrom, geometry: MouseGeometry)] = [:]
 
     /// The window is in front with the pointer over it, so a press on the mouse is about this window.
@@ -468,11 +469,11 @@ final class WindowModel {
     }
 
     func pick(device id: String) {
-        guard id != device?.id else { return }
-        closeList()
+        let isNew = id != device?.id
+        // Also when it's the one you see: it stays there when it falls asleep and another one is awake.
         pickedDevice = id
-        // What's only for one mouse stays with that mouse.
-        if case .mouse = target { target = .every }
+        guard isNew else { return }
+        showsMouse()
         // Stays on the same part if this mouse has it.
         if let zoomed, geometry?.part(zoomed) == nil { withPage { self.zoomed = nil; set(.part) } }
         // A page for one button only makes sense on the mouse that has it. The ring is the same for all of them.
@@ -481,14 +482,25 @@ final class WindowModel {
         offerSetup()
     }
 
+    /// What's only for one mouse stays with that mouse, and a list that was open was about the one before.
+    func showsMouse() {
+        guard shownDevice != device?.id else { return }
+        shownDevice = device?.id
+        closeList()
+        edits.shows(mouse: shownDevice)
+    }
+
     /// The mouse that was shown is gone: another one stands there, and it may not have this part.
     func devicesChanged() {
+        showsMouse()
         if let setup, setup.device.id != device?.id { endSetup(decline: false) }
         if let zoomed, geometry?.part(zoomed) == nil { goHome() }
         offerSetup()
     }
 
     private func withPage(_ change: () -> Void) {
+        // A slider that leaves with its page never says it was let go.
+        edits.endDrag()
         // The pages bring their own timing (`PageMove`); this only makes them take part.
         withAnimation(.linear(duration: 0.4), change)
     }
@@ -536,8 +548,7 @@ final class WindowModel {
     func pick(_ to: Scope.Target) {
         closeList()
         guard to != target else { return }
-        endDrag()
-        target = to
+        edits.pick(to)
         changedWord = nil
     }
 
@@ -739,39 +750,41 @@ final class WindowModel {
 
     /// - Parameter word: the word it belongs to, so the bottom line says where it works.
     func make(_ new: SettingChange?, on word: WindowWord? = nil) {
-        guard let new = new.map(scope.placing) else { return }
+        guard let new else { return }
         putBackTask?.cancel()
         withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) {
-            new.apply(to: &store.settings)
+            edit { $0.make(new, in: &$1) }
             justPutBack = false
             changedWord = word
-            change = new
             ringNote = nil
         }
     }
 
-    /// A slider on its way. Everything from the first step on is one change.
-    func drag(_ new: SettingChange?) {
-        guard let new = new.map(scope.placing) else { return }
+    /// A slider or a name on its way. Everything from the first step on is one change.
+    func drag(_ new: SettingChange?, of handle: Edits.Handle) {
+        guard let new else { return }
         putBackTask?.cancel()
         justPutBack = false
-        new.apply(to: &store.settings)
-        change = isDragging ? change.map(new.continuing) ?? new : new
+        edit { $0.drag(new, of: handle, in: &$1) }
         changedWord = nil
-        isDragging = true
     }
 
-    func endDrag(on word: WindowWord? = nil) {
-        isDragging = false
-        if change?.isNothing == true { change = nil } else { changedWord = word }
+    func endDrag() { edits.endDrag() }
+
+    /// On copies, because the app reads this model again the moment the settings change.
+    private func edit(_ work: (inout Edits, inout GlyoSettings) -> Void) {
+        showsMouse()
+        var new = edits, settings = store.settings
+        work(&new, &settings)
+        store.settings = settings
+        edits = new
     }
 
     func undo() {
         guard let change = visibleChange else { return }
         closeList()
         withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) {
-            change.undo(in: &store.settings)
-            self.change = nil
+            edit { $0.undo(in: &$1) }
             justPutBack = true
         }
         // After the settings, so the mouse ends with its own old values.

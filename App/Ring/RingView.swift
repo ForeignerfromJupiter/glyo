@@ -102,7 +102,6 @@ struct RingView: View {
     private var theme: WindowTheme { WindowTheme(dark: look == .dark, strong: contrast == .increased) }
 
     static let bubble: CGFloat = 56
-    /// Room for the bubbles, their labels and their glow.
     /// Room for the bubbles, the chosen one's growth, its glow and its label (the glow was being clipped).
     static func diameter(for size: ActionRingConfig.Size) -> CGFloat { (CGFloat(size.radius) + bubble / 2 * 1.2 + 52) * 2 }
     /// The live ring's panel: the ring plus room for the largest fan, its glow and its labels.

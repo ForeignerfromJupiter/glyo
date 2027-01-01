@@ -98,7 +98,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, !self.optionsDetector.isRunning else { return false }
             return !self.isInSafeMode
         },
-        openSettings: { [weak self] in self?.showSettings() },
         tryRing: { [weak self] in self?.openRing($0, revealNow: true) },
         pause: { [weak self] in
             guard let self, case .paused = self.status else { return nil }
@@ -198,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.actions.performWheelLayer(layer, direction: direction)
             self?.live.noteWheelLayer(layer, direction: direction)
         }
-        // The action ring (M6): the frontmost app's ring, or the global one.
+        // The action ring (M6). A press brings its own ring; without one it's the frontmost app's (`openRing`).
         ring.perform = { [weak self] action in
             // Not public: a title can hold a web address, a file name or a script.
             self?.log.notice("Ring runs \(action.title, privacy: .private)")
@@ -731,10 +730,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: work)
     }
 
-    /// Resumes from any pause, including safe mode and stepping aside.
     /// Glyo writes nothing to a mouse then.
     var isInSafeMode: Bool { if case .safeMode = pauseReason { true } else { false } }
 
+    /// Resumes from any pause, including safe mode and stepping aside.
     func resume() {
         pauseReason = nil
         steppedAside = false
