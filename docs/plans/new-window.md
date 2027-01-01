@@ -27,28 +27,44 @@ Until then Settings stays the window that opens. The new one opens only in a deb
 
 Parts 2 to 7 each add pages; the moving, Undo and the lists stay as they are.
 
-## Where it stands (Jan 1, 2027, paused on the lead's word)
+## Where it stands (Jan 1, 2027, part 2 built)
+
+Everything on the mouse can be changed in the new window. Not tried by hand, and not with real mice.
 
 **Done**
 
 - Part 1: the opening window, moving in, the wheel's two pages, Undo (merged into `new-app`).
 - Button pages and the job picker with every trigger (`d78e829`).
 - Thumb wheel, pointer, and the button behind the wheel (`c9137f8`). The Pointer page has room for a "How it looks" row, which isn't built: it comes from `.akatsuki/app-pointer/looks.md`.
+- The Marigold colours, light and dark (`23be211`), all in `WindowTheme.swift`, and the same in the menu bar menu (`91bb5df`). The menu keeps the Mac's own glass behind it. Old Settings keeps its look.
+- The ring for one mouse or one display opens now (`a4204ee`). `AppDelegate.openRing` used to ask only for the app in front.
+- The ring's page (`b5ddf57`): what opens it, its bubbles, dragging one onto another, groups, size, Try It, Reset.
+- At the top (`4c64a07`): a pause says how long is left, with 15 minutes more and "Resume now". The name of a mouse opens its name to change, how it's connected and its setup.
 
-**Half done: the Marigold colours of the window** (the work-in-progress commit after `c9137f8`). Values from `.akatsuki/look-light/colours.md`, all in `WindowTheme.swift`.
+**Plainly off until their part comes:** search, the gear, "App or display", "Put the mouse back to how it was" and "Check this mouse".
 
-- In place, seen in light and dark on the whole mouse, the wheel and a button page: the mouse is black in both, the white sheet from x 452, lines in ink beside the mouse and orange on it, ticks, black knobs, the row of a pressed button, the dot and the name of the part you point at.
-- Built but not looked at: the other pages, an open list, the picker and its marked letters, side buttons, the red battery pill, the "!", the line for the keyboard, greyed things, Increase Contrast, Reduce Motion, paused.
-- Known fault: in light the Next button reaches a few points over the edge of the sheet.
-- Still to do: measure contrast in pictures of the running app, save the light and dark pictures in `.akatsuki/app-build/2/`, turn it into a finished commit.
+**Memory** (MB, stand-in mice, locked screen, the same steps before and after)
 
-**Next, in this order**
+| | No window | Whole mouse | Wheel | Picking a job | Closed | Open and close three times |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before (`52806cb`) | 21 | 86 | 88 | 97 | 80 | 118, and growing each time |
+| Now | 21 | 55 | 60 | 71 | 60 | 70, then 45 after about 25 s |
 
-1. Finish the colours above.
-2. The same colours in the new menu bar menu (`App/MenuBar`), a commit of its own. Old Settings keeps its look.
-3. The ring: opened from its place on the first screen, editing as drawn. First a failing test, then the fix, for the known bug: a ring set for one mouse is saved but never opens, because `AppDelegate.openRing` asks only for the app in front, not for the mouse and the display.
-4. Small gaps: the arrow in the mouse tab with more than one mouse, "Resume now" at the top while paused, and the apps under "Works in" if they come easily (otherwise with step 5 above).
-5. Checks: every test, a Release build, pictures of each page, and what holds the memory. The window used 97 to 106 MB in these runs, more than the 90 MB of part 1; the pictures of the mouse (12 MB each, up to 4 kept) and the app icons are the likely reason, not measured yet.
+What held it: the picture of the mouse twice, glows and other mice at full size, full-size app icons, and one window left behind per opening. What's left is mostly what SwiftUI and the graphics chip keep. Picking a job is still over the goal of 60.
+
+**To see for real**
+
+- Motion, and 60 pictures a second on the new pages: the screen was locked, so nothing moved.
+- A real pointer and real presses, the Tab key, and VoiceOver.
+- What's written to a real mouse, and Undo of the sensor speed.
+- A ring of one mouse, opened with that mouse's button.
+
+**Differs from the drawings**
+
+- The ring on the screen (`App/Ring/RingView.swift`) still has its old colours.
+- A ring opened in a rarer way (press twice, move, two buttons) is said in words on the ring's page and changed on the button's own page.
+
+**Next:** apps and displays ("Works in", step 5 above), then search, setup and checking a mouse, and Glyo itself.
 
 ## What it uses that's already there
 

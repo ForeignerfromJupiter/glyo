@@ -85,6 +85,10 @@ enum DevWindow {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { click([.leftMouseUp], at: to) }
             delay = 0.6
         case "key": key(word())
+        case "type":
+            // Into the field of this window that has the cursor, in place of what's there.
+            let text = word().replacingOccurrences(of: "_", with: " ")
+            if let field = window?.firstResponder as? NSTextView { field.selectAll(nil); field.insertText(text, replacementRange: field.selectedRange()) } else { say("no field to type in") }
         case "ring": controller.model.showRing()
         case "bubble": controller.model.toggle(.bubble(Int(number())))
         case "press": controller.model.pressed(Int(number()))
