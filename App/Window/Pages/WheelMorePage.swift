@@ -21,6 +21,7 @@ struct WheelMorePage: View {
                     }
                 }
             }
+            NotHere(places: words.groups.map(\.place))
         }
     }
 }
@@ -28,10 +29,12 @@ struct WheelMorePage: View {
 /// The name of a group, and where it works.
 struct GroupHeading: View {
     @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
     let title: String
     let place: WindowPlace
 
     var body: some View {
+        let isHere = place == .everyApp && !model.scope.isEvery
         let (works, icon) = switch place {
         case .everyApp: ("Every app", "square.grid.2x2")
         case .thisMouse: ("Only this mouse, in every app", "computermouse")
@@ -40,8 +43,8 @@ struct GroupHeading: View {
         HStack(spacing: 8) {
             Text(title).font(.window13Bold).foregroundStyle(theme.text)
             Rectangle().fill(theme.hair).frame(height: 1)
-            Image(systemName: icon).font(.system(size: 11.5)).foregroundStyle(theme.softText)
-            Text(works).font(.window12).foregroundStyle(theme.softText)
+            if isHere { PlaceIcon(scope: model.scope, size: 15) } else { Image(systemName: icon).font(.system(size: 11.5)).foregroundStyle(theme.softText) }
+            Text(isHere ? model.scope.onlyHere : works).font(.window12).foregroundStyle(theme.softText)
         }
         .frame(height: 20)
         .accessibilityElement(children: .combine)
@@ -52,6 +55,7 @@ struct GroupHeading: View {
 /// A sentence that wraps like text, with boxes for the words you can change.
 struct SentenceView: View {
     @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
     let sentence: Sentence
 
     /// One word of plain text each, so the line breaks where text would.
@@ -62,15 +66,19 @@ struct SentenceView: View {
 
     private var pieces: [Piece] {
         var out: [Piece] = []
+        let scope = model.scope
         for bit in sentence.bits {
             switch bit {
+            case let .word(word, text, _) where !scope.canChange(word.place):
+                // The same everywhere, so with an app picked it's only said.
+                for part in text.split(separator: " ") { out.append(Piece(id: out.count, kind: .text(String(part)), isTight: false)) }
             case let .text(text):
                 for (i, part) in text.split(separator: " ").enumerated() {
                     let tight = i == 0 && !out.isEmpty && ",.".contains(part.first!)
                     out.append(Piece(id: out.count, kind: .text(String(part)), isTight: tight))
                 }
             case let .word(word, text, byGlyo):
-                out.append(Piece(id: out.count, kind: .word(word, text, byGlyo), isTight: false))
+                out.append(Piece(id: out.count, kind: .word(word, text, model.isLit(byGlyo, word: word)), isTight: false))
             }
         }
         return out
@@ -138,7 +146,7 @@ private struct WordBox: View {
         let isOpen = model.openWord == word
         Button { model.toggleList(word) } label: {
             HStack(spacing: 5) {
-                if !isOpen { WindowDot(byGlyo: byGlyo, size: 7) }
+                if !isOpen { WindowDot(byGlyo: byGlyo, size: 7, place: word.place) }
                 Text(text).font(.system(size: 16, weight: .medium)).contentTransition(calm ? .identity : .opacity)
                 Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 8.5, weight: .bold)).opacity(0.7)
             }
@@ -151,6 +159,6 @@ private struct WordBox: View {
         .anchorPreference(key: WordFrameKey.self, value: .bounds) { isOpen ? $0 : nil }
         .accessibilityLabel(text)
         .accessibilityHint("In “\(spoken)” Opens the choices.")
-        .accessibilityValue(byGlyo ? "Glyo does it" : "As the mouse came")
+        .accessibilityValue(model.meaning(byGlyo))
     }
 }

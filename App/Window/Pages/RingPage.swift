@@ -13,6 +13,7 @@ struct RingPage: View {
         let words = model.ringWords
         PageColumn(title: "The ring", detail: words.detail, gap: 10) {
             VStack(alignment: .leading, spacing: 2) {
+                if let uses = words.uses { SentenceView(sentence: uses) }
                 SentenceView(sentence: words.opens)
                 if let more = words.alsoOpens { SentenceView(sentence: more) }
                 if let more = words.otherWays { Text(more).font(.window13).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true) }
@@ -20,7 +21,7 @@ struct RingPage: View {
             RingPicture()
             HStack(spacing: 8) {
                 PushButton(title: "Add an App…", icon: "plus", action: addApp)
-                PushButton(title: "Try It") { model.closeList(); model.app.tryRing(model.store.settings.ring) }
+                PushButton(title: "Try It") { model.closeList(); model.app.tryRing(model.seen.ring) }
                     .help("The ring opens around the pointer")
                 opens(.howItWorks, "How It Works")
                 opens(.reset, "Reset…")

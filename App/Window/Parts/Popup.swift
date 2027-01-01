@@ -35,6 +35,11 @@ struct PointingPanel: ViewModifier {
     }
 }
 
+extension WindowModel.Popup {
+    /// It belongs to the line at the bottom, which is as wide as the window.
+    var isAtTheBottom: Bool { [.addPlace, .morePlaces, .whichMice, .placeMenu, .forget].contains(self) }
+}
+
 /// Puts what floats over the page of the ring beside what was clicked.
 struct PopupOverlay: View {
     @Environment(\.windowIsCalm) private var calm
@@ -47,11 +52,12 @@ struct PopupOverlay: View {
         GeometryReader { proxy in
             if let anchor, let popup = model.popup {
                 let frame = proxy[anchor], width = Self.width(popup)
-                let fitsBelow = frame.maxY + 9 + Self.height(popup) <= bottom, fitsAbove = frame.minY - 9 - Self.height(popup) >= top
+                let rows = model.rows(of: popup), tall = rows.isEmpty ? Self.height(popup) : PopupList.height(rows)
+                let fitsBelow = frame.maxY + 9 + tall <= bottom, fitsAbove = frame.minY - 9 - tall >= top
                 // A bubble in the middle has too little room on both sides: then it stands as low as it can.
-                let isBelow = fitsBelow || !fitsAbove, y = fitsBelow ? frame.maxY + 9 : bottom - Self.height(popup)
-                let left = popup == .mouse ? frame.minX : WindowSize.column - 20
-                let x = min(max(popup == .mouse ? left : frame.midX - width / 2, left), WindowSize.window.width - width - 14)
+                let isBelow = fitsBelow || !fitsAbove, y = fitsBelow ? frame.maxY + 9 : bottom - tall
+                let left = popup == .mouse ? frame.minX : popup.isAtTheBottom ? 14 : WindowSize.column - 20
+                let x = min(max(popup == .mouse ? left : popup.isAtTheBottom ? frame.minX - 8 : frame.midX - width / 2, left), WindowSize.window.width - width - 14)
                 let tip = fitsBelow || fitsAbove ? min(max(frame.midX - x - 9, 16), width - 34) : nil
                 Group {
                     switch popup {
@@ -59,6 +65,10 @@ struct PopupOverlay: View {
                     case .howItWorks: HowItWorks()
                     case .reset: ResetRing()
                     case .mouse: AboutMouse()
+                    case .forget:
+                        PopupQuestion(title: "Forget what’s different \(model.scope.inPlace)?", text: "Everything works there as in every \(model.scope.per) again. Undo brings it back.",
+                                      yes: "Forget It", no: "Keep It", action: model.forgetPlace, cancel: model.closeList)
+                    case .addPlace, .morePlaces, .whichMice, .placeMenu: PopupList(rows: rows)
                     }
                 }
                 .frame(width: width)
@@ -77,12 +87,12 @@ struct PopupOverlay: View {
     }
 
     private static func width(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse: 340 }
+        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse, .forget: 340; case .addPlace, .morePlaces, .whichMice: 270; case .placeMenu: 320 }
     }
 
     /// What it needs, to choose between above and below.
     private static func height(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260 }
+        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .forget: 130; default: 0 }
     }
 }
 
@@ -176,22 +186,11 @@ private struct HowItWorks: View {
 }
 
 private struct ResetRing: View {
-    @Environment(\.windowTheme) private var theme
     @Environment(WindowModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Start over with the ring?").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text)
-                Text("Its bubbles, its size and what it starts with go back to how they came. The button that opens it stays. Undo brings yours back.")
-                    .font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
-            }
-            HStack(spacing: 8) {
-                PushButton(title: "Reset", isMain: true, action: model.resetRing)
-                PushButton(title: "Keep Mine", action: model.closeList)
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        PopupQuestion(title: "Start over with the ring?",
+                      text: "Its bubbles, its size and what it starts with go back to how they came. The button that opens it stays. Undo brings yours back.",
+                      yes: "Reset", no: "Keep Mine", action: model.resetRing, cancel: model.closeList)
     }
 }

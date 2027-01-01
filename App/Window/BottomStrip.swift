@@ -15,7 +15,7 @@ struct BottomStrip: View {
             } else {
                 if let place = model.place { only(place) } else { apps }
                 Spacer(minLength: 0)
-                hint(hintText)
+                if showsActions, model.place == nil { PlaceActions() } else { hint(hintText) }
             }
         }
         .padding(.horizontal, 20)
@@ -46,23 +46,13 @@ struct BottomStrip: View {
     private var apps: some View {
         HStack(spacing: 8) {
             hint(lead).fixedSize().padding(.trailing, 4)
-            HStack(spacing: 7) { Tick(); Text("Every app").font(.window13Bold).foregroundStyle(theme.onAction) }
-                .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(theme.action))
-                .overlay { if let edge = theme.actionEdge { Capsule().strokeBorder(edge, lineWidth: 1) } }
-            // Comes with a later part. Plainly off until then.
-            Button {} label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.offText)
-                    Text("App or display").font(.window13Bold).foregroundStyle(theme.offText)
-                }
-                .padding(.horizontal, 12).frame(height: 34)
-            }
-            .buttonStyle(Pressable(.quiet, radius: 17))
-            .disabled(true)
-            .help("Settings for one app or display aren’t ready here yet")
+            PlacesRow()
         }
         .fixedSize()
     }
+
+    /// Where you see all of a place, or one of its parts. Deeper in, the hint is worth more.
+    private var showsActions: Bool { !model.scope.isEvery && !model.isDeeper && (model.scope.kind != .device || model.scope.profile != nil) }
 
     /// On a page with things for one mouse too, it says which of them an app can have for itself.
     private var lead: String {

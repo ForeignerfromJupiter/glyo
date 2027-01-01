@@ -18,9 +18,9 @@ struct RingPicture: View {
     private struct Spot: Equatable { var index: Int, count: Int, makesRoom: Bool, isHeld: Bool }
 
     static let bubble = 56.0
-    private var slots: [RingSlot?] { model.store.settings.ring.slots }
+    private var slots: [RingSlot?] { model.seen.ring.slots }
     /// A little less different than on the screen, so all three fit here.
-    private var radius: Double { switch model.store.settings.ring.size { case .small: 90; case .medium: 104; case .large: 114 } }
+    private var radius: Double { switch model.seen.ring.size { case .small: 90; case .medium: 104; case .large: 114 } }
 
     var body: some View {
         let layout = RingLayout(count: slots.count, radius: radius), outer = (radius + Self.bubble / 2 + 7) * 2

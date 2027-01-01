@@ -13,7 +13,7 @@ import WindowLogic
 @Observable
 final class WindowModel {
     /// Why Glyo does nothing right now, if it doesn't.
-    enum Out: Equatable { case paused, permission, off }
+    enum Out: Equatable { case paused, permission, off, offHere }
 
     /// The pages of a part, by what's on them. `parent(of:)` says where the way back goes.
     enum Page: Hashable {
@@ -48,7 +48,7 @@ final class WindowModel {
     }
 
     /// What floats over the page of the ring, and under the name of a mouse.
-    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse }
+    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, addPlace, morePlaces, whichMice, placeMenu, forget }
 
     /// A pause, as the top of the window says it.
     struct Pause: Equatable {
@@ -82,6 +82,10 @@ final class WindowModel {
     @ObservationIgnored let runtime: RuntimeStatus
     @ObservationIgnored let app: App
 
+    /// Where a change works: every app, or the place that's picked at the bottom.
+    private(set) var target = Scope.Target.every
+    /// Something that went wrong, said once over the window.
+    var problem: String?
     /// The mouse that was picked at the top. Nil: the first one.
     private(set) var pickedDevice: String?
     /// The part you went to.
@@ -187,7 +191,7 @@ final class WindowModel {
             if case .paused = app.out() { return .paused }
             return app.out() == .active ? nil : .permission
         }
-        return MouseSwitch(devices: devices, store: store).offNow.contains(device.id) ? .off : nil
+        return MouseSwitch(devices: devices, store: store).offNow.contains(device.id) ? .off : scope.isOff ? .offHere : nil
     }
 
     var outText: String? {
@@ -196,11 +200,12 @@ final class WindowModel {
         case .paused: "Glyo is paused, so buttons and scrolling work as they came"
         case .permission: "Glyo needs permission, so buttons and scrolling work as they came"
         case .off: "Glyo is off for this mouse, so it works as it came"
+        case .offHere: "Glyo is off \(scope.inPlace), so buttons and scrolling work as they came"
         }
     }
 
     func summary(_ part: MousePart) -> PartSummary {
-        PartSummary.make(part, settings: store.settings, deviceID: device?.id ?? "", glyoOn: out == nil)
+        PartSummary.make(part, in: scope, deviceID: device?.id ?? "", glyoOn: out == nil)
     }
 
     var part: MousePart? { open.flatMap { geometry?.part($0) } }
@@ -310,6 +315,8 @@ final class WindowModel {
         guard id != device?.id else { return }
         closeList()
         pickedDevice = id
+        // What's only for one mouse stays with that mouse.
+        if case .mouse = target { target = .every }
         // Stays on the same part if this mouse has it.
         if let zoomed, geometry?.part(zoomed) == nil { withPage { self.zoomed = nil; set(.part) } }
         // A page for one button only makes sense on the mouse that has it. The ring is the same for all of them.
@@ -359,9 +366,30 @@ final class WindowModel {
         return Set(live.pressedButtons.compactMap { MouseParts.part(forButton: $0, in: geometry.parts)?.kind })
     }
 
+    // MARK: Works in
+
+    var scope: Scope { Scope(store.settings, target) }
+    /// The settings as they are in the place that's picked.
+    var seen: GlyoSettings { scope.seen }
+
+    func pick(_ to: Scope.Target) {
+        closeList()
+        guard to != target else { return }
+        endDrag()
+        target = to
+        changedWord = nil
+    }
+
+    /// Filled, with the sign of its place: Glyo's work, or with a place picked, this place's own.
+    func isLit(_ byGlyo: Bool, button n: Int) -> Bool { out == nil && (scope.isEvery ? byGlyo : scope.owns(button: n)) }
+
+    func isLit(_ byGlyo: Bool, word: WindowWord) -> Bool {
+        scope.isEvery || word.place != .everyApp ? byGlyo : scope.owns(word, openers: ringWords.openerButtons)
+    }
+
     // MARK: Jobs of buttons
 
-    var buttonWords: ButtonWords { ButtonWords(settings: store.settings, parts: geometry?.parts ?? []) }
+    var buttonWords: ButtonWords { ButtonWords(settings: seen, parts: geometry?.parts ?? []) }
 
     /// Picked: it works right away, and you're back where the button's jobs are, on the line that changed.
     func choose(_ action: GlyoAction?, at place: JobPlace) {
@@ -401,17 +429,17 @@ final class WindowModel {
             names[number] = number == VirtualButton.modeShift ? "the button behind it" : ButtonJobs.buttonName(number)
         }
         let others = mice.filter { $0.id != id && $0.isOnline && store.settings.deviceSettings(for: $0.id).smoothScrolling }
-        return WheelWords(settings: store.settings, deviceID: id, mouseName: mouseName, wheel: state?.wheel,
+        return WheelWords(settings: seen, deviceID: id, mouseName: mouseName, wheel: state?.wheel,
                           stepsPerClick: (state?.hiRes?.multiplier).flatMap { $0 > 1 ? $0 : nil },
                           switchButton: parts.first { $0.kind == .behindWheel }?.buttons.first?.number,
                           buttonNames: names, otherSmoothMice: others.map(store.displayName))
     }
 
-    var thumbWords: ThumbWords { ThumbWords(settings: store.settings, deviceID: device?.id ?? "") }
+    var thumbWords: ThumbWords { ThumbWords(settings: seen, deviceID: device?.id ?? "") }
 
     var pointerWords: PointerWords {
         let id = device?.id ?? "", state = devices.logitech[id]
-        return PointerWords(settings: store.settings, deviceID: id, mouseName: mouseName,
+        return PointerWords(settings: seen, deviceID: id, mouseName: mouseName,
                             system: .init(speed: PointerPlan.systemSpeed, accelerationOff: PointerPlan.systemAccelerationOff), dpi: state?.dpi, rate: state?.reportRate)
     }
 
@@ -428,7 +456,7 @@ final class WindowModel {
 
     var ringWords: RingWords {
         let group: Int? = if case let .ringGroup(i) = page { i } else { nil }
-        return RingWords(settings: store.settings, parts: geometry?.parts ?? [], group: group)
+        return RingWords(in: scope, parts: geometry?.parts ?? [], group: group)
     }
 
     /// Picked for a bubble: it's on the ring right away, and you're back where you were.
@@ -515,6 +543,10 @@ final class WindowModel {
     }
 
     func moveInList(_ by: Int) {
+        if let popup, case let rows = rows(of: popup), !rows.isEmpty {
+            litOption = min(max((litOption ?? rows.firstIndex(where: \.isOn) ?? (by > 0 ? -1 : rows.count)) + by, 0), rows.count - 1)
+            return
+        }
         if case let .bubble(i) = popup {
             let kinds = RingWords.Kind.allCases, from = litOption ?? kinds.firstIndex(of: .init(ringWords.slot(.init(i)))) ?? 0
             litOption = min(max(from + by, 0), kinds.count - 1)
@@ -527,7 +559,7 @@ final class WindowModel {
     }
 
     func chooseLit() {
-        if case let .bubble(i) = popup, let litOption { choose(RingWords.Kind.allCases[litOption], at: i) } else if let openWord, let litOption { choose(openWord, option: litOption) } else { closeList() }
+        if let popup, let litOption, case let rows = rows(of: popup), rows.indices.contains(litOption) { rows[litOption].action() } else if case let .bubble(i) = popup, let litOption { choose(RingWords.Kind.allCases[litOption], at: i) } else if let openWord, let litOption { choose(openWord, option: litOption) } else { closeList() }
     }
 
     /// Where the last thing you touched works, for the bottom line.
@@ -544,7 +576,7 @@ final class WindowModel {
 
     /// - Parameter word: the word it belongs to, so the bottom line says where it works.
     func make(_ new: SettingChange?, on word: WindowWord? = nil) {
-        guard let new else { return }
+        guard let new = new.map(scope.placing) else { return }
         putBackTask?.cancel()
         withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) {
             new.apply(to: &store.settings)
@@ -557,7 +589,7 @@ final class WindowModel {
 
     /// A slider on its way. Everything from the first step on is one change.
     func drag(_ new: SettingChange?) {
-        guard let new else { return }
+        guard let new = new.map(scope.placing) else { return }
         putBackTask?.cancel()
         justPutBack = false
         new.apply(to: &store.settings)

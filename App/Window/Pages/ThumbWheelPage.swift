@@ -15,28 +15,31 @@ struct ThumbWheelPage: View {
                 GroupHeading(title: "Turning it", place: .everyApp)
                 WindowBox {
                     JobButton(row: .init(way: .scroll, how: "Turn it", what: words.turning, byGlyo: words.hasJob, action: nil, place: nil),
-                              symbol: "arrow.left.and.right") { model.show(.turnThumb) }
+                              symbol: "arrow.left.and.right", own: model.scope.ownsThumbWheel) { model.show(.turnThumb) }
                 }
                 if let rest { resting(rest) }
+                if let note = model.scope.thumbNote { OwnNote(note: note, thing: .thumbWheel) }
+                if let rest, let note = model.scope.restingNote(button: rest) { OwnNote(note: note, thing: .button(rest), name: "Resting on the thumb wheel") }
             }
             VStack(alignment: .leading, spacing: 4) {
                 GroupHeading(title: "In a video", place: .everyMouse)
                 SentenceView(sentence: words.inAVideo)
-                if words.skipsInVideos { BrowserPermissions() }
+                if words.skipsInVideos, model.scope.isEvery { BrowserPermissions() }
             }
             VStack(alignment: .leading, spacing: 4) {
                 GroupHeading(title: "Which way", place: .thisMouse)
                 SentenceView(sentence: words.whichWay)
             }
+            NotHere(places: [.everyMouse, .thisMouse])
         }
     }
 
     @ViewBuilder
     private func resting(_ n: Int) -> some View {
-        if let layer = model.store.settings.binding(for: n).wheelLayer {
+        if let layer = model.seen.binding(for: n).wheelLayer {
             WindowBox {
                 JobButton(row: .init(way: .scroll, how: "Rest your thumb on it and turn the big wheel", what: PartSummary.turning(layer), byGlyo: true, action: nil, place: nil),
-                          symbol: "hand.point.up.left") { model.show(.scroll(n)) }
+                          symbol: "hand.point.up.left", own: model.scope.owns(button: n)) { model.show(.scroll(n)) }
             }
         } else {
             DashedJob(icon: "hand.point.up.left", title: "Rest your thumb on it and turn the big wheel", detail: "Give it a job: zoom, volume, brightness, tabs, undo") { model.show(.scroll(n)) }
@@ -48,7 +51,7 @@ struct ThumbWheelPage: View {
 struct TurnThumbPage: View {
     @Environment(WindowModel.self) private var model
     var body: some View {
-        PageColumn(back: (model.backTitle, model.back), title: "Turn the thumb wheel", detail: "What it does in every app.") {
+        PageColumn(back: (model.backTitle, model.back), title: "Turn the thumb wheel", detail: model.scope.isEvery ? "What it does in every app." : "What it does \(model.scope.inPlace).") {
             ChoiceBox(options: model.thumbWords.turnOptions) { i in model.chooseThumb(i.flatMap { ThumbWords.turns[$0] }) }
         }
     }

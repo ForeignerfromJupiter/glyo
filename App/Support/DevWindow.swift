@@ -85,6 +85,14 @@ enum DevWindow {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { click([.leftMouseUp], at: to) }
             delay = 0.6
         case "key": key(word())
+        case "place":
+            let name = word()
+            controller.model.pick(controller.model.places.first { $0.name == name }.map { .profile($0.id) } ?? .every)
+        case "only": if let d = controller.model.device { controller.model.pick(.mouse(d.id, name: app.settings.displayName(d))) }
+        case "places": app.settings.settings.profiles = places(Int(number()))
+        case "popup":
+            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse]
+            if let popup = all[word()] { controller.model.toggle(popup) }
         case "type":
             // Into the field of this window that has the cursor, in place of what's there.
             let text = word().replacingOccurrences(of: "_", with: " ")
@@ -208,6 +216,23 @@ enum DevWindow {
                      ButtonBinding(button: 4, click: .system(.missionControl), hold: .system(.showDesktop)),
                      ButtonBinding(button: 24, click: .system(.missionControl), dragLeft: .system(.spaceLeft), dragRight: .system(.spaceRight))]
         return s
+    }
+
+    /// Apps and a display with changes of their own, as many as asked for.
+    private static func places(_ n: Int) -> [Profile] {
+        var precise = GlyoSettings.Scrolling(), fast = precise
+        precise.choose(.precise)
+        fast.choose(.fast)
+        let all = [
+            Profile(name: "Figma", match: .app("com.figma.Desktop"), overrides: .init(scrolling: precise, buttons: [ButtonBinding(button: 4, click: .system(.undo), hold: .system(.showDesktop))])),
+            Profile(name: "Brave", match: .app("com.brave.Browser"), overrides: .init(buttons: [ButtonBinding(button: 3)])),
+            Profile(name: "Slack", match: .app("com.tinyspeck.slackmacgap"), glyoOff: true),
+            Profile(name: "Visual Studio Code", match: .app("com.microsoft.VSCode"), overrides: .init(scrolling: fast)),
+            Profile(name: "Safari", match: .app("com.apple.Safari")),
+            Profile(name: "Finder", match: .app("com.apple.finder"), overrides: .init(thumbWheel: .init(layer: .zoom))),
+            Profile(name: "Studio Display", match: .display("dev"), overrides: .init(scrolling: fast)),
+        ]
+        return Array(all.prefix(n))
     }
 
     private static func flick() -> LastFlick {

@@ -1,4 +1,5 @@
 import DeviceKit
+import Foundation
 import GlyoModel
 
 /// One change made in the window: what it says at the top right, and exactly what Undo puts back.
@@ -15,6 +16,8 @@ public struct SettingChange: Equatable, Sendable {
         case pointer(String, DevicePointer)
         case ring(ActionRingConfig)
         case name(String, String?)
+        /// An app, display or mouse with changes of its own, whole, and its place in the list. Nil: there is none.
+        case profile(UUID, Profile?, at: Int)
     }
 
     /// The jobs of a few buttons, and everything they do together with others.
@@ -125,6 +128,12 @@ public struct SettingChange: Equatable, Sendable {
             var device = s.deviceSettings(for: id)
             device.nickname = v
             s.devices[id] = device == .default ? nil : device
+        case let .profile(id, v, at):
+            if let i = s.profiles.firstIndex(where: { $0.id == id }) {
+                if let v { s.profiles[i] = v } else { s.profiles.remove(at: i) }
+            } else if let v {
+                s.profiles.insert(v, at: min(at, s.profiles.count))
+            }
         }
     }
 
@@ -142,6 +151,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .pointer(id, v): DevicePointer(s.deviceSettings(for: id)) == v
         case let .ring(v): s.ring == v
         case let .name(id, v): s.deviceSettings(for: id).nickname == v
+        case let .profile(id, v, _): s.profiles.first { $0.id == id } == v
         }
     }
 

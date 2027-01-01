@@ -1,5 +1,6 @@
 import GlyoModel
 import SwiftUI
+import WindowLogic
 
 /// Small things every page of the main window is made of.
 enum WindowSize {
@@ -218,9 +219,20 @@ struct WindowSlider: View {
 struct WindowDot: View {
     @Environment(\.windowTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(WindowModel.self) private var model
     let byGlyo: Bool
     var size = 8.0
+    /// Whose work it speaks for. With an app picked, its icon stands where the dot would.
+    var place = WindowPlace.everyApp
     var body: some View {
+        if byGlyo, place == .everyApp, !model.scope.isEvery {
+            PlaceIcon(scope: model.scope, size: size + 7)
+        } else {
+            dot
+        }
+    }
+
+    private var dot: some View {
         Group {
             if byGlyo {
                 Circle().fill(isEnabled ? theme.dotSmall : theme.onActionOff).overlay { if let edge = theme.dotSmallEdge, isEnabled { Circle().strokeBorder(edge, lineWidth: 1.25) } }
@@ -234,14 +246,15 @@ struct WindowDot: View {
 /// What the filled and the hollow dot mean. While Glyo is out, one line says why nothing is filled.
 struct DotLegend: View {
     @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
     let glyoIsOut: String?
     var body: some View {
         HStack(spacing: 14) {
             if let glyoIsOut {
                 HStack(spacing: 5) { WindowDot(byGlyo: false); Text(glyoIsOut) }
             } else {
-                HStack(spacing: 5) { WindowDot(byGlyo: true); Text("Glyo does it") }
-                HStack(spacing: 5) { WindowDot(byGlyo: false); Text("As the mouse came") }
+                HStack(spacing: 5) { WindowDot(byGlyo: true); Text(model.scope.isEvery ? "Glyo does it" : model.scope.onlyHere) }
+                HStack(spacing: 5) { WindowDot(byGlyo: false); Text(model.scope.isEvery ? "As the mouse came" : model.scope.sameAs) }
             }
         }
         .font(.window13)

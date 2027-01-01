@@ -58,6 +58,9 @@ struct WindowView: View {
         .overlayPreferenceValue(WordFrameKey.self, alignment: .topLeading) { WordListOverlay(anchor: $0) }
         .overlayPreferenceValue(PopupFrameKey.self, alignment: .topLeading) { PopupOverlay(anchor: $0) }
         .coordinateSpace(.named("window"))
+        .alert("That didn’t work", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
+            Button("OK") {}
+        } message: { Text(model.problem ?? "") }
         .environment(\.windowTheme, theme)
         .environment(\.windowIsCalm, calm)
         .environment(model)
@@ -82,7 +85,7 @@ struct WindowView: View {
             filled: Set(geometry.parts.filter { model.summary($0).isFilled }.map(\.kind)),
             next: model.restingOn, pressed: model.pressedParts,
             numbered: Set((geometry.part(.sideButtons)?.buttons ?? []).filter { button in
-                button.number.map { !ButtonJobs.make($0, settings: model.store.settings).isEmpty } ?? false
+                button.number.map { model.isLit(!ButtonJobs.make($0, settings: model.seen).isEmpty, button: $0) } ?? false
             }.compactMap { Int($0.spot.dropFirst(4)) }),
             picked: geometry.part(.sideButtons)?.buttons.first { $0.number != nil && $0.number == model.pickedButton }?.spot,
             pulses: model.pulses, arrows: arrows, calm: calm)

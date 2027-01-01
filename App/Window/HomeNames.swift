@@ -24,7 +24,7 @@ struct HomeNames: View {
             }
             // The ring has no place on the mouse, so only its name leads to it.
             Button(action: model.showRing) {
-                name("The ring", RingSummary.make(settings: model.store.settings, parts: geometry.parts, glyoOn: model.out == nil), isLeft: false)
+                name("The ring", RingSummary.make(in: model.scope, parts: geometry.parts, glyoOn: model.out == nil), isLeft: false)
                     .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.bare)
@@ -44,7 +44,7 @@ struct HomeNames: View {
 
     private func name(_ title: String, _ summary: PartSummary, isLeft: Bool) -> some View {
         HStack(spacing: 11) {
-            if !isLeft { JobPicture(summary: summary) }
+            if !isLeft { picture(summary) }
             VStack(alignment: isLeft ? .trailing : .leading, spacing: 2) {
                 Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
                 ForEach(Array(summary.lines.enumerated()), id: \.offset) { _, line in
@@ -54,7 +54,14 @@ struct HomeNames: View {
             .lineLimit(1)
             .frame(maxWidth: 240, alignment: isLeft ? .trailing : .leading)
             .fixedSize(horizontal: true, vertical: false)
-            if isLeft { JobPicture(summary: summary) }
+            if isLeft { picture(summary) }
+        }
+    }
+
+    /// With an app picked, its icon marks what's different there.
+    private func picture(_ summary: PartSummary) -> some View {
+        JobPicture(summary: summary).overlay(alignment: .bottomTrailing) {
+            if summary.isFilled, !model.scope.isEvery { PlaceIcon(scope: model.scope, size: 18).offset(x: 6, y: 5) }
         }
     }
 }
@@ -98,7 +105,7 @@ struct JobPicture: View {
     /// The first apps in your own ring.
     @ViewBuilder
     private var ring: some View {
-        let apps = model.store.settings.ring.slots.compactMap { slot -> String? in
+        let apps = model.seen.ring.slots.compactMap { slot -> String? in
             if case let .action(.openApp(path)) = slot, !path.isEmpty { path } else { nil }
         }.prefix(3)
         if apps.count < 2 {

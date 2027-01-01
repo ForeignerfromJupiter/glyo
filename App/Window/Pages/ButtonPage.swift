@@ -15,10 +15,11 @@ struct ButtonPage: View {
             WindowBox {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                     if i > 0 { WindowHair(inset: 62) }
-                    JobButton(row: row, isPressed: row.way == .press && isPressed, isNew: row.place != nil && row.place == model.justChosen) { change(row) }
+                    JobButton(row: row, own: model.scope.owns(button: number), isPressed: row.way == .press && isPressed, isNew: row.place != nil && row.place == model.justChosen) { change(row) }
                     if row.action == .actionRing, i == rows.firstIndex(where: { $0.action == .actionRing }) { WindowHair(inset: 62); ToTheRing() }
                 }
             }
+            if let note = model.scope.ownNote(button: number, parts: model.geometry?.parts ?? []) { OwnNote(note: note, thing: .button(number), name: words.title(number)) }
             if part.kind == .behindWheel, model.words.wheel != nil { HowItTurns() }
             if !free.isEmpty {
                 VStack(alignment: .leading, spacing: 9) {
@@ -57,6 +58,7 @@ struct ButtonPage: View {
 
     private var detail: String? {
         if model.out != nil { return nil }
+        if !model.scope.isEvery { return model.scope.kind == .app ? "What it does while \(model.scope.name) is in front." : "What it does \(model.scope.inPlace)." }
         // Until it has a job the mouse keeps this press to itself.
         if part.kind == .behindWheel { return "On its own it switches the wheel between clicking and spinning free." }
         return "Press it on your mouse and it lights up here. Move the pointer off this window to use it for real."
@@ -122,8 +124,9 @@ private struct HowItTurns: View {
                 .frame(height: 40)
                 .background(windowShape(9).fill(theme.tile))
             }
-            if words.flickForce != nil { WheelSliders(withStrength: false).padding(.top, 4) }
+            if words.flickForce != nil, model.scope.canChange(.thisMouse) { WheelSliders(withStrength: false).padding(.top, 4) }
             if let problem = model.mouseProblem { NoteBox(text: problem).padding(.top, 8) }
+            NotHere(places: [.thisMouse]).padding(.top, 6)
         }
         .task {
             // The mouse doesn't tell when its own button switched the wheel, so the page asks while it's open.
@@ -142,12 +145,14 @@ struct JobButton: View {
     let row: ButtonWords.Row
     /// A picture of its own, where the job is about a wheel.
     var symbol: String?
+    /// With an app picked: this is different there.
+    var own = false
     var isPressed = false
     var isNew = false
     let action: () -> Void
 
     var body: some View {
-        let byGlyo = row.byGlyo && model.out == nil
+        let byGlyo = (model.scope.isEvery ? row.byGlyo : own) && model.out == nil
         Button(action: action) {
             HStack(spacing: 12) {
                 JobPicture(summary: PartSummary([.init("", byGlyo: byGlyo)], picture: picture), size: 36, isTurned: isPressed)
@@ -156,7 +161,10 @@ struct JobButton: View {
                         Text(row.how).font(.window12).foregroundStyle(isPressed ? theme.onActionSoft : theme.softText)
                         if isPressed { Text("You just pressed it").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(theme.onAction) }
                     }
-                    Text(row.what).font(.system(size: 16, weight: .semibold)).foregroundStyle(isPressed ? theme.onAction : byGlyo ? theme.mark : theme.text).lineLimit(1)
+                    HStack(spacing: 7) {
+                        if byGlyo, !model.scope.isEvery { PlaceIcon(scope: model.scope, size: 15) }
+                        Text(row.what).font(.system(size: 16, weight: .semibold)).foregroundStyle(isPressed ? theme.onAction : byGlyo ? theme.mark : theme.text).lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 8)
                 Text("Change").font(.window13).foregroundStyle(isPressed ? theme.onActionSoft : theme.softText)
@@ -169,7 +177,7 @@ struct JobButton: View {
         .buttonStyle(Pressable(isPressed ? .picked : .boxRow, radius: 0))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.how): \(row.what)")
-        .accessibilityValue(byGlyo ? "Glyo does it" : "As the mouse came")
+        .accessibilityValue(model.meaning(byGlyo))
         .accessibilityHint("Change what it does")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, action)

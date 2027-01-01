@@ -35,7 +35,7 @@ struct PartPage: View {
     private func otherButton(_ name: String, _ n: Int) -> some View {
         let rows = model.buttonWords.rows(n), jobs = rows.filter(\.byGlyo)
         return JobButton(row: .init(way: .press, how: name, what: jobs.count > 1 ? "\(jobs.count) jobs" : jobs.first?.what ?? rows[0].what, byGlyo: !jobs.isEmpty,
-                                    action: jobs.first?.action, place: nil), isPressed: model.justPressed == n) { model.show(.button(n)) }
+                                    action: jobs.first?.action, place: nil), own: model.scope.owns(button: n), isPressed: model.justPressed == n) { model.show(.button(n)) }
     }
 
     private var lines: some View {
@@ -101,7 +101,7 @@ private struct SideButtonGrid: View {
 
     private func face(_ button: MousePart.Button) -> some View {
         let words = model.buttonWords, rows = button.number.map(words.rows) ?? [], jobs = rows.filter(\.byGlyo)
-        let isOn = !jobs.isEmpty && model.out == nil, isPicked = isPicked(button)
+        let isOn = button.number.map { model.isLit(!jobs.isEmpty, button: $0) } ?? false, isPicked = isPicked(button)
         let what = jobs.count > 1 ? "\(jobs.count) jobs" : jobs.first?.what ?? rows.first?.what ?? "As the mouse came"
         return HStack(spacing: 10) {
             Text(String(button.spot.dropFirst(4))).font(.system(size: 13, weight: .bold)).foregroundStyle(isPicked ? theme.action : isOn ? theme.onAction : theme.softText)

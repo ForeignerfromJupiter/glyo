@@ -8,6 +8,13 @@ public struct RingWords: PageWords, Equatable, Sendable {
     public var parts: [MousePart]
     /// The bubble whose own bubbles are on the page.
     public var group: Int?
+    /// The app, display or mouse whose ring it is. Nil: everyone's.
+    public var scope: Scope?
+
+    public init(in scope: Scope, parts: [MousePart], group: Int? = nil) {
+        self.init(settings: scope.seen, parts: parts, group: group)
+        self.scope = scope.isEvery ? nil : scope
+    }
 
     public init(settings: GlyoSettings, parts: [MousePart], group: Int? = nil) {
         self.settings = settings
@@ -42,6 +49,7 @@ public struct RingWords: PageWords, Equatable, Sendable {
     }
 
     public var opener: Opener? { openers.first }
+    public var openerButtons: [Int] { openers.map(\.button) }
     /// The button that's shown close up.
     public var openerPart: MousePart? { opener.flatMap { o in parts.first { $0.buttons.contains { $0.number == o.button } } } }
 
@@ -75,6 +83,11 @@ public struct RingWords: PageWords, Equatable, Sendable {
         return "It \(opener == nil ? "does open" : "also opens") when you \(ways.count == 1 ? last : ways.dropLast().joined(separator: ", ") + " or " + last)."
     }
 
+    /// "Figma uses [the same ring as every app]."
+    public var uses: Sentence? {
+        scope.map { Sentence([.text("\($0.keeperName) uses "), bit(.ringOwn, byGlyo: $0.ownsRing), .text(".")]) }
+    }
+
     // MARK: The other sentences
 
     public var shape: Sentence {
@@ -101,6 +114,10 @@ public struct RingWords: PageWords, Equatable, Sendable {
             }
         case .ringCount: return counts(ring.slots.map { $0.map(Self.name) })
         case .groupCount: return openGroup.map { counts($0.slots.map { $0.map(Self.name) }) } ?? []
+        case .ringOwn:
+            guard let scope else { return [] }
+            return [Option("The same ring as every \(scope.per)", scope.ownsRing ? "Its own goes" : "", isOn: !scope.ownsRing),
+                    Option("Its own ring", scope.ownsRing ? "" : "Starts as a copy", isOn: scope.ownsRing)]
         case .ringSize: return ActionRingConfig.Size.allCases.map { Option(ButtonWords.capital($0.rawValue), isOn: $0 == ring.size) }
         case .ringContext:
             return [Option("Copy and search", "Copy, Search, Translate and Define first, then your bubbles", isOn: ring.contextFirst),
@@ -154,6 +171,7 @@ public struct RingWords: PageWords, Equatable, Sendable {
         let options = options(for: word)
         guard options.indices.contains(i), !options[i].isOn else { return nil }
         switch word {
+        case .ringOwn: return scope?.ownRing(i == 1)
         case .ringWay, .ringWay2:
             guard let now = opener(word) else { return nil }
             return moving(from: now, to: Opener(way: Way.allCases[i], button: now.button))

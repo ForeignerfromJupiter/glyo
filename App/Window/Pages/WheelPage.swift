@@ -13,7 +13,9 @@ struct WheelPage: View {
             if words.isSmooth {
                 FeelPicker(words: words)
                 sliders(words)
-                FlickBox(words: words)
+                // A flick in this window feels like in every app, so with another one picked there's nothing to feel here.
+                if model.scope.isEvery || model.scope.kind == .device { FlickBox(words: words) }
+                if let note = model.scope.scrollingNote { OwnNote(note: note, thing: .scrolling, isShort: model.scope.kind == .device) }
             } else {
                 JumpsNote(words: words)
             }
@@ -59,14 +61,14 @@ struct WheelPage: View {
     private var press: some View {
         if let number = model.part?.buttons.first?.number {
             let jobs = model.buttonWords.rows(number).filter(\.byGlyo)
-            let isPressed = model.justPressed == number
+            let isPressed = model.justPressed == number, isLit = model.isLit(!jobs.isEmpty, button: number)
             Button { model.show(.button(number)) } label: {
                 HStack(spacing: 9) {
                         Text("Press the wheel").font(.window13).foregroundStyle(isPressed ? theme.onAction : theme.text)
                         Spacer(minLength: 8)
-                        if !jobs.isEmpty, !isPressed { WindowDot(byGlyo: model.out == nil) }
+                        if !jobs.isEmpty || isLit, !isPressed { WindowDot(byGlyo: isLit) }
                         Text(jobs.isEmpty ? "Middle click" : jobs.count > 1 ? "\(jobs.count) jobs" : jobs[0].way == .press ? jobs[0].what : "\(jobs[0].how): \(jobs[0].what)")
-                            .font(.system(size: 13, weight: jobs.isEmpty ? .regular : .medium)).foregroundStyle(isPressed ? theme.onAction : jobs.isEmpty ? theme.softText : model.out == nil ? theme.mark : theme.text).lineLimit(1)
+                            .font(.system(size: 13, weight: jobs.isEmpty ? .regular : .medium)).foregroundStyle(isPressed ? theme.onAction : isLit ? theme.mark : jobs.isEmpty ? theme.softText : theme.text).lineLimit(1)
                         Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(isPressed ? theme.onAction : theme.softText)
                 }
                 .padding(.horizontal, 12)

@@ -8,6 +8,8 @@ public enum WindowWord: String, CaseIterable, Sendable {
     case reports
     // The ring. A second button that opens it has a line of its own.
     case ringWay, ringButton, ringWay2, ringButton2, ringCount, ringSize, ringContext, groupCount
+    /// With an app picked: the shared ring or its own.
+    case ringOwn
 
     public enum Page: Sendable { case wheel, thumbWheel, pointer, ring }
 
@@ -16,7 +18,7 @@ public enum WindowWord: String, CaseIterable, Sendable {
         switch self {
         case .thumbVideo, .thumbDirection: .thumbWheel
         case .reports: .pointer
-        case .ringWay, .ringButton, .ringWay2, .ringButton2, .ringCount, .ringSize, .ringContext, .groupCount: .ring
+        case .ringWay, .ringButton, .ringWay2, .ringButton2, .ringCount, .ringSize, .ringContext, .groupCount, .ringOwn: .ring
         default: .wheel
         }
     }
@@ -25,7 +27,7 @@ public enum WindowWord: String, CaseIterable, Sendable {
     public var place: WindowPlace {
         switch self {
         case .fastSpin, .flickEnd, .smallKey, .bigKey, .sidewaysKey,
-             .ringWay, .ringButton, .ringWay2, .ringButton2, .ringCount, .ringSize, .ringContext, .groupCount: .everyApp
+             .ringWay, .ringButton, .ringWay2, .ringButton2, .ringCount, .ringSize, .ringContext, .groupCount, .ringOwn: .everyApp
         case .turning, .direction, .smoothness, .finerSteps, .thumbDirection, .reports: .thisMouse
         case .videoWheel, .videoSlide, .thumbVideo: .everyMouse
         }
