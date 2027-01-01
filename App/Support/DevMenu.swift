@@ -110,6 +110,11 @@ enum DevMenu {
     /// macOS's own capture tool. Started from a shell that may record the screen.
     private static func shoot(_ window: NSWindow?, _ name: String) {
         guard let window, window.windowNumber > 0 else { say("no window for \(name)"); return }
+        if DevWindow.isLocked {
+            let isLight = UserDefaults.standard.string(forKey: "GlyoAppearance") == "light"
+            DevWindow.draw(window, ground: NSColor(white: isLight ? 1 : 0.12, alpha: 1), to: folder.appendingPathComponent(name + ".png"))
+            return
+        }
         let tool = Process()
         tool.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         // By place, not by window: macOS gives an empty picture for a menu's own window. The menu and a small edge.

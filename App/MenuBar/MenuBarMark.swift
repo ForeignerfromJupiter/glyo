@@ -7,7 +7,7 @@ enum MenuBarMark {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
             ctx.setAlpha(dimmed ? 0.45 : 1)
-            let ink = (lowBattery ? NSColor.systemRed : .black).cgColor
+            let ink = (lowBattery ? NSColor(WindowTheme(dark: NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua).warning) : .black).cgColor
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             let center = CGPoint(x: 9, y: 11.2)
             // Mouse body, with the wheel cut out.

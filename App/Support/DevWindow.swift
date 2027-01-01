@@ -160,27 +160,33 @@ enum DevWindow {
     /// locked: then the window draws itself.
     private static func shoot(_ name: String) {
         guard let window, window.windowNumber > 0 else { say("no window for \(name)"); return }
-        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        if session?["CGSSessionScreenIsLocked"] as? Bool == true { draw(name, window); return }
+        if isLocked {
+            // Nothing moves on a locked screen: put the mouse where it's going.
+            stage(window.contentView)?.settle()
+            draw(window, to: folder.appendingPathComponent(name + ".png"))
+            return
+        }
         let tool = Process()
         tool.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         tool.arguments = ["-x", "-o", "-l\(window.windowNumber)", folder.appendingPathComponent(name + ".png").path]
         do { try tool.run() } catch { say("no picture for \(name)") }
     }
 
-    private static func draw(_ name: String, _ window: NSWindow) {
+    static var isLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
+
+    /// A window by its own layers. What macOS draws behind it, like a menu's glass, isn't in it: `ground` stands in.
+    static func draw(_ window: NSWindow, ground: NSColor? = nil, to file: URL) {
         guard let layer = window.contentView?.layer, let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: Int(layer.bounds.width * 2), height: Int(layer.bounds.height * 2), bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
         window.contentView?.layoutSubtreeIfNeeded()
         window.contentView?.displayIfNeeded()
-        // Nothing moves on a locked screen: put the mouse where it's going.
-        stage(window.contentView)?.settle()
         CATransaction.flush()
+        if let ground { context.setFillColor(ground.cgColor); context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height)) }
         if layer.contentsAreFlipped() { context.translateBy(x: 0, y: layer.bounds.height * 2); context.scaleBy(x: 2, y: -2) } else { context.scaleBy(x: 2, y: 2) }
         layer.render(in: context)
         guard let image = context.makeImage() else { return }
-        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: file)
     }
 
     // MARK: Stand-ins

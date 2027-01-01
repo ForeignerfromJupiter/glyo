@@ -16,6 +16,8 @@ struct WindowTheme: Equatable {
     let dark: Bool
     /// Increase Contrast.
     var strong = false
+    /// In the menu bar menu, where the Mac's own glass is behind everything: greys let it through.
+    var onGlass = false
 
     // MARK: Glyo's colour
 
@@ -96,10 +98,10 @@ struct WindowTheme: Equatable {
     var panelOver: Color { pick(0xF6F7F9, 0x202226) }
     var panelDown: Color { pick(0xEBECF0, 0x27292D) }
     /// Quiet buttons, and an app that isn't picked.
-    var tile: Color { pick(0xE6E7EA, 0x27292D) }
+    var tile: Color { onGlass ? pick(Self.ink.with(0.09), Tone.white.with(0.09)) : pick(0xE6E7EA, 0x27292D) }
     /// Also the row under the pointer in lists.
-    var tileOver: Color { pick(0xDADCE1, 0x2F3237) }
-    var tileDown: Color { pick(0xD2D5DA, 0x36393F) }
+    var tileOver: Color { onGlass ? pick(Self.ink.with(0.14), Tone.white.with(0.14)) : pick(0xDADCE1, 0x2F3237) }
+    var tileDown: Color { onGlass ? pick(Self.ink.with(0.19), Tone.white.with(0.19)) : pick(0xD2D5DA, 0x36393F) }
     /// Over the Next half of its button: with the pointer, and pressed.
     var nextOver: Color { pick(Self.ink.with(0.06), Self.paper.with(0.06)) }
     var nextDown: Color { pick(Self.ink.with(0.13), Self.paper.with(0.13)) }
@@ -120,15 +122,13 @@ struct WindowTheme: Equatable {
     var picture: Color { Tone(0x17181B).color }
     var pictureBody: Color { Tone(0x17181B).color }
     var pictureLine: Color { Self.silver.color }
-    /// The menu bar menu.
-    var menu: Color { pick(0xFFFFFF, 0x1D1E21) }
     var shadow: Color { .black.opacity(dark ? 0.30 : 0.10) }
     var listShadow: Color { .black.opacity(dark ? 0.50 : 0.24) }
 
     // MARK: Words
 
     var text: Color { strong ? pick(0x000000, 0xFFFFFF) : pick(Self.ink, Self.paper) }
-    var softText: Color { strong ? pick(0x3A3C42, 0xD2D4D9) : pick(0x5A5C63, 0xA0A2A9) }
+    var softText: Color { strong ? pick(0x3A3C42, 0xD2D4D9) : onGlass ? pick(0x4A4C52, 0xC2C4C9) : pick(0x5A5C63, 0xA0A2A9) }
     /// Greyed.
     var offText: Color { pick(0x85878E, 0x7C7E85) }
 

@@ -5,13 +5,16 @@ import SwiftUI
 struct Pressable: ButtonStyle {
     let look: WindowTheme.Look
     var radius = 8.0
+    /// For the menu bar menu, which looks after the keyboard itself.
+    var hasKeyboard = false
 
-    init(_ look: WindowTheme.Look, radius: Double = 8) {
+    init(_ look: WindowTheme.Look, radius: Double = 8, hasKeyboard: Bool = false) {
         self.look = look
         self.radius = radius
+        self.hasKeyboard = hasKeyboard
     }
 
-    func makeBody(configuration: Configuration) -> some View { Face(label: configuration.label, isPressed: configuration.isPressed, look: look, radius: radius) }
+    func makeBody(configuration: Configuration) -> some View { Face(label: configuration.label, isPressed: configuration.isPressed, look: look, radius: radius, hasKeyboard: hasKeyboard) }
 
     private struct Face<Label: View>: View {
         @Environment(\.windowTheme) private var theme
@@ -20,6 +23,7 @@ struct Pressable: ButtonStyle {
         let isPressed: Bool
         let look: WindowTheme.Look
         let radius: Double
+        let hasKeyboard: Bool
         @State private var isOver = false
 
         var body: some View {
@@ -30,7 +34,7 @@ struct Pressable: ButtonStyle {
                 .overlay { if let edge = theme.edge(look, touch) { windowShape(radius).strokeBorder(edge, lineWidth: 1).allowsHitTesting(false) } }
                 .contentShape(windowShape(radius))
                 // Rows in a box touch its edges, so there the line is inside.
-                .modifier(KeyboardLine(radius: look == .boxRow || radius == 0 ? 9 : radius, gap: look == .boxRow || radius == 0 ? -5 : 2))
+                .modifier(KeyboardLine(radius: look == .boxRow || radius == 0 ? 9 : radius, gap: look == .boxRow || radius == 0 ? -5 : 2, isOn: hasKeyboard))
                 .onHover { isOver = $0 }
         }
     }
@@ -48,6 +52,7 @@ struct KeyboardLine: ViewModifier {
     let radius: Double
     /// Rows that touch each other have it inside.
     var gap = 2.0
+    var isOn = false
     #if DEBUG
     /// For pictures: the keyboard has nowhere to be while the screen is locked.
     static let showsAll = UserDefaults.standard.bool(forKey: "GlyoKeyboardLines")
@@ -57,7 +62,7 @@ struct KeyboardLine: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            if isFocused || Self.showsAll {
+            if isFocused || isOn || Self.showsAll {
                 windowShape(radius + gap + 2).strokeBorder(theme.focus, lineWidth: 2).padding(-gap - 2).allowsHitTesting(false)
             }
         }

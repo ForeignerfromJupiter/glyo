@@ -2,23 +2,19 @@ import DeviceKit
 import GlyoModel
 import SwiftUI
 
-/// The drawn part of the menu bar menu (Dec 31, version A that Ashik picked). Purple means Glyo is on, grey means off
-/// or paused, and red means low battery; the words always say it too.
+/// The drawn part of the menu bar menu (version A, that Ashik picked on Dec 31). Its colours are the window's: orange
+/// means Glyo is on, grey means off or paused, red means low battery, and the words always say it too.
 enum MenuStyle {
     static let width: CGFloat = 300
     static let inset: CGFloat = 14
-    static let purple = Color(red: 0.353, green: 0.294, blue: 0.941)
+}
 
-    static func ring(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0.62, green: 0.61, blue: 1) : purple }
-    static func warning(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 1, green: 0.52, blue: 0.46) : Color(red: 0.76, green: 0.13, blue: 0.10)
+private struct MenuLook: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    func body(content: Content) -> some View {
+        content.environment(\.windowTheme, WindowTheme(dark: scheme == .dark, strong: contrast == .increased, onGlass: true))
     }
-    static func soft(_ scheme: ColorScheme) -> Color { scheme == .dark ? .white.opacity(0.74) : .black.opacity(0.66) }
-    static func text(_ scheme: ColorScheme) -> Color { scheme == .dark ? .white.opacity(0.94) : .black.opacity(0.88) }
-    static func tile(_ scheme: ColorScheme, lit: Bool) -> Color {
-        scheme == .dark ? .white.opacity(lit ? 0.16 : 0.085) : .black.opacity(lit ? 0.11 : 0.055)
-    }
-    static func well(_ scheme: ColorScheme) -> Color { scheme == .dark ? .white.opacity(0.13) : .black.opacity(0.09) }
 }
 
 /// The device lines at the top.
@@ -35,6 +31,7 @@ struct MenuDevicesView: View {
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity)
         .frame(minWidth: MenuStyle.width)
+        .modifier(MenuLook())
     }
 }
 
@@ -57,6 +54,7 @@ struct MenuControlsView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(minWidth: MenuStyle.width)
+        .modifier(MenuLook())
     }
 
     private func tiles(_ app: MenuModel.AppTile?) -> some View {
@@ -64,7 +62,7 @@ struct MenuControlsView: View {
             TileButton(symbol: "pause.fill", title: "Pause", detail: "Pick how long", isFocused: model.focus == .pause) { model.choosePause() }
             if let app {
                 TileButton(symbol: app.isOff ? "play.fill" : "macwindow", title: app.isOff ? "Turn back on" : "Turn off",
-                           detail: app.isOff ? "Off in \(app.name)" : "Only in \(app.name)", isPurple: app.isOff,
+                           detail: app.isOff ? "Off in \(app.name)" : "Only in \(app.name)", isOrange: app.isOff,
                            isFocused: model.focus == .app) { model.toggleApp(app) }
             }
         }
@@ -107,16 +105,16 @@ private struct LineLayout<Icon: View, Trailing: View>: View {
     var isWarning = false
     @ViewBuilder let icon: Icon
     @ViewBuilder let trailing: Trailing
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
         HStack(spacing: 11) {
             icon.frame(width: 34, height: 34).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1.5) {
                 Text(name).font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(isDim ? MenuStyle.soft(scheme) : MenuStyle.text(scheme))
-                Text(detail).font(.system(size: 12))
-                    .foregroundStyle(isWarning ? MenuStyle.warning(scheme) : MenuStyle.soft(scheme))
+                    .foregroundStyle(isDim ? theme.softText : theme.text)
+                Text(detail).font(.system(size: 12, weight: isWarning ? .semibold : .regular))
+                    .foregroundStyle(isWarning ? theme.warning : theme.softText)
             }
             .lineLimit(1)
             .truncationMode(.middle)
@@ -134,12 +132,12 @@ private struct DeviceLineView: View {
     let isFocused: Bool
     let action: () -> Void
     @State private var hovering = false
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
         if line.click == .turnOff || line.click == .turnOn {
-            Button(action: action) { content.background(highlight).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
+            Button(action: action) { content }
+                .buttonStyle(MenuRowPress(hasKeyboard: isFocused))
                 .onHover { hovering = $0 }
                 .accessibilityHint(hint)
         } else {
@@ -154,26 +152,16 @@ private struct DeviceLineView: View {
         return line.together.isEmpty ? base : base + ", with " + line.together.joined(separator: " and ")
     }
 
-    private var highlight: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(isLit ? MenuStyle.tile(scheme, lit: false) : .clear)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-    }
-
     private var content: some View {
         LineLayout(name: line.name, detail: isLit ? hint : line.detail, isDim: line.look == .asleep, isWarning: line.isLow && !isLit) {
             icon
         } trailing: {
             if line.click == .setUp {
                 Button(action: action) {
-                    Text("Set Up…").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
+                    Text("Set Up…").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(theme.onAction)
                         .padding(.horizontal, 10).frame(height: 26)
-                        .background(Capsule().fill(MenuStyle.purple))
-                        .overlay(Capsule().strokeBorder(.primary.opacity(isFocused || hovering ? 0.8 : 0), lineWidth: 1.5))
                 }
-                .buttonStyle(.plain)
-                .onHover { hovering = $0 }
+                .buttonStyle(Pressable(.picked, radius: 13, hasKeyboard: isFocused))
             } else if let battery = line.battery {
                 BatteryLabel(battery: battery)
             }
@@ -181,14 +169,14 @@ private struct DeviceLineView: View {
     }
 
     @ViewBuilder private var icon: some View {
-        let soft = MenuStyle.soft(scheme)
+        let soft = theme.softText
         switch line.look {
         case .on:
-            symbol("computermouse.fill", size: 15, color: .white).background(Circle().fill(MenuStyle.purple))
+            symbol("computermouse.fill", size: 15, color: theme.onAction).background { OrangeCircle() }
         case .off:
-            symbol("computermouse.fill", size: 15, color: soft).background(Circle().fill(MenuStyle.well(scheme)))
+            symbol("computermouse.fill", size: 15, color: soft).background(Circle().fill(theme.tile))
         case .asleep:
-            symbol("moon.fill", size: 13, color: soft).background(Circle().fill(MenuStyle.well(scheme)))
+            symbol("moon.fill", size: 13, color: soft).background(Circle().fill(theme.tile))
         case .untouched:
             symbol(line.kind == .trackpad ? "rectangle.and.hand.point.up.left.fill" : "magicmouse.fill", size: 14, color: soft)
                 .overlay(Circle().strokeBorder(soft.opacity(0.75), lineWidth: 1.25))
@@ -200,19 +188,42 @@ private struct DeviceLineView: View {
     }
 }
 
+/// A line in the menu: grey under the pointer, a little away from the menu's edges.
+private struct MenuRowPress: ButtonStyle {
+    let hasKeyboard: Bool
+    func makeBody(configuration: Configuration) -> some View { Face(label: configuration.label, isPressed: configuration.isPressed, hasKeyboard: hasKeyboard) }
+
+    private struct Face<Label: View>: View {
+        @Environment(\.windowTheme) private var theme
+        let label: Label, isPressed: Bool, hasKeyboard: Bool
+        @State private var isOver = false
+        var body: some View {
+            label
+                .background {
+                    Color.clear.background(windowShape(9).fill(theme.fill(.row, isPressed ? .down : isOver ? .over : .rest)))
+                        .modifier(KeyboardLine(radius: 9, gap: -2, isOn: hasKeyboard))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                }
+                .contentShape(Rectangle())
+                .onHover { isOver = $0 }
+        }
+    }
+}
+
 private struct NoMouseLine: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
     var body: some View {
         LineLayout(name: "No mouse connected", detail: "Glyo starts when you connect one") {
-            Image(systemName: "computermouse").font(.system(size: 15)).foregroundStyle(MenuStyle.soft(scheme)).frame(width: 34, height: 34)
-                .overlay(Circle().strokeBorder(MenuStyle.soft(scheme), style: StrokeStyle(lineWidth: 1.25, dash: [3.2, 3])))
+            Image(systemName: "computermouse").font(.system(size: 15)).foregroundStyle(theme.softText).frame(width: 34, height: 34)
+                .overlay(Circle().strokeBorder(theme.softText, style: StrokeStyle(lineWidth: 1.25, dash: [3.2, 3])))
         } trailing: { EmptyView() }
     }
 }
 
 private struct BatteryLabel: View {
     let battery: DeviceLine.Battery
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
         HStack(spacing: 5) {
@@ -221,7 +232,10 @@ private struct BatteryLabel: View {
                 Image(systemName: symbol).symbolRenderingMode(.monochrome).font(.system(size: 14))
             }
         }
-        .foregroundStyle(battery.isLow ? MenuStyle.warning(scheme) : MenuStyle.soft(scheme))
+        .foregroundStyle(battery.isLow ? theme.onWarning : theme.softText)
+        .padding(.horizontal, battery.isLow ? 7 : 0)
+        .frame(height: battery.isLow ? 22 : nil)
+        .background { if battery.isLow { Capsule().fill(theme.warningFill) } }
         .accessibilityElement()
         .accessibilityLabel("Battery \(battery.text)" + (battery.charging ? ", charging" : ""))
     }
@@ -240,11 +254,11 @@ private struct BatteryLabel: View {
 
 private struct WarningMark: View {
     var size: CGFloat = 34
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
     var body: some View {
-        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 15)).foregroundStyle(MenuStyle.warning(scheme))
+        Image(systemName: "exclamationmark").font(.system(size: 15, weight: .bold)).foregroundStyle(theme.onNotice)
             .frame(width: size, height: size)
-            .background(Circle().fill(MenuStyle.well(scheme)))
+            .background(Circle().fill(theme.notice))
             .accessibilityHidden(true)
     }
 }
@@ -255,33 +269,28 @@ private struct TileButton: View {
     let symbol: String
     let title: String
     let detail: String
-    var isPurple = false
+    var isOrange = false
     let isFocused: Bool
     let action: () -> Void
-    @State private var hovering = false
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         Button(action: action) {
             VStack(alignment: .leading, spacing: 9) {
                 Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isPurple ? .white : MenuStyle.text(scheme))
+                    .foregroundStyle(isOrange ? theme.onAction : theme.text)
                     .frame(width: 28, height: 28)
-                    .background(Circle().fill(isPurple ? MenuStyle.purple : MenuStyle.well(scheme)))
+                    .background { if isOrange { OrangeCircle() } else { Circle().fill(theme.tile) } }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(MenuStyle.text(scheme))
-                    Text(detail).font(.system(size: 12)).foregroundStyle(MenuStyle.soft(scheme))
+                    Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
+                    Text(detail).font(.system(size: 12)).foregroundStyle(theme.softText)
                 }
                 .lineLimit(1)
             }
             .padding(11)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(MenuStyle.tile(scheme, lit: hovering || isFocused)))
-            .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .buttonStyle(Pressable(.quiet, radius: 11, hasKeyboard: isFocused))
     }
 }
 
@@ -289,15 +298,15 @@ private struct ChoosingView: View {
     let model: MenuModel
     let choices: [MenuModel.Choice]
     let last: PauseLength
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("Pause for how long?").font(.system(size: 13, weight: .semibold)).foregroundStyle(MenuStyle.text(scheme))
+                Text("Pause for how long?").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
                 Spacer()
                 Button { model.cancelChoosing() } label: {
-                    Image(systemName: "xmark").font(.system(size: 10.5, weight: .bold)).foregroundStyle(MenuStyle.soft(scheme))
+                    Image(systemName: "xmark").font(.system(size: 10.5, weight: .bold)).foregroundStyle(theme.softText)
                         .frame(width: 24, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -310,8 +319,8 @@ private struct ChoosingView: View {
                 }
             }
             HStack(spacing: 5) {
-                Text(EmergencyHotKey.displayString).font(.system(size: 12, weight: .medium)).foregroundStyle(MenuStyle.text(scheme))
-                Text("pauses right away").font(.system(size: 12)).foregroundStyle(MenuStyle.soft(scheme))
+                Text(EmergencyHotKey.displayString).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.text)
+                Text("pauses right away").font(.system(size: 12)).foregroundStyle(theme.softText)
             }
             .padding(.top, 2)
             .accessibilityElement(children: .combine)
@@ -327,25 +336,21 @@ private struct ChoiceButton: View {
     let isLit: Bool
     let isFocused: Bool
     let action: () -> Void
-    @State private var hovering = false
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         Button(action: action) {
             VStack(spacing: 1) {
-                Text(choice.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(isLit ? .white : MenuStyle.text(scheme))
-                Text(choice.detail).font(.system(size: 12)).foregroundStyle(isLit ? .white : MenuStyle.soft(scheme))
+                Text(choice.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(isLit ? theme.onAction : theme.text)
+                Text(choice.detail).font(.system(size: 12)).foregroundStyle(isLit ? theme.onActionSoft : theme.softText)
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity)
             .frame(height: 46)
-            .background(shape.fill(isLit ? MenuStyle.purple : MenuStyle.tile(scheme, lit: hovering || isFocused)))
-            .overlay(shape.strokeBorder(.white.opacity(isLit && (hovering || isFocused) ? 0.55 : 0), lineWidth: 1.5))
-            .contentShape(shape)
+            .overlay(alignment: .topTrailing) { if isLit { Tick().padding(8) } }
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .buttonStyle(Pressable(isLit ? .picked : .quiet, radius: 11, hasKeyboard: isFocused))
+        .accessibilityAddTraits(isLit ? .isSelected : [])
     }
 }
 
@@ -354,15 +359,15 @@ private struct MenuCard<Icon: View, Buttons: View>: View {
     let detail: String
     @ViewBuilder let icon: Icon
     @ViewBuilder let buttons: Buttons
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 icon.frame(width: 38, height: 38)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(MenuStyle.text(scheme)).monospacedDigit()
-                    Text(detail).font(.system(size: 12)).foregroundStyle(MenuStyle.soft(scheme))
+                    Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text).monospacedDigit()
+                    Text(detail).font(.system(size: 12)).foregroundStyle(theme.softText)
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
@@ -371,7 +376,7 @@ private struct MenuCard<Icon: View, Buttons: View>: View {
             HStack(spacing: 8) { buttons }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(MenuStyle.tile(scheme, lit: false)))
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.tile))
         .padding(.horizontal, MenuStyle.inset)
         .padding(.top, 5)
         .padding(.bottom, 6)
@@ -384,42 +389,36 @@ private struct CardButton: View {
     let isMain: Bool
     let isFocused: Bool
     let action: () -> Void
-    @State private var hovering = false
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         Button(action: action) {
             HStack(spacing: 7) {
                 if let symbol { Image(systemName: symbol).font(.system(size: 11)).accessibilityHidden(true) }
                 Text(title)
             }
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(isMain ? .white : MenuStyle.text(scheme))
+            .foregroundStyle(isMain ? theme.onAction : theme.text)
             .frame(maxWidth: .infinity)
             .frame(height: 32)
-            .background(shape.fill(isMain ? MenuStyle.purple : MenuStyle.well(scheme)))
-            .overlay(shape.strokeBorder(.primary.opacity(hovering || isFocused ? 0.5 : 0), lineWidth: 1.5))
-            .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .buttonStyle(Pressable(isMain ? .picked : .quiet, hasKeyboard: isFocused))
     }
 }
 
 private struct CountdownRing: View {
     let fraction: Double?
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.windowTheme) private var theme
 
     var body: some View {
         ZStack {
-            Circle().stroke(MenuStyle.well(scheme), lineWidth: 4)
+            Circle().stroke(theme.tile, lineWidth: 4)
             if let fraction {
                 Circle().trim(from: 0, to: fraction)
-                    .stroke(MenuStyle.ring(scheme), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .stroke(theme.mark, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            Image(systemName: "pause.fill").font(.system(size: 13)).foregroundStyle(MenuStyle.text(scheme))
+            Image(systemName: "pause.fill").font(.system(size: 13)).foregroundStyle(theme.text)
         }
         .padding(2)
         .accessibilityHidden(true)
