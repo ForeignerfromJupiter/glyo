@@ -23,7 +23,8 @@ public struct ProfileContext: Hashable, Sendable {
 public struct ResolvedSettings: Equatable, Sendable {
     /// The global settings with the matching profiles' changes laid over them.
     public var settings: GlyoSettings
-    /// Some matching profile turns Glyo off here.
+    /// The app's or the display's profile turns Glyo off here. Whether one mouse is off is for `MouseSwitch` alone, which
+    /// also counts that mouse's profile, so the menu, the window and the event tap can't disagree.
     public var glyoOff: Bool
     /// The ring to open: the most specific profile's own ring, or the global one.
     public var ring: ActionRingConfig
@@ -56,7 +57,7 @@ public enum ProfileResolver {
             apply(profile.overrides, to: &result)
             if let own = profile.ring { ring = own }
         }
-        return ResolvedSettings(settings: result, glyoOff: applied.contains { $0.glyoOff }, ring: ring, applied: applied)
+        return ResolvedSettings(settings: result, glyoOff: applied.contains { $0.glyoOff && $0.match.kind != .device }, ring: ring, applied: applied)
     }
 
     /// Lays one profile's changes over settings, field by field.

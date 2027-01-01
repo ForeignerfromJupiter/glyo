@@ -188,7 +188,7 @@ extension WindowModel {
         case .permission: "Glyo needs permission"
         case .steppedAside: "Glyo stepped aside"
         case .safeMode: "Glyo is in safe mode"
-        case .off, .offAlone: "Glyo is off for this mouse"
+        case .off: "Glyo is off for this mouse"
         case .offHere: "Glyo is off \(scope.inPlace)"
         }
     }

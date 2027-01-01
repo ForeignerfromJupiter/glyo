@@ -12,7 +12,7 @@ extension Scope {
         return s
     }
 
-    /// Glyo does nothing for this mouse there: it's off in the app, or for the mouse.
+    /// Glyo does nothing there, for this mouse and any other. A mouse that's off itself is `MouseSwitch`'s.
     public func isOff(on deviceID: String) -> Bool { resolved(settings, on: deviceID).glyoOff }
 
     private func resolved(_ s: GlyoSettings, on deviceID: String) -> ResolvedSettings {

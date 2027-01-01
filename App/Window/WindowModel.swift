@@ -13,7 +13,7 @@ import WindowLogic
 @Observable
 final class WindowModel {
     /// Why Glyo does nothing right now, if it doesn't.
-    enum Out: Equatable { case paused, permission, steppedAside, safeMode, off, offHere, offAlone }
+    enum Out: Equatable { case paused, permission, steppedAside, safeMode, off, offHere }
 
     /// The pages of a part, by what's on them. `parent(of:)` says where the way back goes.
     enum Page: Hashable {
@@ -258,7 +258,7 @@ final class WindowModel {
         case .unstable: return .steppedAside
         }
         guard let device else { return nil }
-        return MouseSwitch(devices: devices, store: store).offNow.contains(device.id) ? .off : place.isOff ? .offHere : place.isOff(on: device.id) ? .offAlone : nil
+        return MouseSwitch(devices: devices, store: store).offNow.contains(device.id) ? .off : place.isOff ? .offHere : nil
     }
 
     var outText: String? {
@@ -268,7 +268,7 @@ final class WindowModel {
         case .permission: "Glyo needs permission, so buttons and scrolling work as they came"
         case .steppedAside: "Glyo stepped aside, so buttons and scrolling work as they came"
         case .safeMode: "Glyo is in safe mode, so buttons and scrolling work as they came"
-        case .off, .offAlone: "Glyo is off for this mouse, so it works as it came"
+        case .off: "Glyo is off for this mouse, so it works as it came"
         case .offHere: "Glyo is off \(scope.inPlace), so buttons and scrolling work as they came"
         }
     }

@@ -38,7 +38,8 @@ public struct Scope: Equatable, Sendable {
     /// Nil: every app.
     public var kind: ProfileMatch.Kind? { if case .mouse = target { .device } else { profile?.match.kind } }
     public var isEvery: Bool { kind == nil }
-    public var isOff: Bool { profile?.glyoOff == true }
+    /// Glyo is off in this app or on this display. Whether it's off for one mouse, `MouseSwitch` says.
+    public var isOff: Bool { kind != .device && profile?.glyoOff == true }
     /// The app it's about, for its icon.
     public var appID: String? { kind == .app ? profile?.match.ids.first : nil }
 

@@ -101,11 +101,19 @@ import Testing
         #expect(!RingSummary.make(in: Scope(s, .profile(s.profiles[1].id)), parts: [], deviceID: "mx", glyoOn: true).lines[0].byGlyo)
     }
 
-    @Test func aMouseThatIsOffIsOffInEveryApp() {
+    /// The window hears it from `MouseSwitch`, like the menu, and undoing puts a profile from 1.0.5 back as it was.
+    @Test func aMouseThatIsOffIsTurnedOnAndBack() {
         var s = settings()
         s.profiles[0].glyoOff = true
-        #expect(Scope(s, .every).isOff(on: "mx") && !Scope(s, .every).isOff(on: "g304"))
-        #expect(!PartSummary.make(wheel, in: Scope(s, .every), deviceID: "mx", glyoOn: true).isFilled)
+        let old = s
+        #expect(!Scope(s, .every).isOff(on: "mx") && !Scope(s, .mouse("mx", name: "MX")).isOff)
+        #expect(MouseSwitch.chosenOff(in: s) == ["mx"])
+        let on = SettingChange.offMice([], in: s, text: "")
+        on.apply(to: &s)
+        #expect(MouseSwitch.chosenOff(in: s).isEmpty && s.profiles[0].overrides == old.profiles[0].overrides)
+        #expect(on.canUndo(in: s))
+        on.undo(in: &s)
+        #expect(s == old)
     }
 
     /// One sentence on two lines is read as one.

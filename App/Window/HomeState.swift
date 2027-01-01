@@ -38,10 +38,10 @@ struct HomeState: View {
                 PushButton(title: "Turn Glyo back on", isMain: true, height: 36, action: model.app.resume)
             }
         case .off:
-            StatePanel(icon: "computermouse", title: "Glyo is off for this mouse", text: "You turned it off in the menu bar. It works like any normal mouse now. Your buttons and scrolling are kept.") {
+            StatePanel(icon: "computermouse", title: "Glyo is off for this mouse", text: "You turned it off. It works like any normal mouse now. Your buttons and scrolling are kept.") {
                 PushButton(title: "Turn Back On", isMain: true, height: 36, action: model.turnMouseOn)
             }
-        case .paused, .offHere, .offAlone: EmptyView()
+        case .paused, .offHere: EmptyView()
         }
     }
 
@@ -118,7 +118,7 @@ struct StatePanel<Content: View>: View {
 extension WindowModel {
     /// What the first screen is about instead of the names. A pause has its own place at the top.
     var homeState: Out? {
-        guard isHome, let out, ![.paused, .offHere, .offAlone].contains(out) else { return nil }
+        guard isHome, let out, ![.paused, .offHere].contains(out) else { return nil }
         return out
     }
 

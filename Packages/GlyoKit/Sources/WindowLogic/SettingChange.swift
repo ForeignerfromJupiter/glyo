@@ -1,6 +1,7 @@
 import DeviceKit
 import Foundation
 import GlyoModel
+import Profiles
 
 /// One change made in the window: what it says at the top right, and exactly what Undo puts back.
 ///
@@ -26,8 +27,8 @@ public struct SettingChange: Equatable, Sendable {
         case profiles([Profile])
         /// How pages glide to a stop, in every app and in the ones with scrolling of their own.
         case glide(GlyoSettings.Scrolling, [Profile])
-        /// The mice Glyo is off for.
-        case offMice(Set<String>)
+        /// The mice Glyo is off for, and the profiles that say so since 1.0.5, when one of those changes along.
+        case offMice(Set<String>, [Profile]?)
         /// The one look of the pointer.
         case look(PointerLook)
     }
@@ -158,7 +159,9 @@ public struct SettingChange: Equatable, Sendable {
         case let .glide(v, places):
             s.scrolling = v
             s.profiles = places
-        case let .offMice(v): s.offMice = v
+        case let .offMice(v, places):
+            s.offMice = v
+            if let places { s.profiles = places }
         case let .look(v): s.pointerLook = v
         }
     }
@@ -182,7 +185,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .profile(id, v, _): s.profiles.first { $0.id == id } == v
         case let .profiles(v): s.profiles == v
         case let .glide(v, places): s.scrolling == v && s.profiles == places
-        case let .offMice(v): s.offMice == v
+        case let .offMice(v, places): s.offMice == v && places.map { $0 == s.profiles } != false
         case let .look(v): s.pointerLook == v
         }
     }
@@ -200,7 +203,10 @@ public struct SettingChange: Equatable, Sendable {
 
     /// Glyo on or off for a mouse. `MouseSwitch` says which ones go together.
     public static func offMice(_ new: Set<String>, in s: GlyoSettings, text: String) -> SettingChange {
-        SettingChange(text: text, before: .offMice(s.offMice), after: .offMice(new))
+        var next = s
+        MouseSwitch.choose(new, in: &next)
+        let moves = next.profiles != s.profiles
+        return SettingChange(text: text, before: .offMice(s.offMice, moves ? s.profiles : nil), after: .offMice(next.offMice, moves ? next.profiles : nil))
     }
 
     public static func look(_ new: PointerLook, in s: GlyoSettings, text: String) -> SettingChange {

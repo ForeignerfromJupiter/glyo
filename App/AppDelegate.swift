@@ -754,7 +754,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var mouseSwitch: MouseSwitch { MouseSwitch(devices: devices, store: settings) }
 
     func toggleMouse(_ id: String) {
-        settings.settings.offMice = mouseSwitch.toggled(id)
+        var new = settings.settings
+        MouseSwitch.choose(mouseSwitch.toggled(id), in: &new)
+        settings.settings = new
     }
 
     /// The menu's device lines, also used for the low battery warning in the menu bar.

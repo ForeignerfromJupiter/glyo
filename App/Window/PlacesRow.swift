@@ -99,8 +99,8 @@ struct PlaceActions: View {
     var body: some View {
         let scope = model.scope
         HStack(spacing: 8) {
-            // One mouse is turned off in the menu, so there's only one way to do that.
-            if scope.kind != .device || scope.isOff {
+            // One mouse is turned off and on as a whole (`MouseSwitch`), so there's only one way to do that.
+            if scope.kind != .device {
                 PushButton(title: scope.isOff ? "Turn Glyo On Here" : "Turn Glyo Off Here", isMain: scope.isOff, height: 32) { model.make(scope.turningOff(!scope.isOff)) }
             }
             if scope.profile != nil {

@@ -88,4 +88,80 @@ import Testing
         let devices: [(id: String, senderIDs: [UInt64])] = [("mx", [10])]
         #expect(ProfileCompiler.compile(s, app: nil, off: ["gone"], devices: devices, displays: []) == s.runtimeConfig(devices: devices))
     }
+
+    // MARK: Off since 1.0.5, by "Turn Glyo off for this mouse" in its profile
+
+    private func since105(_ id: String = "g304", with overrides: ProfileOverrides = .init()) -> GlyoSettings {
+        var s = GlyoSettings()
+        s.profiles = [Profile(name: "G304", match: .device(id), glyoOff: true, overrides: overrides)]
+        return s
+    }
+    private func mice(_ s: GlyoSettings, _ mice: [MouseSwitch.Mouse]? = nil, lent: Set<String> = []) -> MouseSwitch {
+        MouseSwitch(mice: mice ?? [mx, g304], settings: s, lent: lent)
+    }
+
+    @Test func aProfileThatTurnsAMouseOffCounts() {
+        let s = since105()
+        #expect(mice(s).offNow == ["g304"])
+        // The MX is the last one on then.
+        #expect(!mice(s).canTurnOff("mx"))
+    }
+
+    @Test func oneClickTurnsItOnAndKeepsTheRestOfItsProfile() {
+        var own = ProfileOverrides()
+        own.scrolling = .init(preset: .fast)
+        var s = since105(with: own)
+        MouseSwitch.choose(mice(s).toggled("g304"), in: &s)
+        #expect(mice(s).offNow.isEmpty)
+        #expect(s.profiles.count == 1 && !s.profiles[0].glyoOff && s.profiles[0].overrides == own)
+        // Off again the way it's done now.
+        MouseSwitch.choose(mice(s).toggled("g304"), in: &s)
+        #expect(s.offMice == ["g304"] && !s.profiles[0].glyoOff && mice(s).offNow == ["g304"])
+    }
+
+    @Test func aProfileWithNothingLeftInItGoes() {
+        var s = since105()
+        MouseSwitch.choose([], in: &s)
+        #expect(s.profiles.isEmpty)
+    }
+
+    @Test func anotherMouseTurnedOffLeavesThatProfileAlone() {
+        var s = since105()
+        let third = MouseSwitch.Mouse(id: "third", senderIDs: [30], isAwake: true)
+        let before = s.profiles
+        MouseSwitch.choose(mice(s, [mx, g304, third]).toggled("mx"), in: &s)
+        #expect(s.profiles == before && s.offMice == ["mx"])
+        #expect(mice(s, [mx, g304, third]).offNow == ["mx", "g304"])
+        #expect(!mice(s, [mx, g304, third]).canTurnOff("third"))
+    }
+
+    @Test func oneProfileForTwoMiceTurnsOnlyOneOn() {
+        var s = GlyoSettings()
+        s.profiles = [Profile(name: "Both", match: ProfileMatch(kind: .device, ids: ["mx", "g304"]), glyoOff: true)]
+        #expect(mice(s).offNow == ["mx", "g304"])
+        MouseSwitch.choose(mice(s).toggled("mx"), in: &s)
+        #expect(mice(s).offNow == ["g304"])
+    }
+
+    @Test func onlyTheProfileThatWinsCounts() {
+        var s = GlyoSettings()
+        s.profiles = [Profile(name: "First", match: .device("g304")), Profile(name: "Second", match: .device("g304"), glyoOff: true)]
+        #expect(mice(s).offNow.isEmpty)
+    }
+
+    /// The last one awake works for now, whichever way it was turned off. The tap hears the same as the menu.
+    @Test func theTapDoesWhatTheMenuSays() {
+        let s = since105()
+        let devices = [(id: "mx", senderIDs: [UInt64(10)]), (id: "g304", senderIDs: [UInt64(20)])]
+        func passes(_ sender: UInt64, _ m: MouseSwitch) -> Bool {
+            let run = ProfileCompiler.compile(s, app: nil, off: m.offNow, devices: devices, displays: [])
+            guard let v = run.variants else { return run.passThrough }
+            let slot = v.senders.first { $0.senderID == sender }.map { Int($0.slot) } ?? 0
+            return v.configs[slot * v.displaySlots].passThrough
+        }
+        #expect(passes(20, mice(s)) && !passes(10, mice(s)))
+        let alone = mice(s, [asleep(mx), g304])
+        #expect(alone.lentAfter(connecting: ["g304"]) == ["g304"])
+        #expect(!passes(20, mice(s, [asleep(mx), g304], lent: ["g304"])))
+    }
 }

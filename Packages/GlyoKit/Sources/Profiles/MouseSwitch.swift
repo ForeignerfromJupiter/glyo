@@ -1,3 +1,5 @@
+import GlyoModel
+
 /// Turning Glyo off for one mouse by clicking it in the menu (Dec 31, Ashik's ask), and the two rules around it:
 /// - One mouse always stays on, so the only mouse can't be turned off by accident. Pausing is for that.
 /// - A mouse that's off but is the only one awake is lent: it works for now, and is off again as soon as another
@@ -28,6 +30,35 @@ public struct MouseSwitch: Equatable, Sendable {
         self.mice = mice
         self.chosenOff = chosenOff
         self.lent = lent
+    }
+
+    public init(mice: [Mouse], settings: GlyoSettings, lent: Set<String> = []) {
+        self.init(mice: mice, chosenOff: Self.chosenOff(in: settings), lent: lent)
+    }
+
+    /// Every mouse the person turned off: in the menu, or up to 1.0.5 with "Turn Glyo off for this mouse" in its profile.
+    /// Both mean the same, so a mouse's profile never turns Glyo off by itself (`ProfileResolver`).
+    public static func chosenOff(in settings: GlyoSettings) -> Set<String> {
+        var decided: Set<String> = [], off = settings.offMice
+        // The first profile of a mouse is the one that counts.
+        for profile in settings.profiles where profile.match.kind == .device {
+            if profile.glyoOff { off.formUnion(Set(profile.match.ids).subtracting(decided)) }
+            decided.formUnion(profile.match.ids)
+        }
+        return off
+    }
+
+    /// Saves a choice. A profile from 1.0.5 that says off stays as it is until one of its mice is turned on.
+    public static func choose(_ off: Set<String>, in settings: inout GlyoSettings) {
+        settings.profiles = settings.profiles.compactMap { profile in
+            guard profile.match.kind == .device, profile.glyoOff, !off.isSuperset(of: profile.match.ids) else { return profile }
+            var on = profile
+            on.glyoOff = false
+            return on.changesNothing ? nil : on
+        }
+        let kept = settings.offMice.intersection(off)
+        settings.offMice = []
+        settings.offMice = off.subtracting(chosenOff(in: settings)).union(kept)
     }
 
     /// This mouse and the ones that go off and on with it.
