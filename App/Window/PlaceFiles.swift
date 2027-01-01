@@ -30,7 +30,7 @@ extension WindowModel {
     /// Nothing is added before the question is answered.
     func load(_ url: URL) {
         do {
-            loading = LoadedPlaces(try ProfileTransfer.preview(Data(contentsOf: url), existingNames: Set(store.settings.profiles.map(\.name))))
+            loading = LoadedPlaces(try ProfileTransfer.preview(Data(contentsOf: url), into: store.settings.profiles))
             toggle(.load)
         } catch {
             problem = (error as? ProfileTransfer.ImportError)?.description ?? "The file couldn’t be read. \(error.localizedDescription)"

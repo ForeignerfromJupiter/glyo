@@ -50,7 +50,10 @@ struct ProfileTransferMenu: View {
 
     private var message: String {
         guard let pending else { return "" }
-        let names = pending.profiles.map(\.name).joined(separator: ", ")
+        var names = pending.profiles.map(\.name).joined(separator: ", ")
+        // There's no Undo in this window.
+        let old = ProfileTransfer.replaced(by: pending, in: store.settings.profiles).map(\.name).joined(separator: ", ")
+        if !old.isEmpty { names += "\n\nThis replaces what you have now for \(old). To keep that, cancel and export it first." }
         guard !pending.risky.isEmpty else { return names }
         return names + "\n\nThese run code or open things on your Mac. Only keep them if you trust whoever made this file:\n"
             + pending.risky.map { "• " + $0 }.joined(separator: "\n")
@@ -77,7 +80,7 @@ struct ProfileTransferMenu: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let data = try Data(contentsOf: url)
-            pending = try ProfileTransfer.preview(data, existingNames: Set(store.settings.profiles.map(\.name)))
+            pending = try ProfileTransfer.preview(data, into: store.settings.profiles)
         } catch let error as ProfileTransfer.ImportError {
             problem = error.description
         } catch {
@@ -87,7 +90,7 @@ struct ProfileTransferMenu: View {
 
     private func finish(keepRisky: Bool) {
         guard let pending else { return }
-        store.settings.profiles += ProfileTransfer.profilesToAdd(pending, keepRisky: keepRisky)
+        store.settings.profiles = ProfileTransfer.merging(pending, keepRisky: keepRisky, into: store.settings.profiles)
         self.pending = nil
     }
 }

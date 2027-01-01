@@ -64,28 +64,57 @@ public enum ProfileTransfer {
         return try encoder.encode(File(profiles: profiles))
     }
 
-    /// Reads a file. Profiles get fresh IDs, and names that already exist get " 2", " 3" and so on.
-    public static func preview(_ data: Data, existingNames: Set<String>) throws -> Preview {
+    /// Reads a file. Profiles get fresh IDs. A name that another profile already has gets " 2", " 3" and so on; one
+    /// that will be replaced gives its name free. Two for the same thing: only the first ever worked, so only that comes.
+    public static func preview(_ data: Data, into existing: [Profile]) throws -> Preview {
         guard let file = try? JSONDecoder().decode(File.self, from: data) else { throw ImportError.notAProfileFile }
         guard file.glyoProfiles <= formatVersion else { throw ImportError.newerVersion(file.glyoProfiles) }
         guard !file.profiles.isEmpty else { throw ImportError.empty }
-        var names = existingNames
         var profiles: [Profile] = []
-        var risky: [String] = []
-        for var profile in file.profiles {
+        for profile in file.profiles {
+            guard var profile = without(profiles, in: profile) else { continue }
             profile.id = UUID()
-            profile.name = uniqueName(profile.name, taken: names)
-            names.insert(profile.name)
-            for action in actions(in: profile) where isRisky(action) {
-                risky.append("\(profile.name): \(action.title)")
-            }
             profiles.append(profile)
+        }
+        var names = Set(existing.compactMap { without(profiles, in: $0)?.name })
+        var risky: [String] = []
+        for i in profiles.indices {
+            profiles[i].name = uniqueName(profiles[i].name, taken: names)
+            names.insert(profiles[i].name)
+            risky += actions(in: profiles[i]).filter(isRisky).map { "\(profiles[i].name): \($0.title)" }
         }
         return Preview(profiles: profiles, risky: risky)
     }
 
-    /// The profiles to add. Without `keepRisky`, risky actions are removed (the trigger does nothing extra).
-    public static func profilesToAdd(_ preview: Preview, keepRisky: Bool) -> [Profile] {
+    /// What's left of `profile` once the others cover their part: an app, a mouse or a display has only one. Nil: nothing.
+    private static func without(_ others: [Profile], in profile: Profile) -> Profile? {
+        let taken = others.filter { $0.match.kind == profile.match.kind }.flatMap(\.match.ids)
+        var left = profile
+        left.match.ids.removeAll(where: taken.contains)
+        return left.match.ids.isEmpty && !profile.match.ids.isEmpty ? nil : left
+    }
+
+    /// The profiles that lose something to what's in the file.
+    public static func replaced(by preview: Preview, in existing: [Profile]) -> [Profile] {
+        existing.filter { without(preview.profiles, in: $0) != $0 }
+    }
+
+    /// All of them after loading. One that replaces another takes its seat in the list and its ID.
+    /// Without `keepRisky`, risky actions are removed (the trigger does nothing extra).
+    public static func merging(_ preview: Preview, keepRisky: Bool, into existing: [Profile]) -> [Profile] {
+        profilesToAdd(preview, keepRisky: keepRisky).reduce(existing) { all, new in
+            var out = all.map { without([new], in: $0) }, new = new
+            if let seat = out.firstIndex(of: nil) {
+                new.id = all[seat].id
+                out[seat] = new
+            } else {
+                out.append(new)
+            }
+            return out.compactMap { $0 }
+        }
+    }
+
+    static func profilesToAdd(_ preview: Preview, keepRisky: Bool) -> [Profile] {
         keepRisky ? preview.profiles : preview.profiles.map(strippingRisky)
     }
 

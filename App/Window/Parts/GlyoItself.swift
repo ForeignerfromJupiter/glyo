@@ -116,11 +116,12 @@ struct LoadQuestion: View {
     var body: some View {
         if let file = model.loading {
             if file.risky.isEmpty {
-                PopupQuestion(title: file.question, text: "It’s added to what you have. Undo takes it out again.",
+                PopupQuestion(title: file.question, text: file.replacing(in: model.store.settings),
                               yes: "Load It", no: "Cancel", action: { model.finishLoading(keepRisky: false) }, cancel: model.closeList)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(file.question).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text).fixedSize(horizontal: false, vertical: true)
+                    Text(file.replacing(in: model.store.settings)).font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
                     Text("These run code or open things on your Mac. Only keep them if you trust whoever made this file.").font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
