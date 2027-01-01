@@ -15,7 +15,7 @@ import Testing
         // 045e is Microsoft for USB and someone else for Bluetooth, and nothing says which. 1532 is only in the USB list.
         #expect(name("Bluetooth Low Energy-045e-ffff-0a1b2c3d") == "Bluetooth mouse")
         #expect(name("USB-045e-ffff-02100000") == "Microsoft mouse")
-        #expect(name("Bluetooth Low Energy-1532-ffff-0a1b2c3d") ?.hasPrefix("Razer") == true)
+        #expect(name("Bluetooth Low Energy-1532-ffff-0a1b2c3d")?.hasPrefix("Razer") == true)
         #expect(name("demo") == nil)
     }
 }
