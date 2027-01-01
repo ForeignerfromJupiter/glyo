@@ -113,6 +113,15 @@ enum DevWindow {
             controller.standInScreen = size.count == 2 ? CGSize(width: size[0], height: size[1]) : nil
             say("window \(window?.frame.size ?? .zero), stands at \(window?.frame.origin ?? .zero)")
         case "wheel": wheel(at: point(), by: number())
+        case "slide":
+            // A window narrower than what's in it, moved sideways.
+            guard let content = window?.contentView, let area = firstWide(in: content) else { say("nothing is wider than the window"); break }
+            area.contentView.scroll(to: NSPoint(x: number(), y: 0))
+            area.reflectScrolledClipView(area.contentView)
+            say("slid to \(area.contentView.bounds.minX)")
+        // As if the display it was on had been unplugged.
+        case "lost": window?.setFrameOrigin(NSPoint(x: 9000, y: 9000))
+        case "where": say("window at \(window?.frame ?? .zero), on a display: \(window?.screen != nil)")
         case "drag":
             let from = point(), to = point()
             click([.mouseMoved, .leftMouseDown], at: from)
@@ -162,6 +171,15 @@ enum DevWindow {
         case "search": controller.model.search = word().replacingOccurrences(of: "_", with: " ")
         case "keepb": controller.model.tryOut(.compare); controller.model.feel(.b); controller.model.keepTrial()
         case "undo": controller.model.undo()
+        case "job":
+            // The list of jobs for the press of a button, and one of two picked from it: "job 3 copy".
+            let place = JobPlace.press(Int(number())), action: GlyoAction = word() == "copy" ? .system(.copy) : .system(.paste)
+            controller.model.show(.pick(place, nil))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { controller.model.choose(action, at: place) }
+            delay = 0.5
+        // What the menu, the window and the tap go by.
+        case "who": say("off \(app.mouseSwitch.offNow.sorted()), lent \(app.settings.lentMice.sorted()), saved off \(app.settings.settings.offMice.sorted()), note \(controller.model.note ?? "-")")
+        case "toggle": app.toggleMouse(word())
         case "feel": if let feel = ScrollPreset(rawValue: word()) { controller.model.make(controller.model.words.choosing(feel: feel)) }
         case "flick": controller.model.addForTesting(flick())
         case "quick": for _ in 0..<Int(number()) { controller.model.next() }
@@ -252,6 +270,11 @@ enum DevWindow {
         area.contentView.scroll(to: NSPoint(x: now.x, y: min(max(now.y + points, 0), most)))
         area.reflectScrolledClipView(area.contentView)
         say("scrolled \(now.y) to \(area.contentView.bounds.minY) of \(most)")
+    }
+
+    private static func firstWide(in view: NSView) -> NSScrollView? {
+        if let area = view as? NSScrollView, let page = area.documentView, page.frame.width > area.contentSize.width + 1 { return area }
+        return view.subviews.lazy.compactMap(firstWide).first
     }
 
     private static func key(_ name: String) {
