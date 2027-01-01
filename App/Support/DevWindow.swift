@@ -157,7 +157,7 @@ enum DevWindow {
         case "setup": controller.model.startSetup()
         case "offer": controller.model.offerSetup()
         case "show":
-            let pages: [String: WindowModel.Page] = ["numbers": .numbers, "record": .record, "shapes": .shapes, "try": .tryPage, "more": .wheelMore]
+            let pages: [String: WindowModel.Page] = ["numbers": .numbers, "record": .record, "shapes": .shapes, "try": .tryPage, "more": .wheelMore, "looks": .looks]
             if let page = pages[word()] { controller.model.show(page) }
         case "turn": controller.model.turned(word() == "right" ? .right : .down, steps: Int(number()))
         // The app in front, as if you had gone there.
