@@ -472,6 +472,8 @@ Something is wrong? **Back to 1.0.5:**
 - [ ] Use **Next** a few times, fast. It never gets stuck halfway.
 - [ ] On Wheel, pull **Speed** while you scroll in the box under it. You feel it right away. Press **Undo**: it's as it was.
 - [ ] Give a button another job, try it in another app, then Undo.
+- [ ] Pull the G304's receiver out. (Only switching the mouse off isn't enough: then it's asleep and stays at the top.) Gear → **Mice that aren’t connected**: it's there, with what's saved for it. **Forget**, then **Undo**, then put the receiver back: everything of it is as it was. (It's only in the list if something is saved for that mouse alone.)
+- [ ] Only if you like: System Settings → Displays → **Larger Text**. The window is smaller, the whole mouse and the pages scroll, and nothing is out of reach. Set it back: the window is as big as before.
 
 **4. Your real mice (3 minutes)**
 

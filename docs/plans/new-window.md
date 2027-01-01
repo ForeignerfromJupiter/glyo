@@ -138,6 +138,20 @@ The last row on Pointer, and its page: the Mac's own arrow or one of six, in thr
 
 Whenever something fades or moves, about 110 MB more are in use for one to two seconds (173 to 175 in all, 213 once). That's 27 pieces of graphics memory of 4 MB that SwiftUI takes to draw; any single part of the window asks for them, with every other one taken out. macOS takes them back by itself. Throwing the window away on closing and a second clean-up later made no difference, so neither is in.
 
+*Growing, found and fixed in the last round.* Two things kept memory each time something changed: the numbers that rolled (`numericText`, now they fade), and a page change that made SwiftUI forget to let go of the window (`WindowModel.withPage` says why).
+
+| MB, debug build, stand-in mice, sleeping screen | Before | Now |
+| --- | --- | --- |
+| Feel changed 50, 100, 150, 200 times, while it's changing | 237, 297, 357 and on | 172, 172, 172, 172 |
+| Three seconds later, and closed | 235 closed | 62, and 49 closed |
+| The same with Reduce Motion | | 172 each time, 49 closed |
+
+What's left is about 0.1 MB for each time the window is opened. It's AppKit's own: a soft edge (`NSScrollPocket`) stays in memory for every SwiftUI scroll view that leaves a window, in a tiny sample app too. That's why there's one scroll view for all pages. On a sleeping display macOS also never ends the movement a window opens with, and keeps a thread for each; that's not there when the screen is on.
+
+*A mouse that isn't connected* (`AwayMice`, WindowLogic): behind the gear, only when something is saved for one. Glyo never forgets by itself. Forgetting takes its name, sensor, pointer, wheel, whether it's off and its own changes, and Undo brings all of it back to where it was. A change 1.0.5 kept for two mice stays for the other.
+
+*A screen that's too small* (`WindowRoom`, WindowLogic): 1040 by 730 doesn't fit a 13-inch MacBook at its largest text, which has 1024 by about 550 between the menu bar and the Dock, and at 1280 by 832 it's about 10 points too high. There the window is as big as the screen allows. The bars stay, the whole mouse scrolls under the top one, a page scrolls beside its mouse, and lists stay inside the window. Narrower than 1016 (the Dock at the side) all of it scrolls sideways. Everywhere else not a point has changed.
+
 **Where it is now**
 
 | Old place | What it did | Where it is now |
