@@ -460,6 +460,8 @@ A new window and a new menu. About 15 minutes, with the MX Master 3S and the G30
 **4. The ring (1 minute)**
 
 - [ ] The ring → **Try It**, then the ring with its button, in the middle of the screen and close to an edge. Near an edge it moves in, and nothing covers the bubbles.
+- [ ] Move over the bubbles: each name shows in the middle, and the middle says Cancel again when you're back in it. Flick, rest on an app and let go in the middle: all as before.
+- [ ] Rest on an app in the middle of the screen and close to the right edge: the name of each window is easy to read.
 - [ ] Drag a bubble onto another on the ring's page: they swap. Undo.
 
 **5. The menu (2 minutes)**

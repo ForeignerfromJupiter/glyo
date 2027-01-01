@@ -91,7 +91,7 @@ What held it: the picture of the mouse twice, glows and other mice at full size,
 
 **Differs from the drawings**
 
-- The ring on the screen only got new colours. `colours.md` also puts the name of the bubble in the middle and grows it 1.16 times; it still stands beside the bubble, and grows 1.2 times.
+- The ring on the screen only got new colours. Since then the name of the bubble you're on stands in its middle, and the bubble grows 1.16 times, as in `colours.md` (Ashik, Jan 1, 2027). One line, or two, then shortened (`RingMiddleName`). In a fan the name stays beside the bubble; where it would cover another bubble or run off the screen, that fan's names go in the middle too (`RingGeometry.place`). The ring's page does the same for the bubble you point at; the others keep their names beside them.
 - "Turn Glyo Off Here" isn't there with one mouse picked: that's in the menu.
 - A ring opened in a rarer way (press twice, move, two buttons) is said in words on the ring's page and changed on the button's own page.
 
