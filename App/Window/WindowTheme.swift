@@ -146,7 +146,7 @@ struct WindowTheme: Equatable {
     /// A place without a bubble.
     var bubbleGap: Color { strong ? edge : pick(0x85878E, 0x7C7E85) }
 
-    // MARK: Low battery, and something that needs you
+    // MARK: Low battery
 
     var warning: Color { pick(0xC8102E, 0xFF7088) }
     /// The pill behind "12%".

@@ -13,7 +13,7 @@ struct HomeState: View {
     var body: some View {
         switch out {
         case .permission:
-            StatePanel(icon: "hand.raised.fill", isUrgent: true, title: "Glyo needs permission",
+            StatePanel(icon: "hand.raised.fill", title: "Glyo needs permission",
                        text: "macOS isn’t letting it work yet. Click Allow, then turn on Glyo in the list that opens. This window notices by itself.") {
                 WindowBox {
                     row(.accessibility, "Accessibility", "To change scrolling and clicks")
@@ -26,7 +26,7 @@ struct HomeState: View {
                 }
             }
         case .steppedAside:
-            StatePanel(icon: "exclamationmark", isUrgent: true, title: "Glyo stepped aside", text: "macOS kept interrupting it, so it got out of the way. Your mouse works like any normal mouse now. Your buttons and scrolling are kept.") {
+            StatePanel(icon: "exclamationmark", title: "Glyo stepped aside", text: "macOS kept interrupting it, so it got out of the way. Your mouse works like any normal mouse now. Your buttons and scrolling are kept.") {
                 PushButton(title: "Turn Glyo back on", isMain: true, height: 36, action: model.app.resume)
             }
         case .safeMode:
@@ -64,13 +64,12 @@ struct HomeState: View {
 struct StatePanel<Content: View>: View {
     @Environment(\.windowTheme) private var theme
     let icon: String
-    var isUrgent = false
     let title: String, text: String
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Image(systemName: icon).font(.system(size: 19, weight: .semibold)).foregroundStyle(isUrgent ? theme.warning : theme.text)
+            Image(systemName: icon).font(.system(size: 19, weight: .semibold)).foregroundStyle(theme.text)
                 .frame(width: 46, height: 46).background(Circle().fill(theme.tile)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.system(size: 26, weight: .bold)).foregroundStyle(theme.text).accessibilityAddTraits(.isHeader)

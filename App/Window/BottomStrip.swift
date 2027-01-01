@@ -88,7 +88,7 @@ struct BottomStrip: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 34)
-            .overlay(Capsule().strokeBorder(theme.edge, lineWidth: 1))
+            .overlay(Capsule(style: .circular).strokeBorder(theme.edge, lineWidth: 1))
         }
     }
 }

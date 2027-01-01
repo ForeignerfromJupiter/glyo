@@ -27,9 +27,9 @@ Until then Settings stays the window that opens. The new one opens only in a deb
 
 Parts 2 to 7 each add pages; the moving, Undo and the lists stay as they are.
 
-## Where it stands (Jan 1, 2027, part 2 built)
+## Where it stands (Jan 1, 2027, part 3 built)
 
-Everything on the mouse can be changed in the new window. Not tried by hand, and not with real mice.
+Everything today's Settings can do has its place in the new window, and every part of it works. Not tried by hand, and not with real mice.
 
 **Done**
 
@@ -41,14 +41,22 @@ Everything on the mouse can be changed in the new window. Not tried by hand, and
 - The ring's page (`b5ddf57`): what opens it, its bubbles, dragging one onto another, groups, size, Try It, Reset.
 - At the top (`4c64a07`): a pause says how long is left, with 15 minutes more and "Resume now". The name of a mouse opens its name to change, how it's connected and its setup.
 
-**Plainly off until their part comes:** search, the gear, "App or display", "Put the mouse back to how it was" and "Check this mouse".
+- **Works in** (`8090ad9`, part 3): the apps and displays at the bottom, adding, turning off, forgetting and saving one, and what every page looks like "only in Figma". `Scope` (WindowLogic) says what a page reads and where a change goes. One mouse *and* one app at the same time isn't possible in the settings, so it's never offered.
+- **This mouse** (`c34fed2`): "Check this mouse", its numbers, recording, "Put it back" with a question first and Undo, and setting up a new mouse in the window.
+- **Glyo itself** (`ac9b53d`): behind the gear.
+- **Every state** and "Try on a page" with comparing A and B (`80076b4`).
+- **Search** (`84151af`): `Finding.everything` (WindowLogic) covers the 93 settings of `where-everything-goes.md` by number, and a test asks for each of them in plain words. A new setting needs a line there. Cmd-F opens it, Return goes to the page of the first answer.
+- **The ring on the screen** in Marigold (`7cf5c2a`). It's the same ring for old Settings and the new window.
 
 **Memory** (MB, stand-in mice, locked screen, the same steps before and after)
 
 | | No window | Whole mouse | Wheel | Picking a job | Closed | Open and close three times |
 | --- | --- | --- | --- | --- | --- | --- |
 | Before (`52806cb`) | 21 | 86 | 88 | 97 | 80 | 118, and growing each time |
-| Now | 21 | 55 | 60 | 71 | 60 | 70, then 45 after about 25 s |
+| After part 2 | 21 | 56 | 61 | 72 | 60 | 74 to 76 |
+| After part 3 | 20 to 21 | 56 | 60 to 61 | 71 to 72 | 59 | 71 to 75 |
+
+The last two lines were measured one after the other on Jan 1. The new pages: search 63 to 65, Check this mouse 64, Try on a page 70, the gear 68.
 
 What held it: the picture of the mouse twice, glows and other mice at full size, full-size app icons, and one window left behind per opening. What's left is mostly what SwiftUI and the graphics chip keep. Picking a job is still over the goal of 60.
 
@@ -58,13 +66,18 @@ What held it: the picture of the mouse twice, glows and other mice at full size,
 - A real pointer and real presses, the Tab key, and VoiceOver.
 - What's written to a real mouse, and Undo of the sensor speed.
 - A ring of one mouse, opened with that mouse's button.
+- Setting up a mouse Glyo hasn't met, from the first press to "Done", and "Put it back" on a real MX.
+- Permissions: clicking Allow, and the window noticing it. Nobody clicked it.
+- The message "That didn't work" (`WindowModel.problem`), which a self-drawn picture can't show.
+- Comparing A and B with a real wheel.
 
 **Differs from the drawings**
 
-- The ring on the screen (`App/Ring/RingView.swift`) still has its old colours.
+- The ring on the screen only got new colours. `colours.md` also puts the name of the bubble in the middle and grows it 1.16 times; it still stands beside the bubble, and grows 1.2 times.
+- "Turn Glyo Off Here" isn't there with one mouse picked: that's in the menu.
 - A ring opened in a rarer way (press twice, move, two buttons) is said in words on the ring's page and changed on the button's own page.
 
-**Next:** apps and displays ("Works in", step 5 above), then search, setup and checking a mouse, and Glyo itself.
+**Next:** the pointer looks and the icon, which Ashik is choosing. Then trying all of it with real mice, and the switch: the menu opens this window, it opens by itself for a new mouse and a missing permission, and old Settings, the old setup and the old permission window go.
 
 ## What it uses that's already there
 

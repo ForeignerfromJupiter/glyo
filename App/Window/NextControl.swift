@@ -74,7 +74,7 @@ struct NextControl: View {
             }
             .transaction { $0.animation = nil }
             .frame(width: Self.width, height: 40)
-            .clipShape(Capsule())
+            .clipShape(Capsule(style: .circular))
             .modifier(FloatingPill())
             .overlay(alignment: .topLeading) {
                 if overPrevious, both {
@@ -133,7 +133,7 @@ private struct FloatingPress: ButtonStyle {
         let label: Label, isPressed: Bool
         @State private var isOver = false
         var body: some View {
-            label.background(Capsule().fill(isPressed ? theme.nextDown : isOver ? theme.nextOver : .clear)).modifier(FloatingPill())
+            label.background(Capsule(style: .circular).fill(isPressed ? theme.nextDown : isOver ? theme.nextOver : .clear)).modifier(FloatingPill())
                 .modifier(KeyboardLine(radius: 16)).onHover { isOver = $0 }
         }
     }
@@ -152,8 +152,8 @@ struct FloatingPill: ViewModifier {
     @Environment(\.windowTheme) private var theme
     func body(content: Content) -> some View {
         content
-            .background(Capsule().fill(theme.panel).shadow(color: theme.shadow, radius: 5, y: 2))
-            .overlay(Capsule().strokeBorder(theme.edge, lineWidth: 0.75))
-            .contentShape(Capsule())
+            .background(Capsule(style: .circular).fill(theme.panel).shadow(color: theme.shadow, radius: 5, y: 2))
+            .overlay(Capsule(style: .circular).strokeBorder(theme.edge, lineWidth: 0.75))
+            .contentShape(Capsule(style: .circular))
     }
 }

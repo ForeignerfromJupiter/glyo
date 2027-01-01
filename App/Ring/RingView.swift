@@ -315,8 +315,8 @@ private struct RingName: View {
             .fixedSize()
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Capsule().fill(theme.panel))
-            .overlay(Capsule().strokeBorder(theme.edge, lineWidth: 1))
+            .background(Capsule(style: .circular).fill(theme.panel))
+            .overlay(Capsule(style: .circular).strokeBorder(theme.edge, lineWidth: 1))
             .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
     }
 }

@@ -19,7 +19,8 @@ extension Font {
     static let window12 = Font.system(size: 12)
 }
 
-func windowShape(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
+/// From 16 up it's a pill or a circle, half as round as it's high. There a line round the smooth kind of corner comes out broken.
+func windowShape(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: radius < 16 ? .continuous : .circular) }
 
 /// White box with a fine edge.
 struct WindowBox<Content: View>: View {
@@ -92,11 +93,11 @@ struct WindowSwitch: View {
         var body: some View {
             let touch: WindowTheme.Touch = !isEnabled ? .off : isPressed ? .down : isOver ? .over : .rest
             let quiet = isEnabled ? theme.softText : theme.offText
-            Capsule().fill(theme.fill(isOn ? .picked : .row, touch))
-                .overlay { if !isOn { Capsule().strokeBorder(quiet, lineWidth: 1.5) } }
+            Capsule(style: .circular).fill(theme.fill(isOn ? .picked : .row, touch))
+                .overlay { if !isOn { Capsule(style: .circular).strokeBorder(quiet, lineWidth: 1.5) } }
                 .frame(width: 29, height: 17)
                 .overlay(alignment: isOn ? .trailing : .leading) {
-                    Capsule().fill(isOn ? (isEnabled ? theme.onAction : theme.onActionOff) : quiet)
+                    Capsule(style: .circular).fill(isOn ? (isEnabled ? theme.onAction : theme.onActionOff) : quiet)
                         .frame(width: isOn ? 15 : 11, height: isOn ? 13 : 9).padding(.horizontal, isOn ? 2 : 4)
                 }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: isOn)
@@ -157,8 +158,8 @@ struct WindowSlider: View {
             GeometryReader { proxy in
                 let travel = proxy.size.width - Self.knob, x = travel * min(max(position, 0), 1)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(theme.well).frame(height: 5)
-                    Capsule().fill(isOn == false ? theme.barOff : dragging ? theme.actionDown : isOver ? theme.actionOver : theme.action).frame(width: x + Self.knob / 2, height: 5)
+                    Capsule(style: .circular).fill(theme.well).frame(height: 5)
+                    Capsule(style: .circular).fill(isOn == false ? theme.barOff : dragging ? theme.actionDown : isOver ? theme.actionOver : theme.action).frame(width: x + Self.knob / 2, height: 5)
                     knob.offset(x: x)
                 }
                 .frame(height: 17)
@@ -202,12 +203,12 @@ struct WindowSlider: View {
     /// Black in light, white in dark. Its ring says what the pointer does with it.
     private var knob: some View {
         let isOff = isOn == false
-        return Capsule().fill(isOff ? theme.offText : theme.knob).frame(width: Self.knob, height: 17)
-            .overlay { if let edge = theme.knobEdge { Capsule().strokeBorder(edge, lineWidth: 2) } }
+        return Capsule(style: .circular).fill(isOff ? theme.offText : theme.knob).frame(width: Self.knob, height: 17)
+            .overlay { if let edge = theme.knobEdge { Capsule(style: .circular).strokeBorder(edge, lineWidth: 2) } }
             .shadow(color: theme.knobShadow, radius: 1.6, y: 0.8)
-            .overlay { if focused { Capsule().strokeBorder(theme.focus, lineWidth: 2).padding(-4) } }
+            .overlay { if focused { Capsule(style: .circular).strokeBorder(theme.focus, lineWidth: 2).padding(-4) } }
             .background {
-                if !isOff, dragging || isOver { Capsule().fill(dragging ? theme.actionDown : theme.actionOver).padding(dragging ? -4.5 : -3) }
+                if !isOff, dragging || isOver { Capsule(style: .circular).fill(dragging ? theme.actionDown : theme.actionOver).padding(dragging ? -4.5 : -3) }
             }
     }
 

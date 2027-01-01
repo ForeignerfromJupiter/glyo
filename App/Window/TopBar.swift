@@ -133,8 +133,8 @@ private struct PausePill: View {
             .padding(.leading, 7)
             .padding(.trailing, 5)
             .frame(height: 38)
-            .background(Capsule().fill(theme.panel))
-            .overlay(Capsule().strokeBorder(theme.edge, lineWidth: 1))
+            .background(Capsule(style: .circular).fill(theme.panel))
+            .overlay(Capsule(style: .circular).strokeBorder(theme.edge, lineWidth: 1))
         }
     }
 }
@@ -142,7 +142,7 @@ private struct PausePill: View {
 private struct TopPill: ViewModifier {
     @Environment(\.windowTheme) private var theme
     func body(content: Content) -> some View {
-        content.frame(height: 34).background(Capsule().fill(theme.tile))
+        content.frame(height: 34).background(Capsule(style: .circular).fill(theme.tile))
     }
 }
 
@@ -154,9 +154,9 @@ private struct UndoPress: ButtonStyle {
         let label: Label, isPressed: Bool
         @State private var isOver = false
         var body: some View {
-            label.background(Capsule().fill(isPressed ? theme.panelDown : isOver ? theme.panelOver : theme.panel))
-                .overlay(Capsule().strokeBorder(isPressed || isOver ? theme.hairOver : theme.edge, lineWidth: 0.75))
-                .contentShape(Capsule()).modifier(KeyboardLine(radius: 13)).onHover { isOver = $0 }
+            label.background(Capsule(style: .circular).fill(isPressed ? theme.panelDown : isOver ? theme.panelOver : theme.panel))
+                .overlay(Capsule(style: .circular).strokeBorder(isPressed || isOver ? theme.hairOver : theme.edge, lineWidth: 0.75))
+                .contentShape(Capsule(style: .circular)).modifier(KeyboardLine(radius: 13)).onHover { isOver = $0 }
         }
     }
 }
@@ -218,7 +218,7 @@ private struct MouseTab: View {
                 .foregroundStyle(battery.isLow ? theme.onWarning : theme.softText)
                 .padding(.horizontal, battery.isLow ? 7 : 0)
                 .frame(height: battery.isLow ? 22 : nil)
-                .background { if battery.isLow { Capsule().fill(theme.warningFill) } }
+                .background { if battery.isLow { Capsule(style: .circular).fill(theme.warningFill) } }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Battery \(battery.text)\(battery.charging ? ", charging" : "")")
             }
@@ -230,7 +230,7 @@ private struct MouseTab: View {
         .padding(.trailing, 12)
         .frame(height: 36)
         // The mouse can stand behind it.
-        .background { if !isPicked { Capsule().fill(theme.page.opacity(0.92)) } }
+        .background { if !isPicked { Capsule(style: .circular).fill(theme.page.opacity(0.92)) } }
     }
 
     private func symbol(_ b: DeviceLine.Battery) -> String {
