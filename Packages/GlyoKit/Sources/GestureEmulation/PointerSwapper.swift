@@ -67,9 +67,12 @@ public final class PointerSwapper {
         for kind in worn.isEmpty ? Set(PointerKind.allCases) : Set(pictures.keys) where access.isGlyos(kind) == false {
             known[kind] = access.read(kind)
         }
-        let here = PointerKind.allCases.filter { pictures[$0] != nil && known[$0] != nil && access.isGlyos($0) != nil }
+        let here = PointerKind.allCases.filter { kind in
+            guard pictures[kind] != nil, let own = known[kind], access.isGlyos(kind) != nil else { return false }
+            return Self.isTheOne(own, kind, beside: known[.arrow])
+        }
         guard pictures[.arrow] == nil || here.contains(.arrow) else {
-            trouble = access.isGlyos(.arrow) == nil ? .refused : .unknownOriginals
+            trouble = access.isGlyos(.arrow) == true ? .unknownOriginals : .refused
             return
         }
         if known != originals || !FileManager.default.fileExists(atPath: note.path) {
@@ -86,7 +89,7 @@ public final class PointerSwapper {
             worn.insert(kind)
             if access.write(picture, as: kind), access.read(kind)?.looksLike(picture) == true { continue }
             log.error("The pointer \(kind.rawValue, privacy: .public) can't be changed; the Mac's own stays")
-            putBack([kind])
+            putBack([kind], justWritten: true)
             guard kind == .arrow else { continue }
             putBack(worn)
             if trouble == nil { trouble = .refused }
@@ -99,14 +102,18 @@ public final class PointerSwapper {
         returns = 0
         if trouble == .refused { trouble = nil }
         putBack(worn)
-        // 10 MB, and the note has them.
-        if worn.isEmpty { originals = [:] }
+        forget()
     }
 
-    /// At launch, before anything else: a Glyo that crashed or was forced to quit can have left its pictures on.
+    /// 10 MB, and the note has them.
+    private func forget() { if worn.isEmpty { originals = [:] } }
+    var keepsOriginals: Bool { !originals.isEmpty }
+
+    /// At launch: a Glyo that crashed or was forced to quit can have left its pictures on.
     public func restoreLeftovers() {
         guard access.isAvailable else { return }
         knowOriginals()
+        defer { forget() }
         // Nobody ever picked one here: a look at the arrow is enough.
         let left = Set((originals.isEmpty ? [.arrow] : PointerKind.allCases).filter { access.isGlyos($0) == true })
         guard !left.isEmpty else { return }
@@ -133,10 +140,16 @@ public final class PointerSwapper {
         return false
     }
 
-    /// Exactly as they were, and read back to be sure.
-    private func putBack(_ kinds: Set<PointerKind>) {
+    /// Exactly as they were, and read back to be sure. What macOS has registered since then (another pointer colour, a
+    /// new display) is newer than the note and stays.
+    /// - Parameter justWritten: whatever is there came from Glyo a moment ago, with its mark or without.
+    private func putBack(_ kinds: Set<PointerKind>, justWritten: Bool = false) {
         var stuck = 0
         for kind in kinds {
+            if !justWritten, access.isGlyos(kind) == false {
+                worn.remove(kind)
+                continue
+            }
             guard let own = originals[kind] else { continue }
             let isBack = (0..<2).contains { _ in access.read(kind) == own || (access.write(own, as: kind) && access.read(kind) == own) }
             if isBack { worn.remove(kind) } else {
@@ -150,6 +163,20 @@ public final class PointerSwapper {
         } else if trouble == .notBack, worn.isEmpty {
             trouble = nil
         }
+    }
+
+    /// Whether the Mac's own picture is the pointer Glyo means. The numbers were only checked on macOS 27.2.1. Every
+    /// one may be bigger by the same amount, the arrow's (that one is known by its name).
+    static func isTheOne(_ own: PointerPicture, _ kind: PointerKind, beside arrow: PointerPicture?) -> Bool {
+        if kind.hasName { return true }
+        func fits(_ scale: Double) -> Bool {
+            let macs = kind.macs
+            return [own.size.width - macs.size.width * scale, own.size.height - macs.size.height * scale, own.tip.x - macs.tip.x * scale, own.tip.y - macs.tip.y * scale]
+                .allSatisfy { abs($0) <= 0.5 }
+        }
+        guard let arrow else { return fits(1) }
+        let usual = PointerKind.arrow.macs.size, scale = arrow.size.width / usual.width
+        return fits(1) || (scale > 1 && abs(arrow.size.height - usual.height * scale) <= 0.5 && fits(scale))
     }
 
     // MARK: The note on disk

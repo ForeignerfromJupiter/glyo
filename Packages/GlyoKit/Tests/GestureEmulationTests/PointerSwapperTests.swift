@@ -12,24 +12,30 @@ final class FakeScreen: PointerPictureAccess {
     /// Accepts the picture but keeps what it had.
     var ignores: Set<PointerKind> = []
     var refuses: Set<PointerKind> = []
+    /// Keeps the picture, but not as it was given.
+    var mangles: Set<PointerKind> = []
     var writes: [PointerKind] = []
     var onWrite: (() -> Void)?
+    /// A format Glyo can't read.
+    var unreadable: Set<PointerKind> = []
 
     init() { registered = Dictionary(uniqueKeysWithValues: PointerKind.allCases.map { ($0, Self.macs($0)) }) }
 
     static func macs(_ kind: PointerKind, year: UInt8 = 27) -> PointerPicture {
-        PointerPicture(size: kind.box, tip: kind.tip,
+        PointerPicture(size: kind.macs.size, tip: kind.macs.tip,
                        images: [.init(width: 28, height: 40, bytes: Data(repeating: UInt8(kind.number + 50), count: 28 * 40 * 4 - 1) + [year])])
     }
 
-    func read(_ kind: PointerKind) -> PointerPicture? { registered[kind] }
+    func read(_ kind: PointerKind) -> PointerPicture? { unreadable.contains(kind) ? nil : registered[kind] }
     func isGlyos(_ kind: PointerKind) -> Bool? { registered[kind]?.isGlyos }
 
     func write(_ picture: PointerPicture, as kind: PointerKind) -> Bool {
         onWrite?()
         writes.append(kind)
         if refuses.contains(kind) { return false }
-        if !ignores.contains(kind) { registered[kind] = picture }
+        if mangles.contains(kind), picture.isGlyos {
+            registered[kind] = PointerPicture(size: picture.size, tip: picture.tip, images: [.init(width: 28, height: 40, bytes: Data(count: 28 * 40 * 4))])
+        } else if !ignores.contains(kind) { registered[kind] = picture }
         return true
     }
 
@@ -233,6 +239,88 @@ struct PointerSwapperTests {
         #expect(screen.isAllMacs)
         glyo.wear(Self.look(9))   // picked again by hand: one more try
         #expect(glyo.worn.count == 36)
+    }
+
+    @Test("Back to Normal leaves what macOS registered since then: a new pointer colour, a new display")
+    func newerStays() {
+        let glyo = glyo()
+        glyo.wear(Self.look(9))
+        for kind in PointerKind.allCases where kind != .hand { screen.registered[kind] = FakeScreen.macs(kind, year: 99) }
+        screen.writes = []
+        glyo.restoreAll()
+        #expect(screen.writes == [.hand])
+        #expect(screen.registered[.arrow] == FakeScreen.macs(.arrow, year: 99))
+        #expect(screen.registered[.hand] == FakeScreen.macs(.hand))
+        #expect(glyo.worn.isEmpty && glyo.trouble == nil)
+    }
+
+    @Test("A picture that macOS keeps but changes is undone, although it has lost Glyo's mark")
+    func mangled() {
+        screen.mangles = [.hand]
+        let glyo = glyo()
+        glyo.wear(Self.look(9))
+        #expect(glyo.worn.count == 35)
+        #expect(screen.registered[.hand] == FakeScreen.macs(.hand))
+    }
+
+    @Test("A Mac whose pointers Glyo can't read refuses; nothing is left on, so nobody is told to log out")
+    func unreadable() {
+        screen.unreadable = [.arrow]
+        let glyo = glyo()
+        glyo.wear(Self.look(9))
+        #expect(glyo.trouble == .refused && screen.writes.isEmpty)
+    }
+
+    @Test("The Mac's own pictures aren't kept in memory once nothing of Glyo's is on")
+    func keepsNothing() {
+        glyo().wear(Self.look(9))
+        let next = glyo()
+        next.restoreLeftovers()
+        #expect(next.keepsOriginals == false)
+        let again = glyo()
+        again.restoreLeftovers()   // nothing was left on this time
+        #expect(again.keepsOriginals == false)
+    }
+
+    // MARK: Other versions of macOS
+
+    @Test("A number that means another pointer on this macOS is left alone, and doesn't count")
+    func otherNumbers() {
+        screen.registered[.hand] = PointerPicture(size: CGSize(width: 24, height: 18), tip: CGPoint(x: 12, y: 9), images: FakeScreen.macs(.hand).images)
+        screen.registered[.move]?.tip = CGPoint(x: 4, y: 4)
+        let glyo = glyo()
+        glyo.wear(Self.look(9))
+        #expect(glyo.worn.count == 34 && glyo.trouble == nil)
+        #expect(!screen.writes.contains(.hand) && !screen.writes.contains(.move))
+    }
+
+    @Test("All bigger by the same amount is still the same Mac")
+    func bigger() {
+        for kind in PointerKind.allCases {
+            let own = FakeScreen.macs(kind)
+            screen.registered[kind]?.size = CGSize(width: own.size.width * 1.5, height: own.size.height * 1.5)
+            screen.registered[kind]?.tip = CGPoint(x: own.tip.x * 1.5, y: own.tip.y * 1.5)
+        }
+        let glyo = glyo()
+        glyo.wear(Self.look(9))
+        #expect(glyo.worn.count == 36)
+    }
+
+    @Test("The arrow and the text bar have names, so their size doesn't matter")
+    func named() {
+        screen.registered[.arrow]?.size = CGSize(width: 17, height: 23)
+        screen.registered[.bar]?.size = CGSize(width: 9, height: 18)
+        let glyo = glyo()
+        glyo.wear(Self.look(9))
+        #expect(glyo.worn.count == 36)
+    }
+
+    @Test("A Glyo picture from a run that crashed is never what the sizes are checked against")
+    func checksTheMacsOwn() {
+        glyo().wear(Self.look(9))
+        let next = glyo()
+        next.wear(Self.look(10))
+        #expect(next.worn.count == 36)
     }
 
     @Test("With nothing picked, macOS is never asked to change anything")
