@@ -75,6 +75,7 @@ What held it: the picture of the mouse twice, glows and other mice at full size,
 
 - The ring on the screen only got new colours. `colours.md` also puts the name of the bubble in the middle and grows it 1.16 times; it still stands beside the bubble, and grows 1.2 times.
 - "Turn Glyo Off Here" isn't there with one mouse picked: that's in the menu.
+- Near a screen edge the ring's fan turns sideways and can cover the next bubble (seen with one video tab beside Brave, over Slack). Older than this window; the turn loop is in `RingController`.
 - A ring opened in a rarer way (press twice, move, two buttons) is said in words on the ring's page and changed on the button's own page.
 
 **Next:** the pointer looks and the icon, which Ashik is choosing. Then trying all of it with real mice, and the switch: the menu opens this window, it opens by itself for a new mouse and a missing permission, and old Settings, the old setup and the old permission window go.
