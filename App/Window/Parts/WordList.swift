@@ -21,11 +21,14 @@ struct WordListOverlay: View {
                 let y = below ? frame.maxY + 9 : max(min(frame.minY - 9, model.room.height - 8) - height, 8)
                 let x = min(max(frame.minX - 24, WindowSize.column - 20), model.width - width - 14)
                 let tip = min(max(frame.midX - x - 9, 16), width - 34)
+                // Where both are in the window, for its clicks. A narrow window may have been scrolled sideways.
+                let moved = proxy.frame(in: .named("window")).origin
+                let wordNow = frame.offsetBy(dx: moved.x, dy: moved.y), list = CGRect(x: x, y: y, width: width, height: height).offsetBy(dx: moved.x, dy: moved.y)
                 WordList(word: word, words: words, options: options, width: width, tip: tip, isBelow: below)
                     .frame(width: width, height: height)
-                    .onAppear { model.listFrame = CGRect(x: x, y: y, width: width, height: height); model.wordFrame = frame }
-                    .onChange(of: frame) { model.wordFrame = frame }
-                    .onChange(of: CGRect(x: x, y: y, width: width, height: height)) { _, new in model.listFrame = new }
+                    .onAppear { model.listFrame = list; model.wordFrame = wordNow }
+                    .onChange(of: wordNow) { _, new in model.wordFrame = new }
+                    .onChange(of: list) { _, new in model.listFrame = new }
                     .id(word)
                     .transition(ListGrows(from: UnitPoint(x: (tip + 9) / width, y: below ? 0 : 1), calm: calm))
                     .offset(x: x, y: y)

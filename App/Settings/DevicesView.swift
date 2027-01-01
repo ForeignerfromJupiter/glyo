@@ -189,7 +189,7 @@ private struct DeviceDetailView: View {
             }
             if isOff {
                 HStack(spacing: 10) {
-                    Label("Glyo is off for this mouse. You turned it off in the menu bar menu.", systemImage: "power")
+                    Label("Glyo is off for this mouse.", systemImage: "power")
                     Button("Turn Back On") { MouseSwitch.choose(mice.toggled(device.id), in: &store.settings) }
                         .buttonBorderShape(.capsule)
                 }

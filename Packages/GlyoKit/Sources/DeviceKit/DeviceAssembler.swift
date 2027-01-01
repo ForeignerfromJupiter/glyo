@@ -83,7 +83,9 @@ public enum DeviceAssembler {
             // Logitech receivers: one row per pointing device paired to it.
             if record.vendorID == HIDPP.logitechVendorID, transport == .usb,
                let family = LogitechReceiverFamily.family(forProductID: record.productID) {
-                result += receiverRows(record: record, key: key, family: family, info: receivers[key], database: database)
+                var rows = receiverRows(record: record, key: key, family: family, info: receivers[key], database: database)
+                for i in rows.indices { rows[i].isOnUnreadReceiver = receivers[key]?.status != .ready }
+                result += rows
                 continue
             }
 

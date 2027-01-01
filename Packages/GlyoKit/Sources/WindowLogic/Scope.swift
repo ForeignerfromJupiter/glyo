@@ -220,8 +220,13 @@ public struct Scope: Equatable, Sendable {
         return putting(next, text: "Glyo is \(off ? "off" : "on again") \(inPlace)")
     }
 
+    /// Nil when there's nothing to forget. A mouse that 1.0.5 turned off in its profile stays off: that's no change of how it works.
     public func forgetting() -> SettingChange? {
-        profile == nil ? nil : putting(nil, text: "\(keeperName) is the same as every \(per) again")
+        guard let profile else { return nil }
+        let same = "\(keeperName) is the same as every \(per) again"
+        guard kind == .device, profile.glyoOff else { return putting(nil, text: same) }
+        let left = Profile(id: profile.id, name: profile.name, match: profile.match, glyoOff: true)
+        return left == profile ? nil : putting(left, text: same + ", and still off")
     }
 
     /// Nil when it's there already.

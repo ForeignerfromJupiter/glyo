@@ -13,6 +13,8 @@ final class WindowController: NSObject, NSWindowDelegate {
     private(set) var isOpen = false
     private var monitor: Any?
     private var isLooking = false
+    /// Waits for the window to be let go.
+    private var drop: Timer?
 
     init(model: WindowModel) {
         self.model = model
@@ -102,14 +104,15 @@ final class WindowController: NSObject, NSWindowDelegate {
 
     /// The window is as big as always, and smaller only where that doesn't fit between the menu bar and the Dock.
     private func fits() {
-        guard isOpen, let window else { return }
-        // Before it's shown it has no display yet, only a place from last time.
-        let itsPlace = NSScreen.screens.first { $0.frame.contains(CGPoint(x: window.frame.midX, y: window.frame.midY)) }
-        guard var screen = (window.screen ?? itsPlace ?? NSScreen.main)?.visibleFrame else { return }
-        #if DEBUG
-        if let size = standInScreen { screen = CGRect(x: screen.minX, y: screen.maxY - size.height, width: size.width, height: size.height) }
-        #endif
-        let frame = WindowRoom.frame(window.frame, on: screen, whole: WindowSize.window)
+        guard isOpen, let window, let main = NSScreen.main else { return }
+        func room(_ screen: NSScreen) -> WindowRoom.Screen {
+            var visible = screen.visibleFrame
+            #if DEBUG
+            if let size = standInScreen { visible = CGRect(x: visible.minX, y: visible.maxY - size.height, width: size.width, height: size.height) }
+            #endif
+            return WindowRoom.Screen(frame: screen.frame, visible: visible)
+        }
+        let frame = WindowRoom.frame(window.frame, among: NSScreen.screens.map(room), main: room(main), whole: WindowSize.window)
         if model.room != frame.size { model.room = frame.size }
         if window.frame != frame { window.setFrame(frame, display: true) }
     }
@@ -120,7 +123,20 @@ final class WindowController: NSObject, NSWindowDelegate {
     #endif
 
     /// It moved to another display. One can also go, or the Dock and the size of the text can change.
-    func windowDidChangeScreen(_ notification: Notification) { fits() }
+    func windowDidChangeScreen(_ notification: Notification) { fitsOnceLetGo() }
+
+    /// While it's being dragged it keeps its size: changing that between two displays would make it jump from one to the other.
+    /// macOS says nothing when it's let go, so this looks until the button is up.
+    private func fitsOnceLetGo() {
+        drop?.invalidate()
+        drop = nil
+        guard NSEvent.pressedMouseButtons & 1 != 0 else { return fits() }
+        let timer = Timer(timeInterval: 0.1, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.fitsOnceLetGo() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        drop = timer
+    }
 
     func windowWillClose(_ notification: Notification) {
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -146,7 +162,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         if isOpen, let window { looks(window.occlusionState.contains(.visible)) }
     }
 
-    @objc private func screensChanged() { fits() }
+    @objc private func screensChanged() { fitsOnceLetGo() }
 
     private func looks(_ on: Bool) {
         guard on != isLooking else { return }

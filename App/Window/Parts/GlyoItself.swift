@@ -40,7 +40,7 @@ struct GlyoItself: View {
             hair
             door("Save what’s different per app to a file…", isOn: !model.store.settings.profiles.isEmpty) { model.closeList(); model.save(model.store.settings.profiles, name: "Glyo per app") }
             door("Load it from a file…") { model.closeList(); model.load() }
-            if !model.awayMice.isEmpty { door("Mice that aren’t connected", leads: true) { model.toggle(.awayMice) } }
+            if !model.awayMice.isEmpty { door(AwayMouse.title(model.awayMice), leads: true) { model.toggle(.awayMice) } }
             hair
             door("Request a Feature…") { model.closeList(); model.app.giveFeedback(.feature) }
             door("Report a Problem…") { model.closeList(); model.app.giveFeedback(.problem) }
@@ -92,18 +92,38 @@ struct AwayMice: View {
     private static let most = 5
 
     var body: some View {
-        let mice = model.awayMice
+        let mice = model.awayMice, gone = mice.filter { !$0.mayBeConnected }, elsewhere = mice.filter(\.mayBeConnected)
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Mice that aren’t connected").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text)
-                Text(mice.isEmpty ? "Nothing is saved for any." : "They may only be asleep or switched off. When one is back, Glyo uses what’s saved here.")
-                    .font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+                Text(AwayMouse.title(mice)).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text)
+                if mice.isEmpty || !gone.isEmpty {
+                    text(mice.isEmpty ? "Nothing is saved for any." : "They may only be asleep or switched off. When one is back, Glyo uses what’s saved here. One with a cable or a receiver has to be in the same port.")
+                }
             }
             .padding(.horizontal, 8)
-            if mice.count > Self.most { ScrollView { rows(mice) }.frame(height: 280) } else { rows(mice) }
+            if mice.count > Self.most { ScrollView { groups(gone, elsewhere) }.frame(height: 280) } else { groups(gone, elsewhere) }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 14)
+    }
+
+    private func text(_ words: String) -> some View {
+        Text(words).font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func groups(_ gone: [AwayMouse], _ elsewhere: [AwayMouse]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !gone.isEmpty { rows(gone) }
+            if !elsewhere.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    if !gone.isEmpty { Text("Saved for another port").font(.window13Bold).foregroundStyle(theme.text) }
+                    text("A mouse like this is connected, and may be the same one. Glyo knows it by its port or its Bluetooth channel. Back in the one it had, it uses what’s saved here.")
+                }
+                .padding(.horizontal, 8)
+                .padding(.top, gone.isEmpty ? 0 : 6)
+                rows(elsewhere)
+            }
+        }
     }
 
     private func rows(_ mice: [AwayMouse]) -> some View {

@@ -56,6 +56,21 @@ import HIDPP
         #expect(g304.hidpp?.has(.reportRate) == true)
     }
 
+    /// There may be more mice on it than the list has.
+    @Test func aReceiverThatIsStillBeingRead() {
+        let key = DeviceAssembler.groupingKey(lightspeedMouseInterface), mouse = ReceiverSlotInfo(slot: 1, wirelessPID: 0x4074, kind: .mouse, pairedName: "G304", online: true)
+        func unread(_ info: ReceiverInfo?) -> [Bool] {
+            DeviceAssembler.assemble(records: [lightspeedMouseInterface, lightspeedHIDPPChannel], directHIDPP: [:], receivers: info.map { [key: $0] } ?? [:], database: database)
+                .map(\.isOnUnreadReceiver)
+        }
+        #expect(unread(nil) == [true])
+        #expect(unread(ReceiverInfo(family: .lightspeed, status: .identifying, slots: [])) == [true])
+        #expect(unread(ReceiverInfo(family: .lightspeed, status: .identifying, slots: [mouse])) == [true])
+        #expect(unread(ReceiverInfo(family: .lightspeed, status: .unavailable("busy"), slots: [])) == [true])
+        #expect(unread(ReceiverInfo(family: .lightspeed, status: .ready, slots: [mouse])) == [false])
+        #expect(unread(ReceiverInfo(family: .lightspeed, status: .ready, slots: [])) == [false])
+    }
+
     @Test func offlineSlotIsListedButMarkedOffline() {
         let key = DeviceAssembler.groupingKey(lightspeedMouseInterface)
         let info = ReceiverInfo(family: .lightspeed, status: .ready, slots: [

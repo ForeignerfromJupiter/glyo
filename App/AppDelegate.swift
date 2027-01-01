@@ -379,6 +379,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Rebuilds what the RT thread works from, after any settings or device change. It applies within a
     /// frame (lock-free snapshot swap).
     func applySettings() {
+        // Another mouse was turned on: one that only worked because it was alone is off again.
+        settings.lentMice = mouseSwitch.lentAfter(connecting: [])
         let mice = devices.configurableDevices
         let connected = mice.map { (id: $0.id, senderIDs: $0.senderIDs) }
         // Buttons that send keystrokes (learned in setup): only from that mouse's own interfaces.
@@ -772,7 +774,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ProfileResolver.matching(settings.settings, ProfileContext(app: runtime.frontmostApp)).contains(where: \.glyoOff)
     }
 
-    /// A mouse that's off but connects or wakes as the only one works for now (`MouseSwitch`). Waits a moment first,
+    /// A mouse that's off but connects or wakes as the only one works for now, unless 1.0.5 turned it off (`MouseSwitch`). Waits a moment first,
     /// because at launch and after sleep the mice arrive one by one.
     private func noteConnections() {
         let listed = Set(devices.devices.map(\.id))

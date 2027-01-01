@@ -186,6 +186,23 @@ import Testing
     }
 
     /// A slider for Figma is one change, back to where it began.
+    /// Off since 1.0.5 is no change of how it works, so forgetting those leaves it off.
+    @Test func forgettingAMousesChangesLeavesItOff() throws {
+        var s = settings(), own = Profile(name: "G304", match: .device("g304"), glyoOff: true)
+        own.overrides.scrolling = .init(preset: .fast)
+        own.ring = ActionRingConfig(slots: [])
+        s.profiles.append(own)
+        let old = s, forget = try #require(Scope(s, .mouse("g304", name: "G304")).forgetting())
+        #expect(forget.text == "The G304 is the same as every mouse again, and still off")
+        forget.apply(to: &s)
+        let left = try #require(s.profiles.last)
+        #expect(left.glyoOff && left.overrides.isEmpty && left.ring == nil && left.id == own.id)
+        // Nothing left to forget.
+        #expect(Scope(s, .mouse("g304", name: "G304")).forgetting() == nil)
+        forget.undo(in: &s)
+        #expect(s == old)
+    }
+
     @Test func aSliderForFigma() throws {
         var s = settings()
         let old = s

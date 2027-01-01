@@ -4,27 +4,57 @@ import Profiles
 
 /// A mouse that isn't connected now, and what Glyo keeps for it. It may only sleep or be switched off, so nothing here
 /// ever goes by itself.
+///
+/// Glyo knows a mouse by the port its cable or receiver is in, and by its Bluetooth address (`DeviceAssembler.groupingKey`).
+/// So the one in your hand can have things saved under another ID.
 public struct AwayMouse: Equatable, Identifiable, Sendable {
     public let id: String
     public let name: String
     /// "Its speed and its sensor. Glyo is off for it."
     public let detail: String
+    /// One like it is connected. It may be the same one, in another port or on another Bluetooth channel.
+    public let mayBeConnected: Bool
+
+    /// A mouse Glyo sees now, also one that sleeps, or a receiver.
+    public struct Connected: Equatable, Sendable {
+        let id: String
+        /// "MX Master 3S", if Glyo knows it.
+        let model: String?
+        /// It's on a receiver Glyo hasn't read to the end, or can't. More mice may be on that one.
+        let isReading: Bool
+        public init(id: String, model: String? = nil, isReading: Bool = false) { (self.id, self.model, self.isReading) = (id, model, isReading) }
+    }
+
+    /// What an ID says about a mouse that isn't there.
+    public struct About: Sendable {
+        let name: String?
+        /// You showed Glyo the buttons of this model in setup.
+        let isTaught: Bool
+        public init(name: String?, isTaught: Bool) { (self.name, self.isTaught) = (name, isTaught) }
+    }
 
     /// Every mouse with something of its own that isn't connected, by name.
-    /// - Parameters:
-    ///   - connected: the mice Glyo sees now, also the ones that sleep.
-    ///   - model: what a mouse without a name of its own is called, found by its ID.
-    public static func all(in s: GlyoSettings, connected: Set<String>, model: (String) -> String?) -> [AwayMouse] {
-        let places = s.profiles.filter { $0.match.kind == .device }
-        let ids = Set(s.devices.keys).union(MouseSwitch.chosenOff(in: s)).union(places.flatMap(\.match.ids)).subtracting(connected)
+    public static func all(in s: GlyoSettings, connected: [Connected], about: (String) -> About) -> [AwayMouse] {
+        let places = s.profiles.filter { $0.match.kind == .device }, here = connected.map { (mouse: $0, place: MousePlace($0.id)) }
+        let ids = Set(s.devices.keys).union(MouseSwitch.chosenOff(in: s)).union(places.flatMap(\.match.ids)).subtracting(connected.map(\.id))
         return ids.compactMap { id -> AwayMouse? in
-            let saved = KeptForMouse(id, in: s)
-            guard !saved.isNothing else { return nil }
-            let own = places.first { $0.match.ids == [id] }?.name
-            let name = s.devices[id]?.nickname ?? (own.flatMap { $0.isEmpty ? nil : $0 }) ?? model(id) ?? noName
-            return AwayMouse(id: id, name: name, detail: words(id, in: s))
+            let place = MousePlace(id)
+            guard !here.contains(where: { $0.mouse.isReading && $0.place.port == place.port }) else { return nil }
+            let saved = words(id, in: s)
+            guard !saved.isEmpty else { return nil }
+            let about = about(id), own = places.first { $0.match.ids == [id] }?.name
+            let name = s.devices[id]?.nickname ?? (own.flatMap { $0.isEmpty ? nil : $0 }) ?? about.name ?? noName
+            let isLikeOneHere = here.contains {
+                (about.name != nil && $0.mouse.model == about.name)
+                    || (place.kind != nil && $0.place.kind == place.kind && $0.place.port != place.port && ($0.mouse.isReading || $0.place.slot == place.slot))
+            }
+            return AwayMouse(id: id, name: name, detail: saved + (about.isTaught ? ". What you taught Glyo about its buttons stays" : ""), mayBeConnected: isLikeOneHere)
         }
         .sorted { ($0.name.localizedLowercase, $0.id) < ($1.name.localizedLowercase, $1.id) }
+    }
+
+    public static func title(_ all: [AwayMouse]) -> String {
+        !all.isEmpty && all.allSatisfy(\.mayBeConnected) ? "Saved for another port" : "Mice that aren’t connected"
     }
 
     private static let noName = "A mouse without a name"
@@ -53,6 +83,21 @@ public struct AwayMouse: Equatable, Identifiable, Sendable {
     }
 }
 
+/// The parts of a mouse's ID: "USB-046d-c53f-02100000-slot1".
+private struct MousePlace {
+    /// How it's connected, and the numbers of the mouse or its receiver: "USB-046d-c53f". Nil for an ID of another kind.
+    var kind: String?
+    /// The same with the port or the address: where the mouse or its receiver is.
+    var port: String
+    var slot: String?
+
+    init(_ id: String) {
+        port = id
+        if let at = id.range(of: "-slot[0-9]+$", options: .regularExpression) { (port, slot) = (String(id[..<at.lowerBound]), String(id[at])) }
+        if let at = port.range(of: "-[0-9a-f]{4}-[0-9a-f]{4}-", options: .regularExpression) { kind = String(port[..<at.upperBound]) }
+    }
+}
+
 /// Everything that's only for one mouse, to take away and to bring back.
 struct KeptForMouse: Equatable, Sendable {
     struct Place: Equatable, Sendable {
@@ -65,12 +110,15 @@ struct KeptForMouse: Equatable, Sendable {
 
     var device: DeviceScrollSettings?
     var isOff: Bool
+    /// You answered "Do This Later" when Glyo offered to set it up.
+    var isForLater: Bool
     /// Its changes of its own. 1.0.5 could keep one for two mice: then it stays for the other.
     var places: [Place]
 
     init(_ id: String, in s: GlyoSettings) {
         device = s.devices[id]
         isOff = s.offMice.contains(id)
+        isForLater = s.setupDeclined.contains(id)
         places = s.profiles.enumerated().compactMap { at, p in p.match.kind == .device && p.match.ids.contains(id) ? Place(id: p.id, profile: p, at: at) : nil }
     }
 
@@ -80,6 +128,7 @@ struct KeptForMouse: Equatable, Sendable {
         var next = self
         next.device = nil
         next.isOff = false
+        next.isForLater = false
         for i in places.indices {
             var rest = places[i].profile
             rest?.match.ids.removeAll { $0 == id }
@@ -91,6 +140,7 @@ struct KeptForMouse: Equatable, Sendable {
     func write(_ id: String, to s: inout GlyoSettings) {
         s.devices[id] = device
         if isOff { s.offMice.insert(id) } else { s.offMice.remove(id) }
+        if isForLater { s.setupDeclined.insert(id) } else { s.setupDeclined.remove(id) }
         for place in places {
             if let i = s.profiles.firstIndex(where: { $0.id == place.id }) {
                 if let p = place.profile { s.profiles[i] = p } else { s.profiles.remove(at: i) }
@@ -102,7 +152,7 @@ struct KeptForMouse: Equatable, Sendable {
 
     /// Nobody changed any of it since.
     func isIn(_ s: GlyoSettings, _ id: String) -> Bool {
-        s.devices[id] == device && s.offMice.contains(id) == isOff && places.allSatisfy { place in s.profiles.first { $0.id == place.id } == place.profile }
+        s.devices[id] == device && s.offMice.contains(id) == isOff && s.setupDeclined.contains(id) == isForLater && places.allSatisfy { place in s.profiles.first { $0.id == place.id } == place.profile }
     }
 }
 

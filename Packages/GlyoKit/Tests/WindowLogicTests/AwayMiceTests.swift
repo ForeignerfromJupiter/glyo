@@ -18,7 +18,77 @@ import Testing
         s.profiles = [Profile(name: "Figma", match: .app("com.figma.Desktop")), own, both]
         return s
     }
-    private func away(_ s: GlyoSettings, here: Set<String> = ["here"]) -> [AwayMouse] { AwayMouse.all(in: s, connected: here) { $0 == "old" ? "MX Master 3S" : nil } }
+    private func away(_ s: GlyoSettings, here: Set<String> = ["here"]) -> [AwayMouse] { away(s, here.map { .init(id: $0) }) }
+    private func away(_ s: GlyoSettings, _ here: [AwayMouse.Connected], taught: Bool = false) -> [AwayMouse] {
+        AwayMouse.all(in: s, connected: here) { .init(name: $0 == "old" || $0.contains("-b034-") ? "MX Master 3S" : nil, isTaught: taught) }
+    }
+    private func saved(_ ids: String...) -> GlyoSettings {
+        var s = GlyoSettings()
+        for id in ids { s.devices[id] = DeviceScrollSettings(reverseVertical: true) }
+        return s
+    }
+
+    // MARK: Connected after all
+
+    /// Right after connecting, a receiver is there before Glyo knows which mice are on it.
+    @Test func aReceiverThatIsntReadYet() {
+        let s = saved("USB-046d-c53f-02100000-slot1", "USB-046d-c53f-02100000-slot2", "USB-046d-c548-01100000-slot1")
+        // No mouse known yet, and with the first of two.
+        #expect(away(s, [.init(id: "USB-046d-c53f-02100000", isReading: true)]).map(\.id) == ["USB-046d-c548-01100000-slot1"])
+        #expect(away(s, [.init(id: "USB-046d-c53f-02100000-slot1", isReading: true)]).map(\.id) == ["USB-046d-c548-01100000-slot1"])
+        // Read: the second one really isn't on it any more.
+        #expect(away(s, [.init(id: "USB-046d-c53f-02100000-slot1")]).map(\.id) == ["USB-046d-c53f-02100000-slot2", "USB-046d-c548-01100000-slot1"])
+        #expect(away(s, [.init(id: "USB-046d-c53f-02100000-slot1")]).allSatisfy { !$0.mayBeConnected })
+    }
+
+    @Test func inAnotherPortItMayBeTheSameOne() {
+        let cable = saved("USB-046d-c08b-02100000"), receiver = saved("USB-046d-c53f-02100000-slot1", "USB-046d-c53f-02100000-slot2")
+        #expect(away(cable, [.init(id: "USB-046d-c08b-01200000")]).map(\.mayBeConnected) == [true])
+        #expect(away(cable, [.init(id: "USB-046d-c077-01200000")]).map(\.mayBeConnected) == [false])
+        #expect(away(receiver, [.init(id: "USB-046d-c53f-01200000-slot1")]).map(\.mayBeConnected) == [true, false])
+        // Not read yet, so it may be any of them.
+        #expect(away(receiver, [.init(id: "USB-046d-c53f-01200000", isReading: true)]).map(\.mayBeConnected) == [true, true])
+    }
+
+    /// An MX has another Bluetooth address on each of its channels, and can be on a receiver too.
+    @Test func theSameModelByAnotherWay() {
+        let s = saved("Bluetooth Low Energy-046d-b034-0a1b2c3d")
+        #expect(away(s, [.init(id: "Bluetooth Low Energy-046d-b034-99999999")]).map(\.mayBeConnected) == [true])
+        #expect(away(s, [.init(id: "USB-046d-c548-01100000-slot1", model: "MX Master 3S")]).map(\.mayBeConnected) == [true])
+        #expect(away(s, [.init(id: "USB-046d-c548-01100000-slot1", model: "G304")]).map(\.mayBeConnected) == [false])
+    }
+
+    @Test func whatTheListIsCalled() {
+        let gone = away(saved("USB-046d-c08b-02100000"), []), elsewhere = away(saved("USB-046d-c08b-02100000"), [.init(id: "USB-046d-c08b-01200000")])
+        #expect(AwayMouse.title(gone + elsewhere) == "Mice that aren’t connected")
+        #expect(AwayMouse.title(elsewhere) == "Saved for another port")
+    }
+
+    // MARK: What's saved
+
+    /// A place that was made and never changed, and settings that are as they come.
+    @Test func nothingSavedIsntListed() {
+        var s = GlyoSettings()
+        s.profiles = [Profile(name: "Empty", match: .device("x"))]
+        s.devices["y"] = DeviceScrollSettings()
+        s.setupDeclined = ["z"]
+        #expect(away(s, here: []).isEmpty)
+    }
+
+    @Test func whatItWasTaughtStays() {
+        #expect(away(saved("x"), [], taught: true).map(\.detail) == ["Its wheel. What you taught Glyo about its buttons stays"])
+    }
+
+    /// "Do This Later" goes along: a mouse that's forgotten is a new one when it comes back.
+    @Test func forgettingAlsoForgetsNotNow() throws {
+        var s = saved("x")
+        s.setupDeclined = ["x", "y"]
+        let old = s, change = try #require(SettingChange.forgetting(away(s, here: [])[0], in: s))
+        change.apply(to: &s)
+        #expect(s.setupDeclined == ["y"])
+        change.undo(in: &s)
+        #expect(s == old)
+    }
 
     @Test func onlyTheOnesThatArentThere() {
         let all = away(settings())

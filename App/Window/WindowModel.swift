@@ -692,12 +692,24 @@ final class WindowModel {
         case .notBack: .notBack
         }
         return LookWords(settings: store.settings, worn: runtime.pointersWorn, trouble: trouble, escapeWorks: runtime.escapeWorks,
-                         isWaiting: runtime.status != .active)
+                         isWaiting: isLookWaiting)
+    }
+
+    /// The arrow needs no permission, so without one it still changes at once (`AppDelegate.applyLooks`).
+    private var isLookWaiting: Bool {
+        switch runtime.status {
+        case .paused, .unstable: true
+        case .active, .needsPermission: false
+        }
     }
 
     /// Mice with settings of their own that aren't connected.
     var awayMice: [AwayMouse] {
-        AwayMouse.all(in: store.settings, connected: Set(devices.devices.map(\.id))) { PointingDevice.name(fromID: $0, database: devices.database) }
+        let here = devices.devices.map { AwayMouse.Connected(id: $0.id, model: $0.entry?.name, isReading: $0.isOnUnreadReceiver) }
+        return AwayMouse.all(in: store.settings, connected: here) { id in
+            let name = PointingDevice.name(fromID: id, database: devices.database)
+            return .init(name: name, isTaught: devices.database.entries.contains { $0.name == name && devices.database.userEntryIDs.contains($0.id) })
+        }
     }
 
     func toggle(_ effect: PointerEffect) {
@@ -890,10 +902,16 @@ final class WindowModel {
     func undo() {
         guard let change = visibleChange else { return }
         closeList()
+        let before = MouseSwitch(devices: devices, store: store)
+        var lent = store.lentMice
         withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) {
-            edit { $0.undo(in: &$1) }
-            note = "Put back"
+            edit {
+                $0.undo(in: &$1)
+                lent = MouseSwitch.afterUndo(&$1, mice: before.mice, lent: lent, offBefore: before.offNow)
+            }
+            note = lent == store.lentMice ? "Put back" : "Put back. One mouse always stays on."
         }
+        store.lentMice = lent
         if trial?.undone(change) == true { store.tryGlide(trial?.feeling, in: .window) }
         // After the settings, so the mouse ends with its own old values.
         let besideAnotherApp = runtime.logiOptionsRunning

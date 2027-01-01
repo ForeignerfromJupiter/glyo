@@ -289,10 +289,15 @@ extension WindowModel {
                 self?.closeList()
                 self?.save([profile], name: profile.name)
             }
-            row("Forget \(scope.keeperName)’s Changes…", "It’s like every \(scope.per) then", .symbol("arrow.uturn.backward")) { [weak self] in self?.toggle(.forget) }
+            if scope.forgetting() != nil { row("Forget \(scope.keeperName)’s Changes…", "It’s like every \(scope.per) then\(profile.glyoOff && scope.kind == .device ? ", and still off" : "")", .symbol("arrow.uturn.backward")) { [weak self] in self?.toggle(.forget) } }
         default: break
         }
         return rows
+    }
+
+    var forgetText: String {
+        let isOff = scope.kind == .device && scope.profile?.glyoOff == true
+        return "Everything works there as in every \(scope.per) again\(isOff ? ", and Glyo stays off for it" : ""). Undo brings it back."
     }
 
     func forgetPlace() {

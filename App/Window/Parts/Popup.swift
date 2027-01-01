@@ -62,6 +62,7 @@ struct PopupOverlay: View {
                 let left = popup.isAtTheName || popup == .moreMice ? frame.minX : popup.isAtTheBottom ? 14 : WindowSize.column - 20
                 let x = min(max(popup.isAtTheName ? left : popup.isAtTheBottom ? frame.minX - 8 : frame.midX - width / 2, left), model.width - width - 14)
                 let tip = fitsBelow || fitsAbove ? min(max(frame.midX - x - 9, 16), width - 34) : nil
+                let moved = proxy.frame(in: .named("window")).origin, wordNow = frame.offsetBy(dx: moved.x, dy: moved.y)
                 OrScrolls(isOn: model.isSmall) {
                     switch popup {
                     case let .bubble(i): BubbleChoices(index: i)
@@ -73,7 +74,7 @@ struct PopupOverlay: View {
                                       text: "How its wheel turns and how fast its sensor is go back to before Glyo. Your buttons and your scrolling stay. Undo brings this back.",
                                       yes: "Put It Back", no: "Keep It", action: model.putMouseBack, cancel: model.closeList)
                     case .forget:
-                        PopupQuestion(title: "Forget what’s different \(model.scope.inPlace)?", text: "Everything works there as in every \(model.scope.per) again. Undo brings it back.",
+                        PopupQuestion(title: "Forget what’s different \(model.scope.inPlace)?", text: model.forgetText,
                                       yes: "Forget It", no: "Keep It", action: model.forgetPlace, cancel: model.closeList)
                     case .addPlace, .morePlaces, .whichMice, .placeMenu, .moreMice: PopupList(rows: rows)
                     case .glyo: GlyoItself()
@@ -88,7 +89,8 @@ struct PopupOverlay: View {
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { model.closeList() }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("window")) } action: { model.listFrame = $0 }
-                .onAppear { model.wordFrame = frame }
+                .onAppear { model.wordFrame = wordNow }
+                .onChange(of: wordNow) { _, new in model.wordFrame = new }
                 .id(popup)
                 .transition(ListGrows(from: UnitPoint(x: ((tip ?? width / 2) + 9) / width, y: isBelow ? 0 : 1), calm: calm))
                 .frame(height: !isBelow ? frame.minY - 9 - top : model.isSmall ? bottom - y : nil, alignment: isBelow ? .top : .bottom)

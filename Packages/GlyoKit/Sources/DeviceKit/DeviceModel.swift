@@ -175,6 +175,8 @@ public struct PointingDevice: Equatable, Sendable, Identifiable {
     public var isEmptyReceiver = false
     /// A receiver that can't say whether a mouse is there, let alone awake.
     public var isUnreadableReceiver = false
+    /// It's on a receiver, or is one, that Glyo is still reading: there may be more mice than are in the list.
+    public var isOnUnreadReceiver = false
 
     public var isUntouched: Bool { identification == .appleUntouched }
 }

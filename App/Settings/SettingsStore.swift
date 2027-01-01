@@ -39,22 +39,17 @@ final class SettingsStore {
 
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
-    /// The file isn't what's here. While it is, quitting leaves it as it was, also one from an earlier version.
-    @ObservationIgnored private var isUnsaved = false
-    @ObservationIgnored private let url = AppPaths.support.appendingPathComponent("settings.json")
+    @ObservationIgnored private var file = SettingsFile(AppPaths.support.appendingPathComponent("settings.json"))
     @ObservationIgnored private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "settings")
 
     init() {
-        if FileManager.default.fileExists(atPath: url.path) {
-            let loaded = (try? Data(contentsOf: url)).map(GlyoSettings.load) ?? (settings: GlyoSettings(), complete: false)
+        if let loaded = file.load() {
             settings = loaded.settings
-            isUnsaved = !loaded.complete
             if !loaded.complete {
-                UnreadSettings(copy: Self.keepCopy(of: url, log: log), isAll: loaded.settings == GlyoSettings()).wait(in: AppPaths.support)
+                UnreadSettings(copy: Self.keepCopy(of: file.url, log: log), isAll: loaded.settings == GlyoSettings()).wait(in: AppPaths.support)
             }
         } else {
             settings = GlyoSettings()
-            isUnsaved = true
         }
         unread = UnreadSettings.waiting(in: AppPaths.support)
         // An untouched starting ring gets your apps in its app bubbles (saved, so it only happens once).
@@ -208,7 +203,7 @@ final class SettingsStore {
     }
 
     private func scheduleSave() {
-        isUnsaved = true
+        file.changed()
         saveWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated { self?.save() }
@@ -217,16 +212,10 @@ final class SettingsStore {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
     }
 
-    func saveIfNeeded() { if isUnsaved { save() } }
+    func saveIfNeeded() { if file.isUnsaved { save() } }
 
     func save() {
-        do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(settings).write(to: url, options: .atomic)
-            isUnsaved = false
-        } catch {
+        do { try file.save(settings) } catch {
             log.error("Saving settings failed: \(String(describing: error), privacy: .public)")
         }
     }
