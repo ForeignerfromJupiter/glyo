@@ -1,0 +1,46 @@
+{
+  "brand" : "Acme",
+  "controls" : [
+    {
+      "cgButton" : 0,
+      "id" : "left",
+      "kind" : "button"
+    },
+    {
+      "cgButton" : 1,
+      "id" : "right",
+      "kind" : "button"
+    },
+    {
+      "cgButton" : 2,
+      "id" : "middle",
+      "kind" : "button"
+    },
+    {
+      "axis" : "vertical",
+      "id" : "wheel",
+      "kind" : "wheel"
+    },
+    {
+      "cgButton" : 3,
+      "id" : "back",
+      "kind" : "button"
+    },
+    {
+      "cgButton" : 4,
+      "id" : "forward",
+      "kind" : "button"
+    }
+  ],
+  "id" : "user-acme-travel-mouse-1234-0001",
+  "match" : [
+    {
+      "productId" : "0x0001",
+      "transport" : "usb",
+      "vendorId" : "0x1234"
+    }
+  ],
+  "name" : "Travel Mouse",
+  "source" : "Learned with Glyo setup on 2026-12-23",
+  "template" : "everyday"
+}

@@ -1,0 +1,354 @@
+{
+  "buttons" : [
+    {
+      "button" : 2,
+      "click" : {
+        "openURL" : {
+          "_0" : "https:\/\/example.com"
+        }
+      },
+      "dragToPan" : true,
+      "hold" : {
+        "appleShortcut" : {
+          "name" : "Tidy Up"
+        }
+      }
+    },
+    {
+      "button" : 3,
+      "click" : {
+        "actionRing" : {
+
+        }
+      },
+      "doubleClick" : {
+        "keyboardShortcut" : {
+          "_0" : {
+            "keyCode" : 40,
+            "keyLabel" : "K",
+            "modifiers" : 1048576
+          }
+        }
+      },
+      "dragToPan" : false,
+      "hold" : {
+        "system" : {
+          "_0" : "showDesktop"
+        }
+      }
+    },
+    {
+      "button" : 4,
+      "click" : {
+        "menuCommand" : {
+          "_0" : {
+            "app" : "com.figma.Desktop",
+            "appName" : "Figma",
+            "path" : [
+              "View",
+              "Zoom to Fit"
+            ]
+          }
+        }
+      },
+      "dragToPan" : false,
+      "wheelLayer" : "volume"
+    },
+    {
+      "button" : 24,
+      "click" : {
+        "system" : {
+          "_0" : "missionControl"
+        }
+      },
+      "dragDown" : {
+        "shellCommand" : {
+          "_0" : "true"
+        }
+      },
+      "dragLeft" : {
+        "system" : {
+          "_0" : "spaceLeft"
+        }
+      },
+      "dragRight" : {
+        "system" : {
+          "_0" : "spaceRight"
+        }
+      },
+      "dragToPan" : false,
+      "dragUp" : {
+        "appleScript" : {
+          "source" : "beep"
+        }
+      }
+    },
+    {
+      "button" : 26,
+      "click" : {
+        "logitech" : {
+          "_0" : "toggleWheelMode"
+        }
+      },
+      "dragToPan" : false,
+      "hold" : {
+        "logitech" : {
+          "_0" : "nextDPI"
+        }
+      }
+    }
+  ],
+  "chords" : [
+    {
+      "action" : {
+        "media" : {
+          "_0" : "playPause"
+        }
+      },
+      "buttons" : [
+        4,
+        3
+      ]
+    },
+    {
+      "action" : {
+        "mouse" : {
+          "_0" : "middleClick"
+        }
+      },
+      "buttons" : [
+        2,
+        3
+      ]
+    }
+  ],
+  "devices" : {
+    "Bluetooth Low Energy-046d-b034-0a1b2c3d" : {
+      "logitech" : {
+        "dpi" : 4000,
+        "hiResWheel" : true,
+        "smartShiftThreshold" : 20,
+        "wheelMode" : "smartShift"
+      },
+      "nickname" : "Desk mouse",
+      "pointer" : {
+        "acceleration" : "on",
+        "speed" : 3
+      },
+      "reverseHorizontal" : true,
+      "reverseVertical" : true,
+      "smoothScrolling" : true
+    },
+    "USB-046d-c53f-02100000-slot1" : {
+      "logitech" : {
+        "dpi" : 1600,
+        "reportRateMs" : 1
+      },
+      "pointer" : {
+        "acceleration" : "off"
+      },
+      "reverseHorizontal" : false,
+      "reverseVertical" : false,
+      "smoothScrolling" : false
+    }
+  },
+  "mediaSeek" : false,
+  "mediaVolume" : true,
+  "mediaVolumeWaits" : false,
+  "profiles" : [
+    {
+      "glyoOff" : false,
+      "id" : "00000000-0000-0000-0000-000000000001",
+      "match" : {
+        "ids" : [
+          "com.figma.Desktop"
+        ],
+        "kind" : "app"
+      },
+      "name" : "Figma",
+      "overrides" : {
+        "buttons" : [
+          {
+            "button" : 3,
+            "click" : {
+              "system" : {
+                "_0" : "undo"
+              }
+            },
+            "dragToPan" : false
+          },
+          {
+            "button" : 4,
+            "dragToPan" : false
+          }
+        ],
+        "chords" : [
+
+        ],
+        "scrolling" : {
+          "glideCurve" : "classic",
+          "modifiers" : {
+
+          },
+          "preset" : "mosLike",
+          "tuning" : {
+            "acceleration" : 0.8,
+            "glide" : 0,
+            "momentum" : false,
+            "speed" : 1
+          }
+        },
+        "thumbWheel" : {
+
+        }
+      },
+      "ring" : {
+        "contextFirst" : true,
+        "size" : "small",
+        "slots" : [
+          {
+            "system" : {
+              "_0" : "copy"
+            }
+          },
+          {
+            "system" : {
+              "_0" : "paste"
+            }
+          },
+          null,
+          {
+            "system" : {
+              "_0" : "undo"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "glyoOff" : true,
+      "id" : "00000000-0000-0000-0000-000000000002",
+      "match" : {
+        "ids" : [
+          "com.parallels.desktop.console"
+        ],
+        "kind" : "app"
+      },
+      "name" : "Parallels",
+      "overrides" : {
+        "buttons" : [
+
+        ]
+      }
+    },
+    {
+      "glyoOff" : false,
+      "id" : "00000000-0000-0000-0000-000000000003",
+      "match" : {
+        "ids" : [
+          "Bluetooth Low Energy-046d-b034-0a1b2c3d"
+        ],
+        "kind" : "device"
+      },
+      "name" : "Desk mouse",
+      "overrides" : {
+        "buttons" : [
+
+        ],
+        "thumbWheel" : {
+          "layer" : "tabs"
+        }
+      }
+    },
+    {
+      "glyoOff" : false,
+      "id" : "00000000-0000-0000-0000-000000000004",
+      "match" : {
+        "ids" : [
+          "37D8832A-2D66-02CA-B9F7-8F30A301B230"
+        ],
+        "kind" : "display"
+      },
+      "name" : "Studio Display",
+      "overrides" : {
+        "buttons" : [
+          {
+            "button" : 3,
+            "click" : {
+              "mouse" : {
+                "_0" : "back"
+              }
+            },
+            "dragToPan" : false
+          }
+        ]
+      }
+    }
+  ],
+  "ring" : {
+    "contextFirst" : false,
+    "size" : "large",
+    "slots" : [
+      {
+        "openApp" : {
+          "path" : "\/Applications\/Brave Browser.app"
+        }
+      },
+      null,
+      {
+        "system" : {
+          "_0" : "newTab"
+        }
+      },
+      {
+        "smart" : "clipboard"
+      },
+      {
+        "group" : {
+          "name" : "Music",
+          "slots" : [
+            {
+              "media" : {
+                "_0" : "playPause"
+              }
+            },
+            null,
+            {
+              "media" : {
+                "_0" : "next"
+              }
+            },
+            {
+              "media" : {
+                "_0" : "mute"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "smart" : "windows"
+      }
+    ]
+  },
+  "scrolling" : {
+    "glideCurve" : "trackpad",
+    "modifiers" : {
+      "horizontal" : "shift",
+      "precision" : "option",
+      "turbo" : "control"
+    },
+    "preset" : "fast",
+    "tuning" : {
+      "acceleration" : 1.6,
+      "glide" : 1.35,
+      "momentum" : true,
+      "speed" : 1.4
+    }
+  },
+  "setupDeclined" : [
+    "USB-1234-0002-00100000"
+  ],
+  "thumbWheel" : "zoom",
+  "version" : 2
+}

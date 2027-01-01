@@ -1,0 +1,133 @@
+{
+  "glyoProfiles" : 1,
+  "profiles" : [
+    {
+      "glyoOff" : false,
+      "id" : "00000000-0000-0000-0000-000000000001",
+      "match" : {
+        "ids" : [
+          "com.figma.Desktop"
+        ],
+        "kind" : "app"
+      },
+      "name" : "Figma",
+      "overrides" : {
+        "buttons" : [
+          {
+            "button" : 3,
+            "click" : {
+              "system" : {
+                "_0" : "undo"
+              }
+            },
+            "dragToPan" : false
+          },
+          {
+            "button" : 4,
+            "dragToPan" : false
+          }
+        ],
+        "chords" : [
+
+        ],
+        "scrolling" : {
+          "glideCurve" : "classic",
+          "modifiers" : {
+
+          },
+          "preset" : "mosLike",
+          "tuning" : {
+            "acceleration" : 0.8,
+            "glide" : 0,
+            "momentum" : false,
+            "speed" : 1
+          }
+        },
+        "thumbWheel" : {
+
+        }
+      },
+      "ring" : {
+        "contextFirst" : true,
+        "size" : "small",
+        "slots" : [
+          {
+            "system" : {
+              "_0" : "copy"
+            }
+          },
+          {
+            "system" : {
+              "_0" : "paste"
+            }
+          },
+          null,
+          {
+            "system" : {
+              "_0" : "undo"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "glyoOff" : true,
+      "id" : "00000000-0000-0000-0000-000000000002",
+      "match" : {
+        "ids" : [
+          "com.parallels.desktop.console"
+        ],
+        "kind" : "app"
+      },
+      "name" : "Parallels",
+      "overrides" : {
+        "buttons" : [
+
+        ]
+      }
+    },
+    {
+      "glyoOff" : false,
+      "id" : "00000000-0000-0000-0000-000000000003",
+      "match" : {
+        "ids" : [
+          "Bluetooth Low Energy-046d-b034-0a1b2c3d"
+        ],
+        "kind" : "device"
+      },
+      "name" : "Desk mouse",
+      "overrides" : {
+        "buttons" : [
+
+        ],
+        "thumbWheel" : {
+          "layer" : "tabs"
+        }
+      }
+    },
+    {
+      "glyoOff" : false,
+      "id" : "00000000-0000-0000-0000-000000000004",
+      "match" : {
+        "ids" : [
+          "37D8832A-2D66-02CA-B9F7-8F30A301B230"
+        ],
+        "kind" : "display"
+      },
+      "name" : "Studio Display",
+      "overrides" : {
+        "buttons" : [
+          {
+            "button" : 3,
+            "click" : {
+              "mouse" : {
+                "_0" : "back"
+              }
+            },
+            "dragToPan" : false
+          }
+        ]
+      }
+    }
+  ]
+}

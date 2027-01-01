@@ -57,6 +57,6 @@ let package = Package(
         .testTarget(name: "ProfilesTests", dependencies: ["Profiles", "GlyoModel"]),
         .testTarget(name: "InputCoreTests", dependencies: ["InputCore", "GlyoModel"]),
         .testTarget(name: "PointerEffectsTests", dependencies: ["PointerEffects", "GlyoModel"]),
-        .testTarget(name: "WindowLogicTests", dependencies: ["WindowLogic", "GlyoModel", "DeviceDatabase", "DeviceKit"]),
+        .testTarget(name: "WindowLogicTests", dependencies: ["WindowLogic", "GlyoModel", "DeviceDatabase", "DeviceKit"], resources: [.copy("Fixtures")]),
     ]
 )
