@@ -276,6 +276,8 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
     public var mediaVolume: Bool = true
     /// Scrolling a page keeps going when a video slides under the pointer, until a short pause (Dec 24, Ashik's ask).
     public var mediaVolumeWaits: Bool = true
+    /// How the pointer looks, on the whole Mac (Jan 1).
+    public var pointerLook = PointerLook()
 
     public init(scrolling: Scrolling = Scrolling(), devices: [String: DeviceScrollSettings] = [:],
                 buttons: [ButtonBinding] = [], chords: [ChordBinding] = [], thumbWheel: WheelLayer? = nil) {
@@ -304,6 +306,7 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
         mediaSeek = try c.decodeIfPresent(Bool.self, forKey: .mediaSeek) ?? true
         mediaVolume = try c.decodeIfPresent(Bool.self, forKey: .mediaVolume) ?? true
         mediaVolumeWaits = try c.decodeIfPresent(Bool.self, forKey: .mediaVolumeWaits) ?? true
+        pointerLook = try c.decodeIfPresent(PointerLook.self, forKey: .pointerLook) ?? PointerLook()
     }
 
     /// These settings with one glide curve everywhere: in the global scrolling and in every profile that has its own.

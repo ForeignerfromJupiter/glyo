@@ -35,7 +35,7 @@ let package = Package(
         .target(name: "DeviceKit", dependencies: ["GlyoModel", "DeviceDatabase", "HIDPP"]),
         .target(name: "ScrollEngine", dependencies: ["GlyoModel"]),
         .target(name: "ActionEngine", dependencies: ["GlyoModel", "GestureEmulation"]),
-        .target(name: "GestureEmulation", dependencies: ["GlyoModel"]),
+        .target(name: "GestureEmulation", dependencies: ["GlyoModel"], resources: [.copy("Resources/pointers")]),
         .target(name: "Profiles", dependencies: ["GlyoModel", "DeviceDatabase"]),
         .target(
             name: "InputCore",
@@ -50,7 +50,7 @@ let package = Package(
         .testTarget(name: "DeviceKitTests", dependencies: ["DeviceKit", "DeviceDatabase", "HIDPP", "GlyoModel"], resources: [.copy("Fixtures")]),
         .testTarget(name: "ScrollEngineTests", dependencies: ["ScrollEngine"]),
         .testTarget(name: "ActionEngineTests", dependencies: ["ActionEngine"]),
-        .testTarget(name: "GestureEmulationTests", dependencies: ["GestureEmulation"]),
+        .testTarget(name: "GestureEmulationTests", dependencies: ["GestureEmulation", "GlyoModel"]),
         .testTarget(name: "ProfilesTests", dependencies: ["Profiles", "GlyoModel"]),
         .testTarget(name: "InputCoreTests", dependencies: ["InputCore", "GlyoModel"]),
         .testTarget(name: "WindowLogicTests", dependencies: ["WindowLogic", "GlyoModel", "DeviceDatabase", "DeviceKit"]),
