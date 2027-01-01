@@ -6,14 +6,17 @@ public enum WindowWord: String, CaseIterable, Sendable {
     case thumbVideo, thumbDirection
     // The pointer.
     case reports
+    // The ring. A second button that opens it has a line of its own.
+    case ringWay, ringButton, ringWay2, ringButton2, ringCount, ringSize, ringContext, groupCount
 
-    public enum Page: Sendable { case wheel, thumbWheel, pointer }
+    public enum Page: Sendable { case wheel, thumbWheel, pointer, ring }
 
     /// Whose words it belongs to.
     public var page: Page {
         switch self {
         case .thumbVideo, .thumbDirection: .thumbWheel
         case .reports: .pointer
+        case .ringWay, .ringButton, .ringWay2, .ringButton2, .ringCount, .ringSize, .ringContext, .groupCount: .ring
         default: .wheel
         }
     }
@@ -21,7 +24,8 @@ public enum WindowWord: String, CaseIterable, Sendable {
     /// Where a change of it works, so the bottom line can say so.
     public var place: WindowPlace {
         switch self {
-        case .fastSpin, .flickEnd, .smallKey, .bigKey, .sidewaysKey: .everyApp
+        case .fastSpin, .flickEnd, .smallKey, .bigKey, .sidewaysKey,
+             .ringWay, .ringButton, .ringWay2, .ringButton2, .ringCount, .ringSize, .ringContext, .groupCount: .everyApp
         case .turning, .direction, .smoothness, .finerSteps, .thumbDirection, .reports: .thisMouse
         case .videoWheel, .videoSlide, .thumbVideo: .everyMouse
         }

@@ -30,7 +30,25 @@ final class WindowModel {
         case partner(Int)
         /// What turning the thumb wheel does.
         case turnThumb
+        /// The ring has no place on the mouse, so this page doesn't belong to a part.
+        case ring
+        /// The bubbles that one bubble holds.
+        case ringGroup(Int)
+        case ringApps(RingWords.Place)
+        case ringJobs(RingWords.Place, JobGroup?)
+        /// What a bubble fills itself with.
+        case ringFills(Int)
+
+        var isRing: Bool {
+            switch self {
+            case .ring, .ringGroup, .ringApps, .ringJobs, .ringFills: true
+            default: false
+            }
+        }
     }
+
+    /// What floats over the page of the ring.
+    enum Popup: Hashable { case bubble(Int), howItWorks, reset }
 
     /// What the window needs from the app around it.
     struct App {
@@ -39,6 +57,8 @@ final class WindowModel {
         /// False in safe mode or beside another mouse app: then nothing may be written to a mouse.
         var mayWriteToMouse: () -> Bool
         var openSettings: () -> Void
+        /// Opens the ring for real, without a button.
+        var tryRing: (ActionRingConfig) -> Void
     }
 
     @ObservationIgnored let store: SettingsStore
@@ -49,17 +69,24 @@ final class WindowModel {
 
     /// The mouse that was picked at the top. Nil: the first one.
     private(set) var pickedDevice: String?
-    /// The part you're close to. Nil: the whole mouse.
-    private(set) var open: MousePart.Kind?
+    /// The part you went to.
+    private var zoomed: MousePart.Kind?
+    /// The part you're close to. Nil: the whole mouse. On the pages of the ring it's the button that opens it.
+    var open: MousePart.Kind? { page.isRing ? ringWords.openerPart?.kind : zoomed }
+    /// The whole mouse with its names.
+    var isHome: Bool { zoomed == nil && !page.isRing }
     /// Which of its pages. Every part starts with its own first page.
     private(set) var page = Page.part
-    var isDeeper: Bool { page != .part }
+    var isDeeper: Bool { page != .part && page != .ring }
     /// Where the new page comes from, in points. Set before the page changes.
     private(set) var slide = 24.0
     /// The page follows the camera from the whole mouse a little later.
     private(set) var slideDelay = 0.0
     /// The word whose list is open.
     private(set) var openWord: WindowWord?
+    private(set) var popup: Popup?
+    /// Why an app couldn't go on the ring.
+    private(set) var ringNote: String?
     /// The option the arrow keys are on, in the open list.
     var litOption: Int?
     /// The last word that was changed, so the bottom line keeps saying where that works.
@@ -68,7 +95,7 @@ final class WindowModel {
     /// Right after Undo.
     private(set) var justPutBack = false
     /// The part you point at, or the one Next goes to while the pointer rests on it.
-    var restingOn: MousePart.Kind? { restingWay.flatMap { neighbour($0)?.kind } ?? restingPart ?? (open == nil ? restingName : nil) }
+    var restingOn: MousePart.Kind? { restingWay.flatMap { neighbour($0)?.kind } ?? restingPart ?? (isHome ? restingName : nil) }
     /// The name under the pointer, beside the whole mouse.
     var restingName: MousePart.Kind?
     /// The part of the drawing under the pointer.
@@ -169,7 +196,7 @@ final class WindowModel {
     func go(to kind: MousePart.Kind) {
         guard let geometry, geometry.part(kind) != nil else { return }
         closeList()
-        if open == kind, !isDeeper { return }
+        if zoomed == kind, page == .part { return }
         let order = geometry.parts.map(\.kind)
         if open == nil {
             slide = 24
@@ -181,23 +208,33 @@ final class WindowModel {
             slide = forward ? 14 : -14
             slideDelay = 0
         }
-        withPage { open = kind; set(.part); pickedButton = nil }
+        withPage { zoomed = kind; set(.part); pickedButton = nil }
     }
 
     func next() { if let to = neighbour(1) { go(to: to.kind) } }
     func previous() { if let to = neighbour(-1) { go(to: to.kind) } }
 
     func neighbour(_ way: Int) -> MousePart? {
-        guard let geometry, let open else { return nil }
+        // The ring has no place in the row of parts.
+        guard let geometry, let open = zoomed, !page.isRing else { return nil }
         return way > 0 ? MouseParts.next(after: open, in: geometry.parts) : MouseParts.previous(before: open, in: geometry.parts)
     }
 
     func goHome() {
         closeList()
-        guard open != nil else { return }
+        guard !isHome else { return }
         slide = -24
         slideDelay = 0
-        withPage { open = nil; set(.part) }
+        withPage { zoomed = nil; set(.part) }
+    }
+
+    func showRing() {
+        guard page != .ring else { return }
+        closeList()
+        slide = page.isRing ? -24 : 24
+        slideDelay = isHome ? 0.1 : 0
+        changedWord = nil
+        withPage { zoomed = nil; set(.ring) }
     }
 
     /// To another page of the same part. Deeper comes from the right, the way back from the left.
@@ -218,6 +255,7 @@ final class WindowModel {
         page = to
         search = ""
         restingMove = nil
+        ringNote = nil
     }
 
     func back() { if let to = parent(of: page) { show(to) } }
@@ -230,7 +268,10 @@ final class WindowModel {
 
     func parent(of page: Page) -> Page? {
         switch page {
-        case .part: nil
+        case .part, .ring: nil
+        case .ringGroup, .ringFills: .ring
+        case let .ringJobs(place, .some): .ringJobs(place, nil)
+        case let .ringJobs(place, nil), let .ringApps(place): place.inside == nil ? .ring : .ringGroup(place.slot)
         case .wheelMore, .button, .turnThumb: .part
         case let .pick(place, .some): .pick(place, nil)
         case let .pick(.move(n, _), nil): .moves(n)
@@ -243,9 +284,9 @@ final class WindowModel {
 
     /// Esc: a list first, then back to the whole mouse. False when there's nothing left to leave.
     func escape() -> Bool {
-        if openWord != nil { closeList(); return true }
+        if hasList { closeList(); return true }
         if !search.isEmpty { search = ""; return true }
-        guard open != nil else { return false }
+        guard !isHome else { return false }
         goHome()
         return true
     }
@@ -255,15 +296,15 @@ final class WindowModel {
         closeList()
         pickedDevice = id
         // Stays on the same part if this mouse has it.
-        if let open, geometry?.part(open) == nil { withPage { self.open = nil; set(.part) } }
-        // A page for one button only makes sense on the mouse that has it.
-        if page != .wheelMore || open != .wheel { set(.part) }
+        if let zoomed, geometry?.part(zoomed) == nil { withPage { self.zoomed = nil; set(.part) } }
+        // A page for one button only makes sense on the mouse that has it. The ring is the same for all of them.
+        if page != .wheelMore || open != .wheel, !page.isRing { set(.part) }
         pickedButton = nil
     }
 
     /// The mouse that was shown is gone: another one stands there, and it may not have this part.
     func devicesChanged() {
-        if let open, geometry?.part(open) == nil { goHome() }
+        if let zoomed, geometry?.part(zoomed) == nil { goHome() }
     }
 
     private func withPage(_ change: () -> Void) {
@@ -276,7 +317,7 @@ final class WindowModel {
     func pressed(_ button: Int) {
         guard let geometry, let part = MouseParts.part(forButton: button, in: geometry.parts) else { return }
         // While something is being picked only the part lights up, so nobody loses their place.
-        guard openWord == nil, !isPicking else { if open == part.kind { pulses += 1 }; return }
+        guard !hasList, !isPicking else { if open == part.kind { pulses += 1 }; return }
         if open != part.kind { go(to: part.kind) } else { pulses += 1 }
         if case .button = page, self.page(ofButton: button) != page { show(self.page(ofButton: button)) }
         pickedButton = button
@@ -292,6 +333,8 @@ final class WindowModel {
     private var isPicking: Bool {
         switch page {
         case .pick, .moves, .scroll, .partner, .turnThumb: true
+        // A press would open the ring here. That's what Try It is for.
+        case .ring, .ringGroup, .ringApps, .ringJobs, .ringFills: true
         case .part, .wheelMore, .button: false
         }
     }
@@ -362,8 +405,58 @@ final class WindowModel {
         case .wheel: words
         case .thumbWheel: thumbWords
         case .pointer: pointerWords
+        case .ring: ringWords
         }
     }
+
+    // MARK: The ring
+
+    var ringWords: RingWords {
+        let group: Int? = if case let .ringGroup(i) = page { i } else { nil }
+        return RingWords(settings: store.settings, parts: geometry?.parts ?? [], group: group)
+    }
+
+    /// Picked for a bubble: it's on the ring right away, and you're back where you were.
+    func choose(_ slot: RingSlot?, at place: RingWords.Place) {
+        make(ringWords.setting(slot, at: place))
+        if let to = parent(of: .ringJobs(place, nil)) { show(to) }
+    }
+
+    /// One of the five things a bubble can be. What needs picking has a page for it.
+    func choose(_ kind: RingWords.Kind, at i: Int) {
+        let place = RingWords.Place(i)
+        switch kind {
+        case .app: show(.ringApps(place))
+        case .action: show(.ringJobs(place, nil))
+        case .group:
+            make(ringWords.holdingMore(at: i))
+            show(.ringGroup(i))
+        case .smart: show(.ringFills(i))
+        case .nothing:
+            closeList()
+            make(ringWords.setting(nil, at: place))
+        }
+    }
+
+    func addToRing(_ path: String) {
+        let new = ringWords.adding(app: path)
+        make(new.change)
+        withAnimation(.easeOut(duration: 0.16)) { ringNote = new.note }
+    }
+
+    func resetRing() {
+        closeList()
+        make(ringWords.resetting(to: ActionRingConfig.default.seedingApps(RingApps.suggested())))
+    }
+
+    func toggle(_ to: Popup) {
+        let was = popup
+        closeList()
+        if was != to { withAnimation(.easeOut(duration: 0.16)) { popup = to } }
+    }
+
+    /// Something floats over the page.
+    var hasList: Bool { openWord != nil || popup != nil }
 
     /// The mouse's own button may have switched the wheel since.
     func askTheWheel() {
@@ -385,14 +478,15 @@ final class WindowModel {
 
     func toggleList(_ word: WindowWord) {
         if openWord == word { closeList() } else {
+            closeList()
             litOption = nil
             withAnimation(.easeOut(duration: 0.16)) { openWord = word }
         }
     }
 
     func closeList() {
-        guard openWord != nil else { return }
-        withAnimation(.easeOut(duration: 0.08)) { openWord = nil }
+        guard hasList else { return }
+        withAnimation(.easeOut(duration: 0.08)) { openWord = nil; popup = nil }
         litOption = nil
         listFrame = nil
         wordFrame = nil
@@ -406,6 +500,11 @@ final class WindowModel {
     }
 
     func moveInList(_ by: Int) {
+        if case let .bubble(i) = popup {
+            let kinds = RingWords.Kind.allCases, from = litOption ?? kinds.firstIndex(of: .init(ringWords.slot(.init(i)))) ?? 0
+            litOption = min(max(from + by, 0), kinds.count - 1)
+            return
+        }
         guard let openWord else { return }
         let options = pageWords(for: openWord).options(for: openWord)
         let from = litOption ?? options.firstIndex(where: \.isOn) ?? 0
@@ -413,7 +512,7 @@ final class WindowModel {
     }
 
     func chooseLit() {
-        if let openWord, let litOption { choose(openWord, option: litOption) } else { closeList() }
+        if case let .bubble(i) = popup, let litOption { choose(RingWords.Kind.allCases[litOption], at: i) } else if let openWord, let litOption { choose(openWord, option: litOption) } else { closeList() }
     }
 
     /// Where the last thing you touched works, for the bottom line.
@@ -437,6 +536,7 @@ final class WindowModel {
             justPutBack = false
             changedWord = word
             change = new
+            ringNote = nil
         }
     }
 

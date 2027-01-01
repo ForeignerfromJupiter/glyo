@@ -84,6 +84,8 @@ enum DevWindow {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.42) { click([.leftMouseUp], at: to) }
             delay = 0.6
         case "key": key(word())
+        case "ring": controller.model.showRing()
+        case "bubble": controller.model.toggle(.bubble(Int(number())))
         case "press": controller.model.pressed(Int(number()))
         case "search": controller.model.search = word().replacingOccurrences(of: "_", with: " ")
         case "flick": controller.model.addForTesting(flick())

@@ -16,6 +16,7 @@ struct ButtonPage: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                     if i > 0 { WindowHair(inset: 62) }
                     JobButton(row: row, isPressed: row.way == .press && isPressed, isNew: row.place != nil && row.place == model.justChosen) { change(row) }
+                    if row.action == .actionRing, i == rows.firstIndex(where: { $0.action == .actionRing }) { WindowHair(inset: 62); ToTheRing() }
                 }
             }
             if part.kind == .behindWheel, model.words.wheel != nil { HowItTurns() }
@@ -78,6 +79,25 @@ struct ButtonPage: View {
         case .scroll: model.show(.scroll(number))
         case .together: model.show(.partner(number))
         }
+    }
+}
+
+/// From a button that opens the ring, to what's in it.
+private struct ToTheRing: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+    var body: some View {
+        Button(action: model.showRing) {
+            HStack(spacing: 12) {
+                JobPicture(summary: PartSummary([.init("", byGlyo: model.out == nil)], picture: .ring)).frame(width: 36)
+                Text("Change what’s in the ring").font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.softText)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 54)
+        }
+        .buttonStyle(Pressable(.boxRow, radius: 0))
     }
 }
 
@@ -157,7 +177,7 @@ struct JobButton: View {
 
     private var picture: PartSummary.Picture {
         if let symbol { return .symbol(symbol) }
-        if row.action == .actionRing { return .ring }
+        if row.action == .actionRing { return .symbol("circle.circle") }
         switch row.way {
         case .move: return .symbol("hand.draw")
         case .scroll: return .symbol("arrow.up.and.down")

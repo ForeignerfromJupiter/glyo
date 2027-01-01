@@ -178,7 +178,7 @@ public struct ButtonWords: Equatable, Sendable {
     }
 
     /// What someone does with the button, as the start of a sentence: "Holding Forward".
-    private func doing(_ place: JobPlace) -> String {
+    func doing(_ place: JobPlace) -> String {
         let name = name(place.button)
         switch place {
         case let .press(n): return n == 2 ? "Pressing the wheel" : Self.capital(name)

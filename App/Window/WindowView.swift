@@ -34,13 +34,14 @@ struct WindowView: View {
                     .frame(width: size.width, height: WindowSize.stage.height)
                     .accessibilityHidden(true)
                 HomeNames(geometry: geometry)
-                    .opacity(model.open == nil ? 1 : 0)
-                    .animation(calm ? .easeOut(duration: 0.18) : model.open == nil ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: model.open == nil)
-                    .allowsHitTesting(model.open == nil)
-                    .accessibilityHidden(model.open != nil)
-                if let part = model.part {
-                    PageHolder(part: part)
-                        .id("\(part.kind.rawValue) \(model.page)")
+                    .opacity(model.isHome ? 1 : 0)
+                    .animation(calm ? .easeOut(duration: 0.18) : model.isHome ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: model.isHome)
+                    .allowsHitTesting(model.isHome)
+                    .accessibilityHidden(!model.isHome)
+                if model.page.isRing || model.part != nil {
+                    PageHolder(part: model.part)
+                        // Another button for the ring moves the mouse, not its page.
+                        .id("\(model.page.isRing ? "" : model.part?.kind.rawValue ?? "") \(model.page)")
                         .transition(PageMove(from: calm ? 0 : model.slide, delay: calm ? 0 : model.slideDelay))
                     PointedName(geometry: geometry)
                     NextControl(geometry: geometry)
@@ -55,6 +56,7 @@ struct WindowView: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .overlayPreferenceValue(WordFrameKey.self, alignment: .topLeading) { WordListOverlay(anchor: $0) }
+        .overlayPreferenceValue(PopupFrameKey.self, alignment: .topLeading) { PopupOverlay(anchor: $0) }
         .coordinateSpace(.named("window"))
         .environment(\.windowTheme, theme)
         .environment(\.windowIsCalm, calm)
@@ -76,7 +78,7 @@ struct WindowView: View {
 
     private func scene(_ geometry: MouseGeometry, _ theme: WindowTheme) -> MouseStage.Scene {
         MouseStage.Scene(
-            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(theme.dark)", open: model.open,
+            pictures: "\(model.device?.id ?? "") \(geometry.id)|\(theme.dark)", open: model.open, isAside: model.page.isRing && model.open == nil,
             filled: Set(geometry.parts.filter { model.summary($0).isFilled }.map(\.kind)),
             next: model.restingOn, pressed: model.pressedParts,
             numbered: Set((geometry.part(.sideButtons)?.buttons ?? []).filter { button in
@@ -139,7 +141,8 @@ struct PageMove: Transition {
 /// Which page belongs to a part.
 struct PageHolder: View {
     @Environment(WindowModel.self) private var model
-    let part: MousePart
+    /// Nil on the page of a ring that no button opens.
+    let part: MousePart?
     var body: some View {
         // Everything fits, until a button has very many jobs.
         ScrollView(.vertical) {
@@ -158,23 +161,32 @@ struct PageHolder: View {
         Group {
             switch model.page {
             case .wheelMore: WheelMorePage()
-            case let .button(n): ButtonPage(part: part, number: n)
+            case let .button(n): if let part { ButtonPage(part: part, number: n) }
             case let .pick(place, nil): JobPicker(place: place)
             case let .pick(place, group?): JobGroupPage(place: place, group: group)
             case let .moves(n): MovesPage(number: n)
             case let .scroll(n): ScrollJobPage(number: n)
             case let .partner(n): PartnerPage(number: n)
             case .turnThumb: TurnThumbPage()
-            case .part:
-                switch part.kind {
-                case .wheel: WheelPage()
-                case .thumbWheel: ThumbWheelPage(part: part)
-                case .pointer: PointerPage()
-                case .forward, .back, .thumbButton, .rightForward, .rightBack, .behindWheel:
-                    if let n = part.buttons.first?.number { ButtonPage(part: part, number: n) } else { PartPage(part: part) }
-                default: PartPage(part: part)
-                }
+            case .ring: RingPage()
+            case let .ringGroup(i): RingGroupPage(slot: i)
+            case let .ringApps(place): RingAppsPage(place: place)
+            case let .ringJobs(place, group): RingJobsPage(place: place, group: group)
+            case let .ringFills(i): RingFillsPage(slot: i)
+            case .part: if let part { first(part) }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func first(_ part: MousePart) -> some View {
+        switch part.kind {
+        case .wheel: WheelPage()
+        case .thumbWheel: ThumbWheelPage(part: part)
+        case .pointer: PointerPage()
+        case .forward, .back, .thumbButton, .rightForward, .rightBack, .behindWheel:
+            if let n = part.buttons.first?.number { ButtonPage(part: part, number: n) } else { PartPage(part: part) }
+        default: PartPage(part: part)
         }
     }
 }

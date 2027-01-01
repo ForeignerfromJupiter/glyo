@@ -132,6 +132,17 @@ struct WindowTheme: Equatable {
     /// Greyed.
     var offText: Color { pick(0x85878E, 0x7C7E85) }
 
+    // MARK: The ring
+
+    /// The round band the bubbles stand on, and a bubble.
+    var ringBand: Color { pick(0xE0E0E1, 0x353637) }
+    var bubble: Color { pick(0xFFFFFF, 0x18191C) }
+    var bubbleOver: Color { pick(0xF6F7F9, 0x202226) }
+    var bubbleDown: Color { pick(0xEBECF0, 0x27292D) }
+    var bubbleEdge: Color { strong ? edge : pick(Tone(0xFFFFFF), Tone(0x3F4045)) }
+    /// A place without a bubble.
+    var bubbleGap: Color { strong ? edge : pick(0x85878E, 0x7C7E85) }
+
     // MARK: Low battery, and something that needs you
 
     var warning: Color { pick(0xC8102E, 0xFF7088) }

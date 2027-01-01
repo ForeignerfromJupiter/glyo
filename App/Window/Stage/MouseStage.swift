@@ -8,6 +8,8 @@ struct MouseStage: NSViewRepresentable {
         var pictures: String
         /// The open part, or nil for the whole mouse.
         var open: MousePart.Kind?
+        /// On the page of a ring that no button opens: the whole mouse, pale, beside the page.
+        var isAside = false
         /// Parts Glyo works on.
         var filled: Set<MousePart.Kind>
         /// The part Next goes to, while the pointer rests on it.
@@ -153,7 +155,7 @@ final class MouseStageView: NSView {
         }
         if old?.filled != next.filled || old?.pictures != next.pictures { styleDots() }
         if old?.numbered != next.numbered || old?.pictures != next.pictures { styleNumbers() }
-        if old?.open != next.open || old?.pictures != next.pictures { move(from: old, to: next) }
+        if old?.open != next.open || old?.isAside != next.isAside || old?.pictures != next.pictures { move(from: old, to: next) }
         if let old, next.pulses != old.pulses, next.open != nil { pulse(calm: next.calm) }
         if old?.arrows != next.arrows { point(from: old?.arrows, to: next.arrows, calm: next.calm) }
         light(old: old, calm: next.calm)
@@ -304,11 +306,12 @@ final class MouseStageView: NSView {
     private func move(from old: MouseStage.Scene?, to next: MouseStage.Scene) {
         guard let geometry else { return }
         let sameMouse = old?.pictures.split(separator: "|").first == next.pictures.split(separator: "|").first
-        let spot = next.open.map(geometry.camera(for:)) ?? .home
-        let target = SIMD4(spot.scale, spot.x, spot.y, next.open == nil ? 0 : 1)
+        let home = next.open == nil && !next.isAside, wasHome = old.map { $0.open == nil && !$0.isAside } ?? true
+        let spot = next.open.map(geometry.camera(for:)) ?? (next.isAside ? .aside(body: geometry.body) : .home)
+        let target = SIMD4(spot.scale, spot.x, spot.y, home ? 0 : 1)
         let dotTarget = next.open.flatMap { geometry.dots[$0] }.map { SIMD4(Double($0.x), Double($0.y), 0, 0) }
         // Going back, the line returns to the name of the part you leave.
-        if let part = next.open ?? old?.open { lineFrom = sameMouse ? part : next.open }
+        if next.isAside { lineFrom = nil } else if let part = next.open ?? old?.open { lineFrom = sameMouse ? part : next.open }
 
         // The dot starts where it's opened, then runs from part to part.
         if let dotTarget {
@@ -324,10 +327,10 @@ final class MouseStageView: NSView {
                 root.add(fade, forKey: "calm")
             }
         } else {
-            camera.duration = next.open == nil ? 0.32 : old?.open == nil ? 0.40 : 0.36
+            camera.duration = home ? 0.32 : wasHome ? 0.40 : 0.36
             camera.target = target
         }
-        let home = next.open == nil
+        if (old?.isAside ?? false) != next.isAside { fade(mouse, to: next.isAside ? 0.45 : 1, in: 0.18, after: 0, calm: next.calm) }
         for l in homes { fade(l, to: home ? 1 : 0, in: home ? 0.18 : 0.09, after: home ? 0.1 : 0, calm: next.calm) }
         place(seconds: 0)
         if !(camera.isResting && lead.isResting) { start() }
@@ -462,7 +465,7 @@ final class MouseStageView: NSView {
             }
             l.position = at.point(spot)
             // The open part has the bigger dot, and side buttons have numbers instead.
-            l.isHidden = shown == kind || (numbered && kind == .sideButtons)
+            l.isHidden = scene.isAside || shown == kind || (numbered && kind == .sideButtons)
         }
         for n in numbers {
             n.layer.position = at.point(n.center)
@@ -527,7 +530,7 @@ final class MouseStageView: NSView {
     }
 
     private func part(at point: CGPoint) -> MousePart.Kind? {
-        guard let geometry, let scene else { return nil }
+        guard let geometry, let scene, !scene.isAside else { return nil }
         // Close up, the drawing ends where the settings begin.
         if scene.open != nil, point.x > (theme.hasCrispSheet ? WindowSize.sheet : WindowSize.column * 0.9) { return nil }
         let v = camera.value

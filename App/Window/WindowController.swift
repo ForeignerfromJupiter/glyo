@@ -105,7 +105,7 @@ final class WindowController: NSObject, NSWindowDelegate {
             model.scrolled(event)
         case .leftMouseDown, .rightMouseDown:
             // A click beside an open list closes it and still does its own work. The word itself opens and closes by its own click.
-            guard model.openWord != nil else { break }
+            guard model.hasList else { break }
             let p = CGPoint(x: event.locationInWindow.x, y: window.frame.height - event.locationInWindow.y)
             if model.listFrame?.contains(p) != true, model.wordFrame?.contains(p) != true { model.closeList() }
         case .keyDown:
@@ -119,14 +119,14 @@ final class WindowController: NSObject, NSWindowDelegate {
         guard !model.isRecordingKeys, event.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return false }
         // In a field, only Esc is ours.
         if window?.firstResponder is NSText, event.keyCode != 53 { return false }
-        let listIsOpen = model.openWord != nil
+        let listIsOpen = model.hasList
         switch Int(event.keyCode) {
         case 53: return model.escape()
         case 125 where listIsOpen && !model.sliderHasFocus: model.moveInList(1)
         case 126 where listIsOpen && !model.sliderHasFocus: model.moveInList(-1)
         case 36, 76: guard listIsOpen, model.litOption != nil else { return false }; model.chooseLit()
-        case 123 where model.open != nil && !model.sliderHasFocus: model.previous()
-        case 124 where model.open != nil && !model.sliderHasFocus: model.next()
+        case 123 where model.neighbour(-1) != nil && !model.sliderHasFocus: model.previous()
+        case 124 where model.neighbour(1) != nil && !model.sliderHasFocus: model.next()
         default: return false
         }
         return true

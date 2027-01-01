@@ -23,6 +23,12 @@ public struct StageCamera: Equatable, Sendable {
         return StageCamera(scale: scale, x: to.x - spot.x * scale, y: to.y - spot.y * scale)
     }
 
+    /// The whole mouse beside a page that isn't about one of its parts.
+    public static func aside(body: CGRect) -> StageCamera {
+        let scale = min(402 / max(body.height, 1), 320 / max(body.width, 1))
+        return StageCamera(scale: scale, x: 232 - body.midX * scale, y: 330 - body.midY * scale)
+    }
+
     /// A place in the drawing, in the window.
     public func point(_ p: CGPoint) -> CGPoint { CGPoint(x: x + p.x * scale, y: y + p.y * scale) }
 }

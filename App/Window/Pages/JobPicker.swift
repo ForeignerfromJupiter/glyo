@@ -25,6 +25,7 @@ struct JobList: View {
     let now: GlyoAction?
     /// "Back to normal (Forward)". Nil: there's nothing to take away.
     let without: String?
+    var withoutSymbol = "arrow.uturn.backward"
     /// The ring can't open itself.
     var offersRing = true
     let openGroup: (JobGroup) -> Void
@@ -122,7 +123,7 @@ struct JobList: View {
             WindowHair()
             Button { choose(nil) } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "arrow.uturn.backward").font(.system(size: 12.5)).foregroundStyle(theme.softText).frame(width: 18)
+                    Image(systemName: withoutSymbol).font(.system(size: 12.5)).foregroundStyle(theme.softText).frame(width: 18)
                     Text(without).font(.window13).foregroundStyle(theme.text)
                     Spacer()
                 }
@@ -146,14 +147,7 @@ struct JobList: View {
         }
     }
 
-    private func chooseApp() {
-        let panel = NSOpenPanel()
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowedContentTypes = [.application]
-        panel.prompt = "Choose"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        choose(.openApp(path: url.path))
-    }
+    private func chooseApp() { if let path = AppList.choose(button: "Choose") { choose(.openApp(path: path)) } }
 }
 
 /// Two columns of jobs. The one in use is filled.
@@ -282,7 +276,7 @@ final class AppList {
         var found: [String: JobCatalog.App] = [:]
         let folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]
         for folder in folders {
-            for file in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where file.hasSuffix(".app") {
+            for file in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where file.hasSuffix(".app") && !file.hasPrefix(".") {
                 let name = String(file.dropLast(4))
                 if found[name] == nil { found[name] = .init(name: name, path: folder + "/" + file) }
             }
@@ -297,6 +291,10 @@ extension WindowModel {
         guard let to = parent(of: page) else { return "" }
         switch to {
         case .part: return part?.name ?? ""
+        case .ring: return "The ring"
+        case let .ringGroup(i): return ringWords.slot(.init(i)).map(RingWords.name) ?? "The ring"
+        case .ringJobs: return "This bubble…"
+        case .ringApps, .ringFills: return ""
         case .wheelMore: return "More about the wheel"
         case let .button(n): return open == .wheel ? "Press the wheel" : buttonWords.title(n)
         case let .pick(place, _): return buttonWords.question(place)

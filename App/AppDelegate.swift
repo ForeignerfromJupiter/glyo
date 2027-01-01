@@ -98,7 +98,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, !self.optionsDetector.isRunning else { return false }
             return !self.isInSafeMode
         },
-        openSettings: { [weak self] in self?.showSettings() })))
+        openSettings: { [weak self] in self?.showSettings() },
+        tryRing: { [weak self] in self?.openRing($0, revealNow: true) })))
     #endif
     private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,

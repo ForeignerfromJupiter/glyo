@@ -13,6 +13,7 @@ public struct SettingChange: Equatable, Sendable {
         case buttons(Buttons)
         case thumbWheel(WheelLayer?, seeks: Bool)
         case pointer(String, DevicePointer)
+        case ring(ActionRingConfig)
     }
 
     /// The jobs of a few buttons, and everything they do together with others.
@@ -118,6 +119,7 @@ public struct SettingChange: Equatable, Sendable {
             var device = s.deviceSettings(for: id)
             v.write(to: &device)
             s.devices[id] = device == .default ? nil : device
+        case let .ring(v): s.ring = v
         }
     }
 
@@ -133,6 +135,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .buttons(v): Buttons(Set(v.bindings.keys), in: s) == v
         case let .thumbWheel(layer, seeks): s.thumbWheel == layer && s.mediaSeek == seeks
         case let .pointer(id, v): DevicePointer(s.deviceSettings(for: id)) == v
+        case let .ring(v): s.ring == v
         }
     }
 

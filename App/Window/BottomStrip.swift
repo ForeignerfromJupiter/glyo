@@ -29,12 +29,12 @@ struct BottomStrip: View {
     private func hint(_ text: String) -> some View { Text(text).font(.window13).foregroundStyle(theme.softText) }
 
     private var hintText: String {
-        if model.open == nil { return model.out == nil ? "Click a part, or press it on your mouse" : "Click a part" }
-        if model.openWord != nil { return "" }
+        if model.isHome { return model.out == nil ? "Click a part, or press it on your mouse" : "Click a part" }
+        if model.hasList { return "" }
         if model.part?.isLocked == true { return "" }
         switch model.page {
-        case .pick(_, .keys), .pick(_, .more): return ""
-        case .pick, .scroll, .turnThumb: return "Click one and it works right away"
+        case .pick(_, .keys), .pick(_, .more), .ringJobs(_, .keys), .ringJobs(_, .more): return ""
+        case .pick, .scroll, .turnThumb, .ringApps, .ringJobs, .ringFills: return "Click one and it works right away"
         case .partner: return "Pick the other button first"
         default: break
         }

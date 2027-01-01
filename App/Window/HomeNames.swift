@@ -22,11 +22,14 @@ struct HomeNames: View {
                     .offset(x: label.isLeft ? HomeColumns.left - 300 : HomeColumns.right, y: label.y - 30)
                 }
             }
-            // The ring has no place on the mouse. Its page comes in a later part, so it's only here to read.
-            name("The ring", RingSummary.make(settings: model.store.settings, parts: geometry.parts, glyoOn: model.out == nil), isLeft: false)
-                .frame(width: 300, height: 60, alignment: .leading)
-                .offset(x: HomeColumns.right, y: Stage.ringRow - 30)
-                .accessibilityElement(children: .combine)
+            // The ring has no place on the mouse, so only its name leads to it.
+            Button(action: model.showRing) {
+                name("The ring", RingSummary.make(settings: model.store.settings, parts: geometry.parts, glyoOn: model.out == nil), isLeft: false)
+                    .contentShape(Rectangle().inset(by: -8))
+            }
+            .buttonStyle(.bare)
+            .frame(width: 300, height: 60, alignment: .leading)
+            .offset(x: HomeColumns.right, y: Stage.ringRow - 30)
             HStack {
                 DotLegend(glyoIsOut: model.outText)
                 Spacer()

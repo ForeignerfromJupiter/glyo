@@ -13,8 +13,9 @@ struct WordListOverlay: View {
                 let frame = proxy[anchor], words = model.pageWords(for: word)
                 let options = words.options(for: word)
                 let sliders = word == .turning ? WheelSliders.count(model) : 0
-                let width = options.contains { $0.detail.count > 40 } || sliders > 0 ? 388.0 : 330.0
-                let height = WordList.height(options, heading: words.heading(for: word) != nil, sliders: sliders)
+                let width = word == .ringButton || word == .ringButton2 ? 300.0 : options.contains { $0.detail.count > 40 } || sliders > 0 ? 388.0 : 330.0
+                // A mouse with very many buttons: the list scrolls.
+                let height = min(WordList.height(options, heading: words.heading(for: word) != nil, sliders: sliders), 470)
                 // Below the word if there's room, else above it.
                 let below = frame.maxY + 9 + height < WindowSize.window.height - 8
                 let y = below ? frame.maxY + 9 : max(frame.minY - 9 - height, 8)
@@ -33,7 +34,7 @@ struct WordListOverlay: View {
     }
 }
 
-private struct ListGrows: Transition {
+struct ListGrows: Transition {
     let from: UnitPoint
     let calm: Bool
     func body(content: Content, phase: TransitionPhase) -> some View {
@@ -65,12 +66,13 @@ struct WordList: View {
             if let heading = words.heading(for: word) {
                 Text(heading).font(.window13Bold).foregroundStyle(theme.text).frame(height: 16)
             }
-            VStack(spacing: 2) {
-                ForEach(Array(options.enumerated()), id: \.offset) { i, option in
-                    Button { model.choose(word, option: i) } label: { row(option, hasKeyboard: model.litOption == i) }
-                        .buttonStyle(Pressable(option.isOn ? .picked : .row))
-                        .accessibilityAddTraits(option.isOn ? .isSelected : [])
+            if Self.height(options, heading: false, sliders: 0) > 470 {
+                ScrollViewReader { reader in
+                    ScrollView { rows.padding(4) }.padding(-4)
+                        .onChange(of: model.litOption) { _, lit in if let lit { reader.scrollTo(lit) } }
                 }
+            } else {
+                rows
             }
             if word == .turning, WheelSliders.count(model) > 0 {
                 WindowHair()
@@ -80,25 +82,21 @@ struct WordList: View {
         .padding(14)
         .frame(width: width, alignment: .top)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(windowShape(14).fill(theme.panel))
-        .overlay(windowShape(14).strokeBorder(theme.edge, lineWidth: 0.75))
-        .overlay(alignment: isBelow ? .topLeading : .bottomLeading) {
-            Path { p in
-                p.move(to: CGPoint(x: 0, y: 9))
-                p.addLine(to: CGPoint(x: 9, y: 0))
-                p.addLine(to: CGPoint(x: 18, y: 9))
-            }
-            .fill(theme.panel)
-            .frame(width: 18, height: 9)
-            .scaleEffect(y: isBelow ? 1 : -1)
-            .offset(x: tip, y: isBelow ? -8.5 : 8.5)
-        }
-        .compositingGroup()
-        .shadow(color: theme.listShadow, radius: 22, y: 10)
+        .modifier(PointingPanel(tip: tip, isBelow: isBelow))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(words.heading(for: word) ?? "Choices")
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { model.closeList() }
+    }
+
+    private var rows: some View {
+        VStack(spacing: 2) {
+            ForEach(Array(options.enumerated()), id: \.offset) { i, option in
+                Button { model.choose(word, option: i) } label: { row(option, hasKeyboard: model.litOption == i) }
+                    .buttonStyle(Pressable(option.isOn ? .picked : .row))
+                    .accessibilityAddTraits(option.isOn ? .isSelected : [])
+            }
+        }
     }
 
     private func row(_ option: WindowLogic.Option, hasKeyboard: Bool) -> some View {
