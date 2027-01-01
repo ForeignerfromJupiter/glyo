@@ -273,6 +273,7 @@ extension WindowModel {
         case .numbers: return Way(title: "Show") { self.standAlone(.numbers) }
         case .record: return Way(title: "Show") { self.standAlone(.record) }
         case .glyo: return Way(title: "Show") { self.toggle(.glyo) }
+        case .awayMice: return Way(title: "Show") { self.toggle(.awayMice) }
         case .licenses: return Way(title: "Show") { self.toggle(.licenses) }
         case .feature: return Way(title: "Open") { self.app.giveFeedback(.feature) }
         case .problem: return Way(title: "Open") { self.app.giveFeedback(.problem) }

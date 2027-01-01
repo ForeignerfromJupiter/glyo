@@ -11,7 +11,7 @@ public struct Finding: Equatable, Identifiable, Sendable {
         /// The line at the bottom: adding an app, which mouse, and what's in the three dots.
         case addPlace, whichMice, placeMenu, place
         case mouse, setUp, putBack, check, numbers, record
-        case glyo, licenses, feature, problem, permissions
+        case glyo, awayMice, licenses, feature, problem, permissions
     }
 
     /// The control itself, to change it right there.
@@ -281,6 +281,8 @@ extension Finding {
         .init([90], "Request a feature", .feature, "Opens a page you can fill in. Nothing is sent by itself.", asks: ["idea", "suggestion", "wish", "feedback"]),
         .init([91], "Report a problem", .problem, "Opens a page you can fill in. Nothing is sent by itself.", asks: ["bug", "something is broken", "help", "support", "contact", "feedback", "crash"]),
         .init([92], "Version and licenses", .licenses, "What you have, and what Glyo is made with.", asks: ["which version", "license", "open source", "third-party notices", "about glyo"]),
+        .init([97], "Mice that aren’t connected", .awayMice, "What’s saved for them, and forgetting it.",
+              asks: ["forget a mouse", "remove a mouse", "delete a mouse", "old mouse", "mouse i don’t use any more", "disconnected mouse", "mouse is gone"]),
         .init([93], "The two permissions", .permissions, "Accessibility and Input Monitoring.", asks: ["permission", "accessibility permission", "input monitoring", "allow glyo", "privacy", "glyo does nothing"]),
     ]
 }

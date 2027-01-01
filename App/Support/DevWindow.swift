@@ -124,7 +124,7 @@ enum DevWindow {
         case "only": if let d = controller.model.device { controller.model.pick(.mouse(d.id, name: app.settings.displayName(d))) }
         case "places": app.settings.settings.profiles = places(Int(number()))
         case "popup":
-            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse, "putback": .putBack, "gear": .glyo, "moremice": .moreMice, "licenses": .licenses]
+            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse, "putback": .putBack, "gear": .glyo, "moremice": .moreMice, "licenses": .licenses, "away": .awayMice]
             if let popup = all[word()] { controller.model.toggle(popup) }
         case "type":
             // Into the field of this window that has the cursor, in place of what's there.

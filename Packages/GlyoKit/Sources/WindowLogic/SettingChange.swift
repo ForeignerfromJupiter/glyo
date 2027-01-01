@@ -31,6 +31,8 @@ public struct SettingChange: Equatable, Sendable {
         case offMice(Set<String>, [Profile]?)
         /// The one look of the pointer.
         case look(PointerLook)
+        /// Everything that's only for one mouse.
+        case mouse(String, KeptForMouse)
     }
 
     /// The jobs of a few buttons, and everything they do together with others.
@@ -163,6 +165,7 @@ public struct SettingChange: Equatable, Sendable {
             s.offMice = v
             if let places { s.profiles = places }
         case let .look(v): s.pointerLook = v
+        case let .mouse(id, v): v.write(id, to: &s)
         }
     }
 
@@ -187,6 +190,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .glide(v, places): s.scrolling == v && s.profiles == places
         case let .offMice(v, places): s.offMice == v && places.map { $0 == s.profiles } != false
         case let .look(v): s.pointerLook == v
+        case let .mouse(id, v): v.isIn(s, id)
         }
     }
 

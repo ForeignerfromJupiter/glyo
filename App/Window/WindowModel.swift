@@ -66,7 +66,7 @@ final class WindowModel {
     }
 
     /// What floats over the page of the ring, and under the name of a mouse.
-    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, putBack, addPlace, morePlaces, whichMice, placeMenu, forget, glyo, licenses, load, moreMice }
+    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, putBack, addPlace, morePlaces, whichMice, placeMenu, forget, glyo, licenses, awayMice, load, moreMice }
 
     /// A pause, as the top of the window says it.
     struct Pause: Equatable {
@@ -685,6 +685,11 @@ final class WindowModel {
         }
         return LookWords(settings: store.settings, worn: runtime.pointersWorn, trouble: trouble, escapeWorks: runtime.escapeWorks,
                          isWaiting: runtime.status != .active)
+    }
+
+    /// Mice with settings of their own that aren't connected.
+    var awayMice: [AwayMouse] {
+        AwayMouse.all(in: store.settings, connected: Set(devices.devices.map(\.id))) { PointingDevice.name(fromID: $0, database: devices.database) }
     }
 
     func toggle(_ effect: PointerEffect) {

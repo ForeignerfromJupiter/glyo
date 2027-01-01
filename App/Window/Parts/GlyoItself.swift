@@ -40,6 +40,7 @@ struct GlyoItself: View {
             hair
             door("Save what’s different per app to a file…", isOn: !model.store.settings.profiles.isEmpty) { model.closeList(); model.save(model.store.settings.profiles, name: "Glyo per app") }
             door("Load it from a file…") { model.closeList(); model.load() }
+            if !model.awayMice.isEmpty { door("Mice that aren’t connected", leads: true) { model.toggle(.awayMice) } }
             hair
             door("Request a Feature…") { model.closeList(); model.app.giveFeedback(.feature) }
             door("Report a Problem…") { model.closeList(); model.app.giveFeedback(.problem) }
@@ -79,6 +80,50 @@ struct GlyoItself: View {
         .buttonStyle(Pressable(.row))
         .disabled(!isOn)
         .help(isOn ? "" : "Nothing is different in any app yet")
+    }
+}
+
+/// What's kept for mice that aren't there. Only you can make it go.
+struct AwayMice: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+
+    /// More than these and the list scrolls.
+    private static let most = 5
+
+    var body: some View {
+        let mice = model.awayMice
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Mice that aren’t connected").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text)
+                Text(mice.isEmpty ? "Nothing is saved for any." : "They may only be asleep or switched off. When one is back, Glyo uses what’s saved here.")
+                    .font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 8)
+            if mice.count > Self.most { ScrollView { rows(mice) }.frame(height: 280) } else { rows(mice) }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 14)
+    }
+
+    private func rows(_ mice: [AwayMouse]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(mice) { mouse in
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(mouse.name).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text).lineLimit(1)
+                        Text(mouse.detail).font(.window12).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 4)
+                    PushButton(title: "Forget", height: 26) { model.make(.forgetting(mouse, in: model.store.settings)) }
+                        .accessibilityLabel("Forget \(mouse.called)")
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .frame(minHeight: 50)
+            }
+        }
     }
 }
 

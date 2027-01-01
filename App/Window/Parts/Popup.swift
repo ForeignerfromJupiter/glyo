@@ -37,7 +37,7 @@ struct PointingPanel: ViewModifier {
 
 extension WindowModel.Popup {
     var isAtTheName: Bool { self == .mouse || self == .putBack }
-    var isAtTheGear: Bool { [.glyo, .licenses, .load].contains(self) }
+    var isAtTheGear: Bool { [.glyo, .licenses, .awayMice, .load].contains(self) }
     /// It belongs to the line at the bottom, which is as wide as the window.
     var isAtTheBottom: Bool { [.addPlace, .morePlaces, .whichMice, .placeMenu, .forget].contains(self) }
 }
@@ -77,6 +77,7 @@ struct PopupOverlay: View {
                     case .addPlace, .morePlaces, .whichMice, .placeMenu, .moreMice: PopupList(rows: rows)
                     case .glyo: GlyoItself()
                     case .licenses: Licenses()
+                    case .awayMice: AwayMice()
                     case .load: LoadQuestion()
                     }
                 }
@@ -96,12 +97,12 @@ struct PopupOverlay: View {
     }
 
     private static func width(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse, .putBack, .forget: 340; case .addPlace, .morePlaces, .whichMice, .moreMice: 270; case .placeMenu, .licenses: 320; case .glyo: 360; case .load: 400 }
+        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse, .putBack, .forget: 340; case .addPlace, .morePlaces, .whichMice, .moreMice: 270; case .placeMenu, .licenses: 320; case .glyo, .awayMice: 360; case .load: 400 }
     }
 
     /// What it needs, to choose between above and below.
     private static func height(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .glyo, .load: 400; case .licenses: 140; case .forget, .putBack: 150; default: 0 }
+        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .glyo, .load: 400; case .licenses: 140; case .awayMice: 300; case .forget, .putBack: 150; default: 0 }
     }
 }
 

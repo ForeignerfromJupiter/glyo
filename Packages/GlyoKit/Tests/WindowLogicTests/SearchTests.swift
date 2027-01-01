@@ -2,7 +2,7 @@ import GlyoModel
 import Testing
 @testable import WindowLogic
 
-/// The way people would ask for each of the 93 settings in `.akatsuki/app-3/where-everything-goes.md`, by its number. 94 to 96 came with how the pointer looks.
+/// The way people would ask for each of the 93 settings in `.akatsuki/app-3/where-everything-goes.md`, by its number. 94 to 96 came with how the pointer looks, 97 with forgetting a mouse.
 private let asks: [(Int, String)] = [
     (1, "scrolling preset"), (1, "precise scrolling"), (2, "scroll speed"), (2, "scrolling is too slow"), (3, "slides too far"), (3, "glide length"),
     (4, "glide after scrolling"), (4, "stop the page gliding"), (5, "reset scrolling to normal"), (6, "acceleration when I spin fast"), (6, "fast scrolling jumps too much"),
@@ -28,16 +28,16 @@ private let asks: [(Int, String)] = [
     (90, "request a feature"), (91, "report a bug"), (92, "license"), (92, "which version do I have"), (93, "permissions"), (93, "accessibility permission"),
     (14, "youtube volume"), (18, "horizontal scroll"), (57, "horizontal scroll"), (10, "smart shift"), (41, "radial menu"), (94, "pointer size"),
     (94, "bigger pointer"), (94, "bigger cursor"), (94, "pointer colour"), (94, "pointer color"), (94, "change my cursor"), (95, "can't find my pointer"), (95, "crosshair"), (95, "I lose my cursor"),
-    (95, "spotlight"), (96, "show my clicks"), (96, "pointer trail"),
+    (97, "forget a mouse"), (97, "remove my old mouse"), (97, "disconnected mouse"), (95, "spotlight"), (96, "show my clicks"), (96, "pointer trail"),
 ]
 
 @Suite struct SearchTests {
     private func found(_ text: String) -> [Finding] { Finding.all(for: text) }
 
-    /// Every setting has a place, and only the 96 that exist are there.
+    /// Every setting has a place, and only the 97 that exist are there.
     @Test func everySettingIsInIt() {
-        #expect(Set(Finding.everything.flatMap(\.numbers)) == Set(1...96))
-        #expect(Set(asks.map(\.0)) == Set(1...96))
+        #expect(Set(Finding.everything.flatMap(\.numbers)) == Set(1...97))
+        #expect(Set(asks.map(\.0)) == Set(1...97))
         #expect(Set(Finding.everything.map(\.title)).count == Finding.everything.count)
     }
 
