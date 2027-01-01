@@ -1,6 +1,7 @@
 import AppKit
 import DeviceKit
 import GlyoModel
+import Profiles
 import SwiftUI
 import WindowLogic
 
@@ -204,6 +205,8 @@ extension WindowModel {
     var allMice: String { mice.count == 2 ? "both mice" : "every mouse" }
     var whichMice: String { scope.kind == .device ? "only the \(scope.name)" : allMice }
 
+    func pickOnlyThisMouse() { if let device { pick(target(of: device)) } }
+
     private func target(of mouse: PointingDevice) -> Scope.Target { .mouse(mouse.id, name: store.displayName(mouse)) }
 
     private func add(_ match: ProfileMatch, name: String) {
@@ -243,6 +246,16 @@ extension WindowModel {
                 let scope = Scope(store.settings, .profile(all[i].id)), path = scope.appID.flatMap(PlaceIcon.path)
                 row(all[i].name, scope.isOff ? "Glyo is off there" : scope.changes == 0 ? "Nothing different yet" : "\(scope.changes) change\(scope.changes == 1 ? "" : "s")",
                     path.map { .app($0) } ?? .symbol(scope.kind == .display ? "display" : "app.dashed")) { [weak self] in self?.pick(.profile(all[i].id)) }
+            }
+        case .moreMice:
+            let lines = Dictionary(app.deviceLines().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), off = MouseSwitch(devices: devices, store: store).offNow
+            for mouse in mice {
+                let battery = lines[mouse.id]?.battery
+                row(store.displayName(mouse), off.contains(mouse.id) ? "Glyo is off" : !mouse.isOnline ? "Off or asleep" : battery.map { $0.isLow ? "Battery low, \($0.text)" : $0.text } ?? "",
+                    .symbol("computermouse.fill"), isOn: mouse.id == device?.id) { [weak self] in
+                    self?.closeList()
+                    self?.pick(device: mouse.id)
+                }
             }
         case .whichMice:
             row(mice.count == 2 ? "Both mice" : "Every mouse", "Also mice you connect later", isOn: scope.kind != .device) { [weak self] in self?.pick(.every) }

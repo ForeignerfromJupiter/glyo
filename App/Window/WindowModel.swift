@@ -64,7 +64,7 @@ final class WindowModel {
     }
 
     /// What floats over the page of the ring, and under the name of a mouse.
-    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, putBack, addPlace, morePlaces, whichMice, placeMenu, forget, glyo, licenses, load }
+    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse, putBack, addPlace, morePlaces, whichMice, placeMenu, forget, glyo, licenses, load, moreMice }
 
     /// A pause, as the top of the window says it.
     struct Pause: Equatable {

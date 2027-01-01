@@ -58,7 +58,7 @@ struct PopupOverlay: View {
                 let fitsBelow = frame.maxY + 9 + tall <= bottom, fitsAbove = frame.minY - 9 - tall >= top
                 // A bubble in the middle has too little room on both sides: then it stands as low as it can.
                 let isBelow = fitsBelow || !fitsAbove, y = fitsBelow ? frame.maxY + 9 : bottom - tall
-                let left = popup.isAtTheName ? frame.minX : popup.isAtTheBottom ? 14 : WindowSize.column - 20
+                let left = popup.isAtTheName || popup == .moreMice ? frame.minX : popup.isAtTheBottom ? 14 : WindowSize.column - 20
                 let x = min(max(popup.isAtTheName ? left : popup.isAtTheBottom ? frame.minX - 8 : frame.midX - width / 2, left), WindowSize.window.width - width - 14)
                 let tip = fitsBelow || fitsAbove ? min(max(frame.midX - x - 9, 16), width - 34) : nil
                 Group {
@@ -74,7 +74,7 @@ struct PopupOverlay: View {
                     case .forget:
                         PopupQuestion(title: "Forget what’s different \(model.scope.inPlace)?", text: "Everything works there as in every \(model.scope.per) again. Undo brings it back.",
                                       yes: "Forget It", no: "Keep It", action: model.forgetPlace, cancel: model.closeList)
-                    case .addPlace, .morePlaces, .whichMice, .placeMenu: PopupList(rows: rows)
+                    case .addPlace, .morePlaces, .whichMice, .placeMenu, .moreMice: PopupList(rows: rows)
                     case .glyo: GlyoItself()
                     case .licenses: Licenses()
                     case .load: LoadQuestion()
@@ -96,7 +96,7 @@ struct PopupOverlay: View {
     }
 
     private static func width(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse, .putBack, .forget: 340; case .addPlace, .morePlaces, .whichMice: 270; case .placeMenu, .licenses: 320; case .glyo: 360; case .load: 400 }
+        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse, .putBack, .forget: 340; case .addPlace, .morePlaces, .whichMice, .moreMice: 270; case .placeMenu, .licenses: 320; case .glyo: 360; case .load: 400 }
     }
 
     /// What it needs, to choose between above and below.

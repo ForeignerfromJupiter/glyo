@@ -1,8 +1,11 @@
+import AppKit
 import DeviceKit
 import Profiles
 import SwiftUI
+import WindowLogic
 
-/// Your mice on the left, what just changed on the right.
+/// Your mice on the left, what just changed on the right. Search, the gear and Resume now are always there: with little room
+/// the names of the mice give way, then mice go in a list.
 struct TopBar: View {
     @Environment(\.windowTheme) private var theme
     @Environment(\.windowIsCalm) private var calm
@@ -13,15 +16,17 @@ struct TopBar: View {
             if model.mice.isEmpty {
                 Text("No mouse connected").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.softText)
             } else {
-                mice.layoutPriority(2)
+                mice.layoutPriority(1)
             }
             Spacer(minLength: 6)
-            changed.layoutPriority(1)
-            if model.out == .paused { PausePill().layoutPriority(2).transition(.opacity) }
+            changed
+            if model.out == .paused { PausePill().fixedSize().layoutPriority(2).transition(.opacity) }
             RoundTopButton(icon: "magnifyingglass", title: "Search", isOpen: model.page == .search, action: model.toggleSearch)
+                .layoutPriority(2)
                 .keyboardShortcut("f", modifiers: .command)
                 .disabled(model.device == nil || model.setup != nil)
             RoundTopButton(icon: "gearshape", title: "Glyo itself", isOpen: model.popup?.isAtTheGear == true) { model.toggle(.glyo) }
+                .layoutPriority(2)
                 .anchorPreference(key: PopupFrameKey.self, value: .bounds) { model.popup?.isAtTheGear == true ? $0 : nil }
         }
         .padding(.leading, 88)
@@ -31,22 +36,45 @@ struct TopBar: View {
 
     private var mice: some View {
         let lines = Dictionary(model.app.deviceLines().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let list = model.mice
-        return HStack(spacing: 4) {
-            ForEach(list.prefix(4)) { mouse in
-                let isPicked = mouse.id == model.device?.id, line = lines[mouse.id]
-                // The one that's shown opens what's about the mouse itself.
-                Button { if isPicked { model.toggle(.mouse) } else { model.pick(device: mouse.id) } } label: {
-                    MouseTab(name: model.store.displayName(mouse), battery: line?.battery, isPicked: isPicked,
-                             isOff: MouseSwitch(devices: model.devices, store: model.store).offNow.contains(mouse.id),
-                             isAway: !mouse.isOnline, isTight: list.count > 2, isOpen: isPicked && model.popup == .mouse, isNew: mouse.identification == .needsSetup)
+        let off = MouseSwitch(devices: model.devices, store: model.store).offNow, list = model.mice
+        return ViewThatFits(in: .horizontal) {
+            ForEach(MouseRow.narrowing(count: list.count, picked: list.firstIndex { $0.id == model.device?.id }), id: \.self) { row in
+                HStack(spacing: 4) {
+                    ForEach(row.shown, id: \.self) { i in tab(list[i], lines[list[i].id]?.battery, isOff: off.contains(list[i].id), row.names) }
+                    if row.hidden > 0 { more(row.hidden) }
                 }
-                .buttonStyle(Pressable(isPicked ? .quiet : .row, radius: 18))
-                .accessibilityAddTraits(isPicked ? .isSelected : [])
-                .accessibilityHint(isPicked ? "Its name and its buttons" : "Shows this mouse")
-                .anchorPreference(key: PopupFrameKey.self, value: .bounds) { isPicked && model.popup?.isAtTheName == true ? $0 : nil }
             }
         }
+    }
+
+    private func tab(_ mouse: PointingDevice, _ battery: DeviceLine.Battery?, isOff: Bool, _ names: MouseRow.Names) -> some View {
+        let isPicked = mouse.id == model.device?.id
+        let tab = MouseTab(name: model.store.displayName(mouse), battery: battery, isPicked: isPicked, isOff: isOff, isAway: !mouse.isOnline, names: names,
+                           isOpen: isPicked && model.popup == .mouse, isNew: mouse.identification == .needsSetup)
+        // The one that's shown opens what's about the mouse itself.
+        return Button { if isPicked { model.toggle(.mouse) } else { model.pick(device: mouse.id) } } label: { tab }
+            .buttonStyle(Pressable(isPicked ? .quiet : .row, radius: 18))
+            .help(names == .whole ? "" : tab.spoken)
+            .accessibilityLabel(tab.spoken)
+            .accessibilityAddTraits(isPicked ? .isSelected : [])
+            .accessibilityHint(isPicked ? "Its name and its buttons" : "Shows this mouse")
+            .anchorPreference(key: PopupFrameKey.self, value: .bounds) { isPicked && model.popup?.isAtTheName == true ? $0 : nil }
+    }
+
+    private func more(_ count: Int) -> some View {
+        Button { model.toggle(.moreMice) } label: {
+            HStack(spacing: 6) {
+                Text("\(count) more").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text)
+                Image(systemName: model.popup == .moreMice ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.softText)
+            }
+            .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .background { Capsule(style: .circular).fill(theme.page) }
+        }
+        .buttonStyle(Pressable(.row, radius: 18))
+        .accessibilityLabel("\(count) more \(count == 1 ? "mouse" : "mice")")
+        .anchorPreference(key: PopupFrameKey.self, value: .bounds) { model.popup == .moreMice ? $0 : nil }
     }
 
     @ViewBuilder
@@ -93,7 +121,8 @@ struct TopBar: View {
                 .transition(ComesDown(calm: calm))
             }
         }
-        .frame(maxWidth: 480, alignment: .trailing)
+        // Always the same room, so the mice don't move when something changes.
+        .frame(minWidth: model.out == .paused ? 84 : 230, maxWidth: 480, alignment: .trailing)
         .onChange(of: model.visibleChange?.text) { _, text in
             if let text { AccessibilityNotification.Announcement(text).post() }
         }
@@ -189,45 +218,70 @@ struct RoundTopButton: View {
     }
 }
 
-/// One mouse: its name, and its battery.
+/// One mouse: its name, and its battery. With little room the name is cut, then it's only a sign.
 private struct MouseTab: View {
     @Environment(\.windowTheme) private var theme
     let name: String
     let battery: DeviceLine.Battery?
-    let isPicked: Bool, isOff: Bool, isAway: Bool, isTight: Bool, isOpen: Bool, isNew: Bool
+    let isPicked: Bool, isOff: Bool, isAway: Bool
+    let names: MouseRow.Names
+    let isOpen: Bool, isNew: Bool
+
+    /// How wide the name may be. Nil: no name.
+    private var most: Double? {
+        switch names { case .whole: 220; case .short: 110; case .shorter: 72; case .onlyPicked: isPicked ? 110 : nil }
+    }
+    /// Only what matters most beside the name.
+    private var isBrief: Bool { names == .shorter || names == .onlyPicked }
+
+    /// Everything it says when there's room, also for VoiceOver.
+    var spoken: String {
+        var all = [name]
+        if isOff { all.append("Glyo is off") } else if isAway { all.append("Off or asleep") } else if let battery {
+            all.append("battery \(battery.text)\(battery.isLow ? ", low" : "")\(battery.charging ? ", charging" : "")")
+        }
+        if isNew, !isOff { all.append("new") }
+        return all.joined(separator: ", ")
+    }
 
     var body: some View {
+        let low = battery?.isLow == true && !isOff && !isAway
         HStack(spacing: 9) {
             Image(systemName: "computermouse.fill").font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(isOff ? theme.softText : theme.onAction)
                 .frame(width: 26, height: 26)
                 .background { if isOff { Circle().strokeBorder(theme.softText, lineWidth: 1.5) } else { OrangeCircle() } }
-            Text(name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text).lineLimit(1)
-                .frame(maxWidth: isTight ? 110 : 220, alignment: .leading).fixedSize(horizontal: !isTight, vertical: false)
-            if isOff {
-                Text("Glyo is off").font(.window12).foregroundStyle(theme.softText)
-            } else if isAway {
-                Text("Off or asleep").font(.window12).foregroundStyle(theme.softText)
-            } else if let battery {
-                if battery.isLow { Text("Battery low").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.warning) }
-                HStack(spacing: 4) {
-                    Text(battery.text).font(.window12).monospacedDigit()
-                    Image(systemName: symbol(battery)).font(.system(size: 13))
+                .opacity(isAway && isBrief ? 0.5 : 1)
+                .overlay(alignment: .topTrailing) {
+                    if low, most == nil { Circle().fill(theme.warningFill).frame(width: 10, height: 10).overlay(Circle().strokeBorder(theme.page, lineWidth: 1.5)).offset(x: 2, y: -2) }
                 }
-                .fontWeight(battery.isLow ? .semibold : .regular)
-                .foregroundStyle(battery.isLow ? theme.onWarning : theme.softText)
-                .padding(.horizontal, battery.isLow ? 7 : 0)
-                .frame(height: battery.isLow ? 22 : nil)
-                .background { if battery.isLow { Capsule(style: .circular).fill(theme.warningFill) } }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Battery \(battery.text)\(battery.charging ? ", charging" : "")")
+            if let most {
+                let font = NSFont.systemFont(ofSize: 13.5, weight: .semibold), width = (name as NSString).size(withAttributes: [.font: font]).width
+                Text(name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(theme.text).lineLimit(1).truncationMode(.tail)
+                    .frame(width: min(width.rounded(.up) + 1, most), alignment: .leading)
+                if isOff {
+                    if !isBrief { Text("Glyo is off").font(.window12).foregroundStyle(theme.softText) }
+                } else if isAway {
+                    if !isBrief { Text("Off or asleep").font(.window12).foregroundStyle(theme.softText) }
+                } else if let battery, low || !isBrief {
+                    if low, names == .whole { Text("Battery low").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.warning) }
+                    HStack(spacing: 4) {
+                        Text(battery.text).font(.window12).monospacedDigit()
+                        Image(systemName: symbol(battery)).font(.system(size: 13))
+                    }
+                    .fontWeight(low ? .semibold : .regular)
+                    .foregroundStyle(low ? theme.onWarning : theme.softText)
+                    .padding(.horizontal, low ? 7 : 0)
+                    .frame(height: low ? 22 : nil)
+                    .background { if low { Capsule(style: .circular).fill(theme.warningFill) } }
+                }
+                if isNew, !isOff { Text("New").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text) }
             }
-            if isNew, !isOff { Text("New").font(.system(size: 12, weight: .semibold)).foregroundStyle(theme.text) }
             if isPicked { Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.softText).padding(.leading, -2) }
         }
         .fixedSize()
         .padding(.leading, 5)
-        .padding(.trailing, 12)
+        .padding(.trailing, most == nil ? 5 : 12)
         .frame(height: 36)
         // The mouse can stand behind it.
         .background { if !isPicked { Capsule(style: .circular).fill(theme.page.opacity(0.92)) } }
