@@ -66,7 +66,7 @@ M7 decisions:
 **M6 Profiles and polish passed on Nov 18, 2026** (commit `7ad5ff3`; built Nov 12; ring fans, Back fix, video tabs, Add App and thumb-wheel seek Nov 13; row paging Nov 14; seek on any site and volume over the player Nov 15–17). Scope: PRD M6 plus the action ring (decision below).
 M6 decisions:
 - **Profiles.** `Profile`/`ProfileMatch`/`ProfileOverrides` live in `GlyoModel/ProfileSettings.swift`. Overrides store only what differs from Global. `GlyoSettings` is now version 2, with `profiles` and `ring`.
-  - `ProfileResolver` layers global → app → device → display, field by field. Glyo-off from any layer wins.
+  - `ProfileResolver` layers global → app → device → display, field by field. Glyo-off from an app or display profile wins; for a mouse, `MouseSwitch` decides (1.0.5's profile switch, which stays off even alone, or `offMice`, which is lent when it's the only mouse awake).
   - `ProfileCompiler` turns the current app's settings into `RuntimeVariants`: at most 8 configs (device slot × display slot), with a shared action pool. Up to 32 senders and 4 display rects.
   - The tap picks a variant per scroll event and at otherMouseDown. That costs a few compares and no allocation; the benchmark covers 8 variants.
   - The frontmost app comes from `NSWorkspace.didActivateApplication`, and each app switch recompiles and publishes a snapshot.
