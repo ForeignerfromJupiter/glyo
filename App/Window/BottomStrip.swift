@@ -27,7 +27,10 @@ struct BottomStrip: View {
             } else {
                 if let place = model.place { only(place) } else { apps }
                 Spacer(minLength: 0)
-                if showsActions, model.place == nil { PlaceActions() } else { hint(hintText) }
+                if showsActions, model.place == nil { PlaceActions() } else {
+                    // With long names there's no room, and half a hint is worse than none.
+                    ViewThatFits(in: .horizontal) { hint(hintText).fixedSize(); Color.clear.frame(width: 0, height: 0) }
+                }
             }
         }
         .padding(.horizontal, 20)
@@ -59,10 +62,15 @@ struct BottomStrip: View {
 
     private var alone: String? { model.leftAlone }
 
+    /// Two long names, both with something to say, need more than there is.
     private var apps: some View {
+        ViewThatFits(in: .horizontal) { apps(isTight: false); apps(isTight: true) }.layoutPriority(1)
+    }
+
+    private func apps(isTight: Bool) -> some View {
         HStack(spacing: 8) {
             hint(lead).fixedSize().padding(.trailing, 4)
-            PlacesRow()
+            PlacesRow(isTight: isTight)
         }
         .fixedSize()
     }

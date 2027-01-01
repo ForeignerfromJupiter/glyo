@@ -81,7 +81,16 @@ struct TopBar: View {
     private var changed: some View {
         // `id`: a new change comes in as a new line, a slider on its way keeps the same one.
         ZStack(alignment: .trailing) {
-            if let change = model.visibleChange {
+            if let note = model.note {
+                HStack(spacing: 8) {
+                    TickCircle()
+                    Text(note).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text).lineLimit(1).truncationMode(.middle)
+                }
+                .padding(.leading, 7)
+                .padding(.trailing, 13)
+                .modifier(TopPill())
+                .transition(ComesDown(calm: calm))
+            } else if let change = model.visibleChange {
                 HStack(spacing: 8) {
                     // Beside a pause there's only room for the button.
                     if model.out != .paused {
@@ -110,15 +119,6 @@ struct TopBar: View {
                 .modifier(TopPill())
                 .id(change.text.split(separator: " ").prefix(3).joined())
                 .transition(ComesDown(calm: calm))
-            } else if model.justPutBack {
-                HStack(spacing: 8) {
-                    TickCircle()
-                    Text("Put back").font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
-                }
-                .padding(.leading, 7)
-                .padding(.trailing, 13)
-                .modifier(TopPill())
-                .transition(ComesDown(calm: calm))
             }
         }
         // Always the same room, so the mice don't move when something changes.
@@ -126,8 +126,8 @@ struct TopBar: View {
         .onChange(of: model.visibleChange?.text) { _, text in
             if let text { AccessibilityNotification.Announcement(text).post() }
         }
-        .onChange(of: model.justPutBack) { _, done in
-            if done { AccessibilityNotification.Announcement("Put back").post() }
+        .onChange(of: model.note) { _, note in
+            if let note { AccessibilityNotification.Announcement(note).post() }
         }
     }
 }

@@ -40,21 +40,25 @@ struct CheckPage: View {
             } else if model.checkFeed.lines.isEmpty {
                 empty("Nothing yet. Press a button or turn the wheel, with the pointer over this window.")
             }
-            ForEach(Array(model.checkFeed.lines.enumerated()), id: \.element.id) { i, line in
+            ForEach(Array(model.checkFeed.shown.enumerated()), id: \.element.id) { i, line in
                 let isNew = i == 0
                 if i > 0 { WindowHair(inset: 36) }
                 HStack(spacing: 12) {
                     Circle().fill(isNew ? theme.action : theme.softText.opacity(0.45)).frame(width: 9, height: 9).overlay { if isNew, let edge = theme.dotSmallEdge { Circle().strokeBorder(edge, lineWidth: 1.25) } }
-                    Text(line.text).font(.system(size: 13.5, weight: isNew ? .semibold : .regular)).monospacedDigit().foregroundStyle(theme.text).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(line.text).font(.system(size: 13.5, weight: isNew ? .semibold : .regular)).monospacedDigit().foregroundStyle(theme.text)
+                        if let detail = line.detail { Text(detail).font(.window12).foregroundStyle(theme.softText) }
+                    }
+                    .lineLimit(1)
                     Spacer(minLength: 8)
                     Text(CheckFeed.age(of: line.at, at: max(now, line.at))).font(.window12).monospacedDigit().foregroundStyle(theme.softText)
                 }
                 .padding(.horizontal, 14)
-                .frame(height: 38)
+                .frame(height: line.detail == nil ? 38 : 50)
                 .accessibilityElement(children: .combine)
             }
         }
-        .onChange(of: model.checkFeed.lines.first?.text) { _, text in if let text { AccessibilityNotification.Announcement(text).post() } }
+        .onChange(of: model.checkFeed.lines.first?.whole) { _, text in if let text { AccessibilityNotification.Announcement(text).post() } }
     }
 
     private func empty(_ text: String) -> some View {
@@ -201,16 +205,16 @@ extension WindowModel {
     var everythingAsText: String {
         guard let device else { return app.aboutThisMac() }
         var parts = [mouseName + "\n" + knowledge.joined(separator: "\n"), MouseKnowledge.numbers(device).map { "\($0.name): \($0.value)" }.joined(separator: "\n")]
-        if !checkFeed.lines.isEmpty { parts.append("What it sent last\n" + checkFeed.lines.map(\.text).joined(separator: "\n")) }
+        if !checkFeed.lines.isEmpty { parts.append("What it sent last\n" + checkFeed.lines.map(\.whole).joined(separator: "\n")) }
         return (parts + [app.aboutThisMac()]).joined(separator: "\n\n")
     }
 
     func saveTaughtMouse() {
-        guard let entry = device?.entry else { return }
+        guard let id = device?.id, let entry = device?.entry else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = "\(entry.id).json"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try DeviceDatabase.encode(entry).write(to: url, options: .atomic) } catch { problem = "The file couldn’t be saved. \(error.localizedDescription)" }
+        do { try DeviceDatabase.encode(MouseMaker.entry(entry, id: id, in: store.settings)).write(to: url, options: .atomic) } catch { problem = "The file couldn’t be saved. \(error.localizedDescription)" }
     }
 }

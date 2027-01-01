@@ -145,6 +145,11 @@ enum DevWindow {
             let pages: [String: WindowModel.Page] = ["numbers": .numbers, "record": .record, "shapes": .shapes, "try": .tryPage, "more": .wheelMore]
             if let page = pages[word()] { controller.model.show(page) }
         case "turn": controller.model.turned(word() == "right" ? .right : .down, steps: Int(number()))
+        // The app in front, as if you had gone there.
+        case "app" where !isReal: app.pretendFront(word())
+        case "maker": if let m = controller.model.device { controller.model.drag(MouseMaker.change(to: word().replacingOccurrences(of: "_", with: " "), of: m.id, m.entry, in: app.settings.settings), of: .mouseMaker(m.id)) }
+        case "finish": controller.model.finishSetup()
+        case "guess": controller.model.setup?.pretendGuess(word())
         case "learn": controller.model.setup?.pretend(Int(words.first ?? "").map { _ in .button(Int(number())) } ?? (word() == "sideways" ? .wheelHorizontal : .wheelVertical))
         case "bubble": controller.model.toggle(.bubble(Int(number())))
         case "press": controller.model.pressed(Int(number()))
@@ -187,7 +192,7 @@ enum DevWindow {
             let m = controller.model
             say("memory \(Int(PerformanceSampler.memoryMB())) MB, window \(controller.isOpen ? "open" : "closed")")
             say("target \(m.target) trial \(m.trial?.result ?? "-") feeling \(m.store.trial.curve.map(\.rawValue) ?? "-")")
-            say("open \(m.open.map(\.rawValue) ?? "-") page \(m.page) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' back \(m.justPutBack) parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices) buttons \(m.store.settings.buttons) chords \(m.store.settings.chords)")
+            say("open \(m.open.map(\.rawValue) ?? "-") page \(m.page) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' note '\(m.note ?? "")' parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices) buttons \(m.store.settings.buttons) chords \(m.store.settings.chords)")
         default:
             if let wait = DevLooks.run(command, app, folder: folder, word: word) { delay = wait } else { say("unknown command \(command)") }
         }
@@ -372,6 +377,13 @@ enum DevWindow {
                 state.reportRate = .init(currentMs: 1, choicesMs: [1, 2, 4, 8])
                 return (DeviceMonitor.demoMouse(id: "g304", name: "G304", entry: database.entries.first { $0.id == "logitech-g304" },
                                                 features: [.adjustableDPI, .reportRate], sender: sender), state)
+            // One you taught Glyo: one of its buttons types a key.
+            case "taught":
+                guard var entry = database.templates.first(where: { $0.id == "gaming" }) ?? database.templates.first else { return nil }
+                entry.id = "user-acme-travel-mouse-1234-abcd"
+                (entry.name, entry.brand, entry.source) = ("Travel Mouse", "Unknown", "Learned with Glyo setup on 2027-01-01")
+                entry.controls?.append(.init(id: "extra1", kind: .button, cgButton: 27, keyCode: 0x24, label: "Extra button 1"))
+                return (DeviceMonitor.demoMouse(id: "taught", name: entry.name, entry: entry, features: [], sender: sender), nil)
             case "mmo": return template("mmo", "Games mouse")
             case "new": return (DeviceMonitor.demoMouse(id: "new", name: "USB Optical Mouse", entry: nil, features: [], sender: sender), nil)
             case "none": return nil

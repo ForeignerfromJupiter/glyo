@@ -16,13 +16,21 @@ private struct AboutThisMouse: View {
     @Environment(WindowModel.self) private var model
     let mouse: PointingDevice
     @State private var name = ""
+    @State private var maker = ""
 
     var body: some View {
         let battery = model.app.deviceLines().first { $0.id == mouse.id }?.battery
         VStack(alignment: .leading, spacing: 10) {
-            WindowField(prompt: mouse.name, label: "Name of this mouse", text: $name) { model.closeList() }
-                .overlay(alignment: .trailing) { Image(systemName: "pencil").font(.system(size: 12)).foregroundStyle(theme.softText).padding(.trailing, 10).accessibilityHidden(true) }
-                .accessibilityLabel("Its name in Glyo")
+            HStack(spacing: 7) {
+                WindowField(prompt: mouse.name, label: "Name of this mouse", text: $name) { model.closeList() }
+                    .overlay(alignment: .trailing) { Image(systemName: "pencil").font(.system(size: 12)).foregroundStyle(theme.softText).padding(.trailing, 10).accessibilityHidden(true) }
+                    .accessibilityLabel("Its name in Glyo")
+                // Glyo knows who makes the others.
+                if MouseKnowledge.isTaught(mouse) {
+                    Text("by").font(.window13).foregroundStyle(theme.softText).accessibilityHidden(true)
+                    WindowField(prompt: "Its maker", label: "Who makes this mouse", text: $maker) { model.closeList() }.frame(width: 104)
+                }
+            }
             HStack {
                 Text(mouse.isOnline ? connection(mouse.connection) : "Off or asleep")
                 Spacer()
@@ -41,8 +49,15 @@ private struct AboutThisMouse: View {
             .padding(.horizontal, -6)
         }
         .padding(14)
-        .onAppear { name = model.store.displayName(mouse) }
+        .onAppear {
+            name = model.store.displayName(mouse)
+            maker = MouseMaker.name(mouse.entry, id: mouse.id, in: model.store.settings)
+        }
         .onChange(of: name) { _, new in model.drag(MouseName.change(to: new, of: mouse.id, named: mouse.name, in: model.store.settings), of: .mouseName(mouse.id)) }
+        .onChange(of: maker) { _, new in
+            guard MouseKnowledge.isTaught(mouse) else { return }
+            model.drag(MouseMaker.change(to: new, of: mouse.id, mouse.entry, in: model.store.settings), of: .mouseMaker(mouse.id))
+        }
         .onDisappear { model.endDrag() }
     }
 

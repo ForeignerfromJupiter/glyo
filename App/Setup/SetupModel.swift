@@ -42,7 +42,8 @@ final class SetupModel {
         self.userDirectory = userDirectory
         chosen = device.entry?.template ?? "everyday"
         name = device.name
-        brand = device.brand ?? ""
+        // "Unknown" is what's written down when nobody said.
+        brand = device.brand.flatMap { $0 == "Unknown" ? nil : $0 } ?? ""
     }
 
     static let freeLearn = "free"
@@ -100,6 +101,7 @@ final class SetupModel {
 
     #if DEBUG
     func pretend(_ input: LearnedInput) { receive(input) }
+    func pretendGuess(_ shape: String) { guessed = shape }
     #endif
 
     // MARK: Steps
@@ -240,6 +242,8 @@ final class SetupModel {
         }
         // Keep what Glyo knows over HID++ (Logitech-only buttons, wheel features) from the bundled file.
         if let original = device.entry {
+            // Taught again: the same file, or the old one stays beside it and may win.
+            if original.id.hasPrefix("user-") { entry.id = original.id }
             entry.hidpp = original.hidpp
             let kept = (original.controls ?? []).filter { $0.hidppControlId != nil || $0.touch == true || $0.freeSpin == true }
             entry.controls = (entry.controls ?? []).map { control in kept.first { $0.id == control.id } ?? control }

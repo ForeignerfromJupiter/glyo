@@ -32,12 +32,19 @@ struct SetupPage: View {
                 .overlay(windowShape(11).strokeBorder(theme.hair, lineWidth: 1))
                 .onChange(of: flow.current?.id) { _, _ in if let now = rows.first(where: { $0.state == .now }) { AccessibilityNotification.Announcement("\(now.title). \(now.note)").post() } }
                 trouble(setup, flow)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Its name").font(.window13Bold).foregroundStyle(theme.softText)
-                    WindowField(prompt: setup.device.name, text: Binding(get: { setup.name }, set: { setup.name = $0 })).accessibilityLabel("Its name")
+                HStack(spacing: 8) {
+                    field("Its name", prompt: setup.device.name, Binding(get: { setup.name }, set: { setup.name = $0 }))
+                    field("Its maker", prompt: "If you know it", Binding(get: { setup.brand }, set: { setup.brand = $0 }))
                 }
                 if let error = setup.saveError { NoteBox(text: error) }
             }
+        }
+    }
+
+    private func field(_ title: String, prompt: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.window13Bold).foregroundStyle(theme.softText).accessibilityHidden(true)
+            WindowField(prompt: prompt, label: title, text: text)
         }
     }
 
@@ -109,18 +116,23 @@ struct ShapesPage: View {
     }
 
     private func card(_ id: String, _ name: String, _ setup: SetupModel, @ViewBuilder picture: () -> some View) -> some View {
-        let isOn = setup.chosen == id
+        let isOn = setup.chosen == id, isGuess = setup.guessed == id
         return Button { setup.choose(shape: id); model.show(.setup) } label: {
             VStack(spacing: 6) {
-                picture().frame(height: 92)
-                Text(name).font(.system(size: 12.5, weight: isOn ? .semibold : .regular)).foregroundStyle(isOn ? theme.onAction : theme.text).lineLimit(1)
+                // The words take their room from the picture, so all tiles stay as tall.
+                picture().frame(height: isGuess ? 76 : 92)
+                VStack(spacing: 1) {
+                    Text(name).font(.system(size: 12.5, weight: isOn ? .semibold : .regular)).foregroundStyle(isOn ? theme.onAction : theme.text)
+                    if isGuess { Text("Best guess").font(.system(size: 11.5)).foregroundStyle(isOn ? theme.onActionSoft : theme.softText).frame(height: 15) }
+                }
+                .lineLimit(1)
             }
             .padding(10)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topTrailing) { if isOn { Tick().padding(8) } }
         }
         .buttonStyle(Pressable(isOn ? .picked : .tile, radius: 11))
-        .accessibilityLabel(name)
+        .accessibilityLabel(isGuess ? "\(name), best guess" : name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -161,8 +173,13 @@ extension WindowModel {
     }
 
     func finishSetup() {
-        setup?.save()
+        guard let setup else { return }
+        let id = setup.device.id, learned = setup.makeEntry()?.name
+        setup.save()
         // Couldn't be saved: the page says so and nothing that was learned is lost.
-        if setup?.saveError == nil { goHome() }
+        guard setup.saveError == nil else { return }
+        goHome()
+        // By the name it has in Glyo, which may be one you gave it earlier.
+        if let name = store.deviceSettings(id).nickname ?? learned { say("\(name) is set up") }
     }
 }

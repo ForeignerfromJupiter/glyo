@@ -10,6 +10,9 @@ struct PlacesRow: View {
     @Environment(\.windowTheme) private var theme
     @Environment(WindowModel.self) private var model
 
+    /// Says one thing beside a name instead of two.
+    let isTight: Bool
+
     var body: some View {
         let places = model.places, picked = places.firstIndex { .profile($0.id) == model.target }
         let row = PlaceRow(count: places.count, picked: picked)
@@ -50,12 +53,13 @@ struct PlacesRow: View {
     }
 
     private func place(_ profile: Profile, isPicked: Bool, isNamed: Bool) -> some View {
-        let scope = Scope(model.store.settings, .profile(profile.id)), count = scope.changes
-        let detail = scope.isOff ? "off" : count == 0 ? nil : "\(count) change\(count == 1 ? "" : "s")"
-        return chip(isPicked: isPicked, label: [profile.name, detail].compactMap { $0 }.joined(separator: ", ")) { model.pick(.profile(profile.id)) } content: { isPicked in
+        let scope = Scope(model.store.settings, .profile(profile.id)), use = model.use(of: scope), detail = isTight ? use.tightChip : use.chip
+        return chip(isPicked: isPicked, label: use.spoken(profile.name)) { model.pick(.profile(profile.id)) } content: { isPicked in
             HStack(spacing: 8) {
                 if isPicked { Tick() }
                 PlaceIcon(scope: scope, size: 18, ink: isPicked ? theme.onAction : nil).opacity(scope.isOff && !isPicked ? 0.55 : 1)
+                    // Without a name there's only room for a dot. Its words come when you rest on it.
+                    .overlay(alignment: .bottomTrailing) { if use.isNow, !isNamed { NowDot().offset(x: 3, y: 2) } }
                 if isNamed {
                     Text(profile.name).font(.window13Bold).foregroundStyle(isPicked ? theme.onAction : theme.text).lineLimit(1).frame(maxWidth: 170).fixedSize()
                     if let detail { Text(detail).font(.window12).monospacedDigit().foregroundStyle(isPicked ? theme.onActionSoft : theme.softText).fixedSize() }
@@ -63,7 +67,7 @@ struct PlacesRow: View {
             }
             .padding(.horizontal, isNamed ? 11 : 8)
         }
-        .help(isNamed ? "" : profile.name)
+        .help(isNamed ? "" : use.spoken(profile.name))
     }
 
     private func chip(isPicked: Bool, label: String, action: @escaping () -> Void, @ViewBuilder content: (Bool) -> some View) -> some View {
@@ -79,6 +83,12 @@ struct PlacesRow: View {
             .accessibilityLabel(label)
             .anchorPreference(key: PopupFrameKey.self, value: .bounds) { model.popup == popup ? $0 : nil }
     }
+}
+
+/// On the icon of the app in front.
+private struct NowDot: View {
+    @Environment(\.windowTheme) private var theme
+    var body: some View { Circle().fill(theme.action).frame(width: 7, height: 7).overlay(Circle().strokeBorder(theme.dotSmallEdge ?? .clear, lineWidth: 1)) }
 }
 
 /// What you can do with the place that's picked: turn Glyo off there, forget it, or keep it in a file.
@@ -200,6 +210,11 @@ extension WindowModel {
     /// Apps first, then displays, in the order they were added.
     var places: [Profile] { [.app, .display].flatMap { kind in store.settings.profiles.filter { $0.match.kind == kind } } }
 
+    /// In use now: the app in front, as long as Glyo works. While this window has the keyboard that's Glyo, so none is.
+    func use(of place: Scope) -> PlaceUse {
+        PlaceUse(isOff: place.isOff, changes: place.changes, isNow: runtime.status == .active && place.profile.map { runtime.activeProfileIDs.contains($0.id) } == true)
+    }
+
     /// With one mouse there's nothing to choose, unless it has something of its own from another time.
     var canPickMouse: Bool { mice.count > 1 || (device != nil && store.settings.profiles.contains { $0.match.kind == .device && $0.match.matches(device?.id) }) }
     var allMice: String { mice.count == 2 ? "both mice" : "every mouse" }
@@ -244,7 +259,7 @@ extension WindowModel {
             let all = places, picked = all.firstIndex { .profile($0.id) == target }
             for i in PlaceRow(count: all.count, picked: picked).hidden {
                 let scope = Scope(store.settings, .profile(all[i].id)), path = scope.appID.flatMap(PlaceIcon.path)
-                row(all[i].name, scope.isOff ? "Glyo is off there" : scope.changes == 0 ? "Nothing different yet" : "\(scope.changes) change\(scope.changes == 1 ? "" : "s")",
+                row(all[i].name, use(of: scope).inList,
                     path.map { .app($0) } ?? .symbol(scope.kind == .display ? "display" : "app.dashed")) { [weak self] in self?.pick(.profile(all[i].id)) }
             }
         case .moreMice:

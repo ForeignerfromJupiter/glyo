@@ -166,8 +166,8 @@ final class WindowModel {
     /// The last word that was changed, so the bottom line keeps saying where that works.
     private(set) var changedWord: WindowWord?
     var change: SettingChange? { edits.change }
-    /// Right after Undo.
-    private(set) var justPutBack = false
+    /// Said for a moment where a change would be: "Put back" right after Undo, "My mouse is set up".
+    private(set) var note: String?
     /// The part you point at, or the one Next goes to while the pointer rests on it.
     var restingOn: MousePart.Kind? { restingWay.flatMap { neighbour($0)?.kind } ?? restingPart ?? (isHome ? restingName : nil) }
     /// The name under the pointer, beside the whole mouse.
@@ -196,7 +196,7 @@ final class WindowModel {
     /// The open list and its word, in the window, so a click somewhere else closes it.
     @ObservationIgnored var listFrame: CGRect?
     @ObservationIgnored var wordFrame: CGRect?
-    @ObservationIgnored private var putBackTask: Task<Void, Never>?
+    @ObservationIgnored private var noteTask: Task<Void, Never>?
     @ObservationIgnored private var pressedTask: Task<Void, Never>?
     @ObservationIgnored private var chosenTask: Task<Void, Never>?
     /// The mouse that was in the picture last.
@@ -444,9 +444,9 @@ final class WindowModel {
 
     private func check(_ button: Int) {
         // What it does in every app, whichever one is picked.
-        let row = button > 1 ? ButtonWords(settings: everywhere, parts: geometry?.parts ?? []).rows(button).first : nil
+        let words = ButtonWords(settings: everywhere, parts: geometry?.parts ?? []), row = button > 1 ? words.rows(button).first : nil
         let does = row.map { $0.what == "Nothing" ? "does nothing" : $0.byGlyo && $0.action != .actionRing ? $0.what : $0.what.prefix(1).lowercased() + $0.what.dropFirst() }
-        checkFeed.press(button, does: does, at: Date())
+        checkFeed.press(button, named: words.name(button), does: does, sends: device.flatMap { MouseKnowledge.sends(button, $0) }, at: Date())
         if let part = MouseParts.part(forButton: button, in: geometry?.parts ?? [])?.kind { if checkedPart == part { pulses += 1 } else { checkedPart = part } }
     }
 
@@ -829,14 +829,14 @@ final class WindowModel {
     /// - Parameter handle: it's one step of a slider, by an arrow key or VoiceOver. Quick ones are one change.
     func make(_ new: SettingChange?, on word: WindowWord? = nil, stepOf handle: Edits.Handle? = nil) {
         guard let new, !mouseIsGone() else { return }
-        putBackTask?.cancel()
+        noteTask?.cancel()
         withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) {
             edit {
                 guard let handle else { return $0.make(new, in: &$1) }
                 $0.drag(new, of: handle, at: Self.now, in: &$1)
                 $0.rest(at: Self.now)
             }
-            justPutBack = false
+            note = nil
             changedWord = word
             ringNote = nil
         }
@@ -845,8 +845,8 @@ final class WindowModel {
     /// A slider or a name on its way. Everything from the first step on is one change.
     func drag(_ new: SettingChange?, of handle: Edits.Handle) {
         guard let new, !mouseIsGone() else { return }
-        putBackTask?.cancel()
-        justPutBack = false
+        noteTask?.cancel()
+        note = nil
         edit { $0.drag(new, of: handle, at: Self.now, in: &$1) }
         changedWord = nil
     }
@@ -859,8 +859,8 @@ final class WindowModel {
     /// Undo goes with the window. What was changed stays.
     func forgetChange() {
         edits.forget()
-        putBackTask?.cancel()
-        justPutBack = false
+        noteTask?.cancel()
+        note = nil
         changedWord = nil
     }
 
@@ -877,7 +877,7 @@ final class WindowModel {
         closeList()
         withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) {
             edit { $0.undo(in: &$1) }
-            justPutBack = true
+            note = "Put back"
         }
         if trial?.undone(change) == true { store.tryGlide(trial?.feeling, in: .window) }
         // After the settings, so the mouse ends with its own old values.
@@ -890,11 +890,21 @@ final class WindowModel {
             if let wheel = change.wheelBefore { devices.restoreWheel(deviceID: id, wheel) }
             if let sensor = change.sensorBefore { devices.restoreSensor(deviceID: id, sensor) }
         }
-        putBackTask?.cancel()
-        putBackTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+        endNote(after: 2)
+    }
+
+    /// A little longer than "Put back", because you didn't click anything that says the same.
+    func say(_ text: String) {
+        withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) { note = text }
+        endNote(after: 4)
+    }
+
+    private func endNote(after seconds: Double) {
+        noteTask?.cancel()
+        noteTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.18)) { self?.justPutBack = false }
+            withAnimation(.easeOut(duration: 0.18)) { self?.note = nil }
         }
     }
 

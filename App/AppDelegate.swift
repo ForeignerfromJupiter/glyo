@@ -545,9 +545,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let model = SetupModel(device: device, templates: devices.database.templates.map(SetupWords.inOrder), userDirectory: AppPaths.devices)
         model.beginsAtOnce = true
+        if let maker = settings.settings.deviceSettings(for: deviceID).maker { model.brand = maker }
         model.onFinish = { [weak self] entry in
             guard let self, entry != nil else { return }
             self.reloadDatabase()
+            // What setup wrote down counts now.
+            if self.settings.settings.deviceSettings(for: deviceID).maker != nil { self.settings.updateDevice(deviceID) { $0.maker = nil } }
             self.settings.settings.setupDeclined.remove(deviceID)
             self.endSetup(decline: false)
         }
@@ -732,6 +735,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu?.refresh()
     }
     func refreshMenuForTesting() { statusMenu?.refresh() }
+
+    /// As if you had gone to that app.
+    func pretendFront(_ app: String) {
+        runtime.frontmostApp = app
+        applySettings()
+    }
     #endif
 
     private func endTimedPause() {
