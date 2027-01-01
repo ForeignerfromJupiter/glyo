@@ -34,7 +34,7 @@ struct BottomStrip: View {
             }
         }
         .padding(.horizontal, 20)
-        .frame(width: WindowSize.window.width, height: WindowSize.foot)
+        .frame(width: model.width, height: WindowSize.foot)
         .background(theme.base)
         .overlay(alignment: .top) { Rectangle().fill(theme.hair).frame(height: 1) }
         // It says where you are, so it's never halfway.

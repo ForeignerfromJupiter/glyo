@@ -15,11 +15,11 @@ struct WordListOverlay: View {
                 let sliders = word == .turning ? WheelSliders.count(model) : 0
                 let width = word == .ringButton || word == .ringButton2 ? 300.0 : options.contains { $0.detail.count > 40 } || sliders > 0 ? 388.0 : 330.0
                 // A mouse with very many buttons: the list scrolls.
-                let height = min(WordList.height(options, heading: words.heading(for: word) != nil, sliders: sliders), 470)
+                let height = min(WordList.height(options, heading: words.heading(for: word) != nil, sliders: sliders), 470, model.room.height - 16)
                 // Below the word if there's room, else above it.
-                let below = frame.maxY + 9 + height < WindowSize.window.height - 8
-                let y = below ? frame.maxY + 9 : max(frame.minY - 9 - height, 8)
-                let x = min(max(frame.minX - 24, WindowSize.column - 20), WindowSize.window.width - width - 14)
+                let below = frame.maxY + 9 + height < model.room.height - 8
+                let y = below ? frame.maxY + 9 : max(min(frame.minY - 9, model.room.height - 8) - height, 8)
+                let x = min(max(frame.minX - 24, WindowSize.column - 20), model.width - width - 14)
                 let tip = min(max(frame.midX - x - 9, 16), width - 34)
                 WordList(word: word, words: words, options: options, width: width, tip: tip, isBelow: below)
                     .frame(width: width, height: height)

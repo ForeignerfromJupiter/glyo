@@ -76,6 +76,14 @@ final class WindowModel {
         var fraction: Double?
     }
 
+    /// How big the window is now. Smaller than `WindowSize.window` only on a screen where that doesn't fit.
+    var room = WindowSize.window
+    var isSmall: Bool { room != WindowSize.window }
+    /// What's drawn. Wider than the window when that's very narrow, and then it scrolls sideways.
+    var width: Double { max(room.width, WindowSize.leastWidth) }
+    /// Down to the strip at the bottom.
+    var stageHeight: Double { room.height - WindowSize.foot }
+
     /// What the window needs from the app around it.
     struct App {
         var deviceLines: () -> [DeviceLine]

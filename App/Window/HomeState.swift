@@ -83,7 +83,7 @@ struct UnreadNote: View {
         .padding(.trailing, 6)
         .frame(height: 40)
         .background(windowShape(11).fill(theme.tile))
-        .frame(width: WindowSize.window.width)
+        .frame(width: model.width)
         .offset(y: 60)
     }
 

@@ -31,7 +31,7 @@ struct TopBar: View {
         }
         .padding(.leading, 88)
         .padding(.trailing, 14)
-        .frame(width: WindowSize.window.width, height: 56)
+        .frame(width: model.width, height: 56)
     }
 
     private var mice: some View {

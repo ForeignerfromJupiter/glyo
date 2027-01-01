@@ -6,6 +6,8 @@ import WindowLogic
 enum WindowSize {
     static let window = CGSize(width: 1040, height: 730)
     static let foot = 74.0
+    /// The pages end 24 points before the edge then. Narrower than this, all of it scrolls sideways.
+    static let leastWidth = 1016.0
     /// Where the white sheet begins, in light.
     static let sheet = 452.0
     /// Where the settings of a part begin, beside the drawing.

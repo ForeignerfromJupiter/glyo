@@ -44,10 +44,10 @@ struct HomeNames: View {
                 if let alone = model.leftAlone { Text(alone).font(.window13).foregroundStyle(theme.softText).lineLimit(1) }
             }
             .padding(.horizontal, 20)
-            .frame(width: WindowSize.window.width)
+            .frame(width: model.width)
             .offset(y: WindowSize.stage.height - 34)
         }
-        .frame(width: WindowSize.window.width, height: WindowSize.stage.height, alignment: .topLeading)
+        .frame(width: model.width, height: WindowSize.stage.height, alignment: .topLeading)
     }
 
     private func name(_ title: String, _ summary: PartSummary, isLeft: Bool) -> some View {

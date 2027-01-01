@@ -48,7 +48,8 @@ struct PopupOverlay: View {
     @Environment(WindowModel.self) private var model
     let anchor: Anchor<CGRect>?
 
-    private let bottom = WindowSize.window.height - 8, top = 8.0
+    private let top = 8.0
+    private var bottom: Double { model.room.height - 8 }
 
     var body: some View {
         GeometryReader { proxy in
@@ -57,11 +58,11 @@ struct PopupOverlay: View {
                 let rows = model.rows(of: popup), tall = rows.isEmpty ? Self.height(popup) : PopupList.height(rows)
                 let fitsBelow = frame.maxY + 9 + tall <= bottom, fitsAbove = frame.minY - 9 - tall >= top
                 // A bubble in the middle has too little room on both sides: then it stands as low as it can.
-                let isBelow = fitsBelow || !fitsAbove, y = fitsBelow ? frame.maxY + 9 : bottom - tall
+                let isBelow = fitsBelow || !fitsAbove, y = fitsBelow ? frame.maxY + 9 : max(bottom - tall, top)
                 let left = popup.isAtTheName || popup == .moreMice ? frame.minX : popup.isAtTheBottom ? 14 : WindowSize.column - 20
-                let x = min(max(popup.isAtTheName ? left : popup.isAtTheBottom ? frame.minX - 8 : frame.midX - width / 2, left), WindowSize.window.width - width - 14)
+                let x = min(max(popup.isAtTheName ? left : popup.isAtTheBottom ? frame.minX - 8 : frame.midX - width / 2, left), model.width - width - 14)
                 let tip = fitsBelow || fitsAbove ? min(max(frame.midX - x - 9, 16), width - 34) : nil
-                Group {
+                OrScrolls(isOn: model.isSmall) {
                     switch popup {
                     case let .bubble(i): BubbleChoices(index: i)
                     case .howItWorks: HowItWorks()
@@ -90,7 +91,7 @@ struct PopupOverlay: View {
                 .onAppear { model.wordFrame = frame }
                 .id(popup)
                 .transition(ListGrows(from: UnitPoint(x: ((tip ?? width / 2) + 9) / width, y: isBelow ? 0 : 1), calm: calm))
-                .frame(height: isBelow ? nil : frame.minY - 9 - top, alignment: .bottom)
+                .frame(height: !isBelow ? frame.minY - 9 - top : model.isSmall ? bottom - y : nil, alignment: isBelow ? .top : .bottom)
                 .offset(x: x, y: isBelow ? y : top)
             }
         }
@@ -102,7 +103,16 @@ struct PopupOverlay: View {
 
     /// What it needs, to choose between above and below.
     private static func height(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .glyo, .load: 400; case .licenses: 140; case .awayMice: 300; case .forget, .putBack: 150; default: 0 }
+        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .glyo: 430; case .load: 400; case .licenses: 140; case .awayMice: 300; case .forget, .putBack: 150; default: 0 }
+    }
+}
+
+/// In a window on a small screen, what's higher than its room scrolls.
+private struct OrScrolls<Content: View>: View {
+    let isOn: Bool
+    @ViewBuilder let content: Content
+    var body: some View {
+        if isOn { ViewThatFits(in: .vertical) { content; ScrollView { content } } } else { content }
     }
 }
 

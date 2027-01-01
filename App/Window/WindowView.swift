@@ -26,20 +26,12 @@ struct WindowView: View {
     }
 
     var body: some View {
-        let theme = WindowTheme(dark: colorScheme == .dark, strong: isStrong), size = WindowSize.window
+        let theme = WindowTheme(dark: colorScheme == .dark, strong: isStrong)
         ZStack(alignment: .topLeading) {
             theme.page
+            let showsPage = model.geometry != nil && (model.page.standsAlone || model.part != nil)
+            StageScroll(scrolls: model.isSmall, height: showsPage ? model.stageHeight : max(WindowSize.stage.height, model.stageHeight)) { stage(theme, showsPage: showsPage) }
             if let geometry = model.geometry {
-                MouseStage(geometry: geometry, theme: theme, scene: scene(geometry, theme), select: model.go) { model.restingPart = $0 }
-                    .frame(width: size.width, height: WindowSize.stage.height)
-                    .accessibilityHidden(true)
-                let showsNames = model.isHome && model.homeState == nil
-                HomeNames(geometry: geometry)
-                    .opacity(showsNames ? 1 : 0)
-                    .animation(calm ? .easeOut(duration: 0.18) : showsNames ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: showsNames)
-                    .allowsHitTesting(showsNames)
-                    .accessibilityHidden(!showsNames)
-                let showsPage = model.page.standsAlone || model.part != nil
                 // Another button for the ring moves the mouse, not its page.
                 let page = showsPage ? "\(model.page.standsAlone ? "" : model.part?.kind.rawValue ?? "") \(model.page)" : ""
                 PageScroll(page: page) {
@@ -54,21 +46,17 @@ struct WindowView: View {
                 if showsPage {
                     PointedName(geometry: geometry)
                     NextControl(geometry: geometry)
-                        .offset(x: 20, y: 602)
+                        .offset(x: 20, y: model.stageHeight - 54)
                         .transition(.opacity.animation(.easeOut(duration: 0.12)))
                 }
-            } else {
-                MouseOutline()
-                if model.homeState == nil { NoMouseView() }
             }
-            if let state = model.homeState { HomeState(out: state).transition(.opacity.animation(.easeOut(duration: 0.18))) }
-            if model.isHome, let unread = model.store.unread { UnreadNote(unread: unread).transition(.opacity.animation(.easeOut(duration: 0.18))) }
             TopBar()
-            BottomStrip().offset(y: WindowSize.stage.height)
+            BottomStrip().offset(y: model.stageHeight)
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .frame(width: model.width, height: model.room.height, alignment: .topLeading)
         .overlayPreferenceValue(WordFrameKey.self, alignment: .topLeading) { WordListOverlay(anchor: $0) }
         .overlayPreferenceValue(PopupFrameKey.self, alignment: .topLeading) { PopupOverlay(anchor: $0) }
+        .modifier(Sideways(isOn: model.room.width < model.width))
         .coordinateSpace(.named("window"))
         .alert("That didn’t work", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
             Button("OK") {}
@@ -86,6 +74,28 @@ struct WindowView: View {
         .onChange(of: model.mice.map(\.id)) { model.devicesChanged() }
         // The same mice, but the one you see fell asleep and another one stands there.
         .onChange(of: model.device?.id) { model.devicesChanged() }
+    }
+
+    /// The mouse, and round it the names or what Glyo has to say.
+    private func stage(_ theme: WindowTheme, showsPage: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            if let geometry = model.geometry {
+                MouseStage(geometry: geometry, theme: theme, scene: scene(geometry, theme), select: model.go) { model.restingPart = $0 }
+                    .frame(width: WindowSize.stage.width, height: WindowSize.stage.height)
+                    .accessibilityHidden(true)
+                let showsNames = model.isHome && model.homeState == nil
+                HomeNames(geometry: geometry)
+                    .opacity(showsNames ? 1 : 0)
+                    .animation(calm ? .easeOut(duration: 0.18) : showsNames ? .easeOut(duration: 0.18).delay(0.1) : .easeOut(duration: 0.09), value: showsNames)
+                    .allowsHitTesting(showsNames)
+                    .accessibilityHidden(!showsNames)
+            } else {
+                MouseOutline()
+                if model.homeState == nil { NoMouseView() }
+            }
+            if let state = model.homeState { HomeState(out: state).transition(.opacity.animation(.easeOut(duration: 0.18))) }
+            if model.isHome, let unread = model.store.unread { UnreadNote(unread: unread).transition(.opacity.animation(.easeOut(duration: 0.18))) }
+        }
     }
 
     private var arrows: MouseStage.Arrows? {
@@ -155,11 +165,47 @@ struct PageMove: Transition {
     }
 }
 
+/// On a screen the window doesn't fit, the whole mouse scrolls under the top bar. A page does its own scrolling, and the
+/// mouse beside it stays.
+private struct StageScroll<Content: View>: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+    let scrolls: Bool
+    let height: Double
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if scrolls {
+            ScrollView(.vertical) {
+                content.frame(width: model.width, height: height, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicatorsFlash(onAppear: true)
+            .frame(width: model.width, height: model.stageHeight)
+            // Under the top bar the whole mouse fades out. Beside a page nothing moves, so there it's as always.
+            .overlay(alignment: .top) {
+                if model.isHome { LinearGradient(colors: [theme.page, theme.page.opacity(0)], startPoint: .init(x: 0.5, y: 0.8), endPoint: .bottom).frame(height: 60) }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Narrower still, with the Dock at the side: then all of it scrolls sideways.
+private struct Sideways: ViewModifier {
+    let isOn: Bool
+    func body(content: Content) -> some View {
+        if isOn { ScrollView(.horizontal) { content }.scrollIndicatorsFlash(onAppear: true) } else { content }
+    }
+}
+
 /// Where the pages stand, one after the other. Everything fits, until a button has very many jobs.
 ///
 /// One for all of them, and there on the whole mouse too: from macOS 26 on, every scroll view that leaves a window leaves
 /// 30 KB of AppKit's in memory (the soft edge under the title bar, also where there is none).
 struct PageScroll<Content: View>: View {
+    @Environment(WindowModel.self) private var model
     /// Another page starts at its top.
     let page: String
     @ViewBuilder let content: Content
@@ -176,7 +222,8 @@ struct PageScroll<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(width: WindowSize.columnWidth + PageHolder.edge + 16, height: WindowSize.stage.height - Self.top + PageHolder.edge)
+            .scrollIndicatorsFlash(trigger: model.isSmall ? page : "")
+            .frame(width: WindowSize.columnWidth + PageHolder.edge + 16, height: model.stageHeight - Self.top + PageHolder.edge)
             .offset(x: WindowSize.column - PageHolder.edge, y: Self.top - PageHolder.edge)
             .onChange(of: page) {
                 var now = Transaction()

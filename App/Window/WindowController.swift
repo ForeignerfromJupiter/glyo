@@ -17,6 +17,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     init(model: WindowModel) {
         self.model = model
         super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         model.takesPresses = { [weak self] in self?.holdsBackJobs == true }
     }
 
@@ -64,7 +65,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         view.sizingOptions = []
         view.safeAreaRegions = []
         window.contentView = view
-        window.setContentSize(WindowSize.window)
+        fits()
         freesKeyboard()
         looks(true)
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { [weak self] event in
@@ -99,6 +100,25 @@ final class WindowController: NSObject, NSWindowDelegate {
         return window
     }
 
+    /// The window is as big as always, and smaller only where that doesn't fit between the menu bar and the Dock.
+    private func fits() {
+        guard isOpen, let window, var screen = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+        #if DEBUG
+        if let size = standInScreen { screen = CGRect(x: screen.minX, y: screen.maxY - size.height, width: size.width, height: size.height) }
+        #endif
+        let frame = WindowRoom.frame(window.frame, on: screen, whole: WindowSize.window)
+        if model.room != frame.size { model.room = frame.size }
+        if window.frame != frame { window.setFrame(frame, display: true) }
+    }
+
+    #if DEBUG
+    /// A smaller display than the one that's there, for pictures. Nil: the real one.
+    var standInScreen: CGSize? { didSet { fits() } }
+    #endif
+
+    /// It moved to another display. One can also go, or the Dock and the size of the text can change.
+    func windowDidChangeScreen(_ notification: Notification) { fits() }
+
     func windowWillClose(_ notification: Notification) {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
@@ -122,6 +142,8 @@ final class WindowController: NSObject, NSWindowDelegate {
     func windowDidChangeOcclusionState(_ notification: Notification) {
         if isOpen, let window { looks(window.occlusionState.contains(.visible)) }
     }
+
+    @objc private func screensChanged() { fits() }
 
     private func looks(_ on: Bool) {
         guard on != isLooking else { return }

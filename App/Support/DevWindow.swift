@@ -107,6 +107,12 @@ enum DevWindow {
         case "front": controller.show(); delay = 0.8
         case "click": click([.mouseMoved, .leftMouseDown, .leftMouseUp], at: point())
         case "hover": click([.mouseMoved], at: point()); delay = 0.2
+        case "screen":
+            // "screen 1024x553": a smaller display than the real one. "screen real" is back to it.
+            let size = word().split(separator: "x").compactMap { Double($0) }
+            controller.standInScreen = size.count == 2 ? CGSize(width: size[0], height: size[1]) : nil
+            say("window \(window?.frame.size ?? .zero), stands at \(window?.frame.origin ?? .zero)")
+        case "wheel": wheel(at: point(), by: number())
         case "drag":
             let from = point(), to = point()
             click([.mouseMoved, .leftMouseDown], at: from)
@@ -234,6 +240,18 @@ enum DevWindow {
                                               timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
                                               eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) { NSApp.postEvent(event, atStart: false) }
         }
+    }
+
+    /// Moves whatever a wheel would scroll at this place. Straight to there: AppKit draws a wheel's own movement out over
+    /// frames, and a sleeping display has none.
+    private static func wheel(at point: CGPoint, by points: Double) {
+        guard let window, let content = window.contentView,
+              let view = content.hitTest(content.convert(NSPoint(x: point.x, y: window.frame.height - point.y), from: nil)),
+              let area = view.enclosingScrollView, let page = area.documentView else { say("nothing scrolls there"); return }
+        let now = area.contentView.bounds.origin, most = max(page.frame.height - area.contentSize.height, 0)
+        area.contentView.scroll(to: NSPoint(x: now.x, y: min(max(now.y + points, 0), most)))
+        area.reflectScrolledClipView(area.contentView)
+        say("scrolled \(now.y) to \(area.contentView.bounds.minY) of \(most)")
     }
 
     private static func key(_ name: String) {
