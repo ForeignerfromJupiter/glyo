@@ -88,7 +88,8 @@ struct WordList: View {
         .modifier(PointingPanel(tip: tip, isBelow: isBelow))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(words.heading(for: word) ?? "Choices")
-        .accessibilityAddTraits(.isModal)
+        // Not while there's an Undo at the top: VoiceOver has to get there.
+        .accessibilityAddTraits(model.visibleChange == nil ? .isModal : [])
         .accessibilityAction(.escape) { model.closeList() }
     }
 

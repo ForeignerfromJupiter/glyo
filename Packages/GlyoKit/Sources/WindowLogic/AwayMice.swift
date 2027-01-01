@@ -53,6 +53,17 @@ public struct AwayMouse: Equatable, Identifiable, Sendable {
         .sorted { ($0.name.localizedLowercase, $0.id) < ($1.name.localizedLowercase, $1.id) }
     }
 
+    /// What the list shows while it's open. A mouse you forget keeps its row, so nothing moves under the pointer.
+    /// - Parameter shown: what was there when it opened.
+    public static func rows(_ shown: [AwayMouse], now: [AwayMouse], in s: GlyoSettings) -> [(mouse: AwayMouse, isForgotten: Bool)] {
+        let kept = shown.compactMap { old -> (mouse: AwayMouse, isForgotten: Bool)? in
+            if let same = now.first(where: { $0.id == old.id }) { return (same, false) }
+            // Still saved: it's connected again.
+            return KeptForMouse(old.id, in: s).isNothing ? (old, true) : nil
+        }
+        return kept + now.filter { new in !shown.contains { $0.id == new.id } }.map { ($0, false) }
+    }
+
     public static func title(_ all: [AwayMouse]) -> String {
         !all.isEmpty && all.allSatisfy(\.mayBeConnected) ? "Saved for another port" : "Mice that aren’t connected"
     }

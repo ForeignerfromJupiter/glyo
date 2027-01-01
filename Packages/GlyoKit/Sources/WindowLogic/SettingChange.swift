@@ -103,6 +103,8 @@ public struct SettingChange: Equatable, Sendable {
 
     /// "The wheel now always clicks".
     public var text: String
+    /// What was done just before, when one Undo takes all of it back. Oldest first.
+    private(set) var earlier: [SettingChange] = []
     var before: Values
     var after: Values
     /// How the wheel itself was set before a change that writes to it. A setting that was never set means "leave the
@@ -170,10 +172,33 @@ public struct SettingChange: Equatable, Sendable {
     }
 
     public func apply(to s: inout GlyoSettings) { write(after, to: &s) }
-    public func undo(in s: inout GlyoSettings) { write(before, to: &s) }
+    public func undo(in s: inout GlyoSettings) {
+        write(before, to: &s)
+        for change in earlier.reversed() { change.undo(in: &s) }
+    }
 
     /// False once the same thing was changed somewhere else.
     public func canUndo(in s: GlyoSettings) -> Bool {
+        var s = s
+        for change in [self] + earlier.reversed() {
+            guard change.isThere(in: s) else { return false }
+            change.write(change.before, to: &s)
+        }
+        return true
+    }
+
+    public var isForgetting: Bool { if case .mouse = after { true } else { false } }
+
+    /// This mouse was forgotten too, right after the others: one Undo brings them all back.
+    public func together(with others: SettingChange) -> SettingChange {
+        var whole = self, last = others
+        last.earlier = []
+        whole.earlier = others.earlier + [last]
+        whole.text = "Forgot \(whole.earlier.count + 1) mice"
+        return whole
+    }
+
+    private func isThere(in s: GlyoSettings) -> Bool {
         switch after {
         case let .scrolling(v): s.scrolling == v
         case let .device(id, v): DeviceWheel(s.deviceSettings(for: id)) == v

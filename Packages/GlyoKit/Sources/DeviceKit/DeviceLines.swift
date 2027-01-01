@@ -47,13 +47,16 @@ public enum DeviceLines {
     /// Glyo warns at this battery percentage and below.
     public static let lowBattery = 15
 
+    public static let onForNowText = "On for now, because no other mouse is on"
+
     /// - Parameters:
     ///   - off: the mice the person turned off.
+    ///   - onForNow: turned off, but the only one that's on (`MouseSwitch`).
     ///   - canTurnOff: whether another mouse would stay on.
     ///   - partners: the other mice that go off and on with this one.
     ///   - glyoOn: false while Glyo is paused, off in the app in front, or missing a permission.
     ///   - newlyConnected: Apple devices that say "no setup needed" for a while after they connect.
-    public static func make(_ devices: [PointingDevice], logitech: [String: LogitechDeviceState], off: Set<String>,
+    public static func make(_ devices: [PointingDevice], logitech: [String: LogitechDeviceState], off: Set<String>, onForNow: Set<String> = [],
                             canTurnOff: (String) -> Bool, partners: (String) -> Set<String>, glyoOn: Bool,
                             newlyConnected: Set<String> = [], name: (PointingDevice) -> String) -> [DeviceLine] {
         let names = Dictionary(devices.map { ($0.id, name($0)) }, uniquingKeysWith: { a, _ in a })
@@ -86,6 +89,7 @@ public enum DeviceLines {
                     row.click = .turnOff
                 }
             }
+            if glyoOn, row.look == .on, onForNow.contains(device.id) { row.detail = onForNowText }
             if row.isLow { row.detail = "Battery low" }
             if row.click == .turnOff || row.click == .turnOn {
                 row.together = partners(device.id).subtracting([device.id]).compactMap { names[$0] }.sorted()

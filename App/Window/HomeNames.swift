@@ -41,7 +41,7 @@ struct HomeNames: View {
             HStack {
                 DotLegend(glyoIsOut: model.outText)
                 Spacer()
-                if let alone = model.leftAlone { Text(alone).font(.window13).foregroundStyle(theme.softText).lineLimit(1) }
+                if let alone = model.onForNow ?? model.leftAlone { Text(alone).font(.window13).foregroundStyle(theme.softText).lineLimit(1) }
             }
             .padding(.horizontal, 20)
             .frame(width: model.width)

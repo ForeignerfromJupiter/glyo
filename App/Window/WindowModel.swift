@@ -703,11 +703,15 @@ final class WindowModel {
         }
     }
 
+    /// The mice in that list when it was opened, and whether one was forgotten since.
+    private(set) var awayShown: [AwayMouse] = []
+    private var hasForgotten = false
+
     /// Mice with settings of their own that aren't connected.
     var awayMice: [AwayMouse] {
         let here = devices.devices.map { AwayMouse.Connected(id: $0.id, model: $0.entry?.name, isReading: $0.isOnUnreadReceiver) }
         return AwayMouse.all(in: store.settings, connected: here) { id in
-            let name = PointingDevice.name(fromID: id, database: devices.database)
+            let name = MouseModels.name(id) ?? PointingDevice.name(fromID: id, database: devices.database)
             return .init(name: name, isTaught: devices.database.entries.contains { $0.name == name && devices.database.userEntryIDs.contains($0.id) })
         }
     }
@@ -770,7 +774,18 @@ final class WindowModel {
     func toggle(_ to: Popup) {
         let was = popup
         closeList()
-        if was != to { withAnimation(.easeOut(duration: 0.16)) { popup = to } }
+        if was != to {
+            if to == .awayMice { (awayShown, hasForgotten) = (awayMice, false) }
+            withAnimation(.easeOut(duration: 0.16)) { popup = to }
+        }
+    }
+
+    /// One press, one mouse. Everything forgotten since the list was opened comes back with one Undo.
+    func forget(_ mouse: AwayMouse) {
+        guard var change = SettingChange.forgetting(mouse, in: store.settings) else { return }
+        if hasForgotten, let others = visibleChange, others.isForgetting { change = change.together(with: others) }
+        hasForgotten = true
+        make(change)
     }
 
     /// Something floats over the page.

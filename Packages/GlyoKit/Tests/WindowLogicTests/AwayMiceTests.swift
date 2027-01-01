@@ -64,6 +64,44 @@ import Testing
         #expect(AwayMouse.title(elsewhere) == "Saved for another port")
     }
 
+    // MARK: More than one
+
+    /// The row stays where it is, so a second press can't hit the mouse below it.
+    @Test func aForgottenOneKeepsItsRow() throws {
+        var s = settings()
+        let shown = away(s)
+        try #require(SettingChange.forgetting(shown[0], in: s)).apply(to: &s)
+        let rows = AwayMouse.rows(shown, now: away(s), in: s)
+        #expect(rows.map(\.mouse.id) == shown.map(\.id) && rows.map(\.isForgotten) == [true, false, false])
+        #expect(SettingChange.forgetting(rows[0].mouse, in: s) == nil)
+        // One that came back is gone from the list, and one that left is added at the end.
+        s.devices["late"] = DeviceScrollSettings(reverseVertical: true)
+        #expect(AwayMouse.rows(shown, now: away(s, here: ["here", "old"]), in: s).map(\.mouse.id) == ["desk", "trip", "late"])
+    }
+
+    /// Two that shared a change, in either order: one Undo brings all of it back.
+    @Test(arguments: [["desk", "trip"], ["trip", "desk"], ["desk", "old", "trip"]])
+    func oneUndoForAllOfThem(ids: [String]) throws {
+        var s = settings()
+        s.profiles[2].match.ids = ["desk", "trip"]
+        let old = s
+        var whole: SettingChange?
+        for id in ids {
+            let mouse = try #require(away(s).first { $0.id == id }), new = try #require(SettingChange.forgetting(mouse, in: s))
+            whole = whole.map(new.together) ?? new
+            whole?.apply(to: &s)
+        }
+        let change = try #require(whole)
+        #expect(change.text == "Forgot \(ids.count) mice" && change.isForgetting)
+        #expect(!away(s).contains { ids.contains($0.id) })
+        #expect(change.canUndo(in: s))
+        var touched = s
+        touched.devices["desk"] = DeviceScrollSettings(reverseVertical: true)
+        #expect(!change.canUndo(in: touched))
+        change.undo(in: &s)
+        #expect(s == old)
+    }
+
     // MARK: What's saved
 
     /// A place that was made and never changed, and settings that are as they come.

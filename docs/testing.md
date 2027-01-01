@@ -438,7 +438,7 @@ A new window and a new menu. About 20 minutes, with the MX Master 3S and the G30
 
 **1. Get this build (5 minutes)**
 
-You get a file called `Glyo-1.0.6.dmg`. It's the real app, signed by you and checked by Apple, only not published: nobody else has it.
+Claude gives you a file called `Glyo-1.0.6.dmg` in the chat. It's also in `build/release` in the project folder. It's the real app, signed by you and checked by Apple, only not published: nobody else has it.
 
 First keep a copy of everything, so you can always go back:
 
@@ -472,7 +472,7 @@ Something is wrong? **Back to 1.0.5:**
 - [ ] Use **Next** a few times, fast. It never gets stuck halfway.
 - [ ] On Wheel, pull **Speed** while you scroll in the box under it. You feel it right away. Press **Undo**: it's as it was.
 - [ ] Give a button another job, try it in another app, then Undo.
-- [ ] Pull the G304's receiver out, and remember which port it was in. (Only switching the mouse off isn't enough: then it's asleep and stays at the top.) Gear → **Mice that aren’t connected**: it's there, with what's saved for it. **Forget**, then **Undo**, then put the receiver back in the same port: everything of it is as it was. In another port the G304 starts with nothing of its own, and the list says **Saved for another port**. (It's only in the list if something is saved for that mouse alone.)
+- [ ] Pull the G304's receiver out, and remember which port it was in. (Only switching the mouse off isn't enough: then it's asleep and stays at the top.) Gear → **Mice that aren’t connected**: it's there with the name it has at the top of the window, and what's saved for it. Press **Forget** twice, fast: only that one goes. Then **Undo**, then put the receiver back in the same port: everything of it is as it was. In another port the G304 starts with nothing of its own, and the list says **Saved for another port**. (It's only in the list if something is saved for that mouse alone.)
 - [ ] Only if you like: System Settings → Displays → **Larger Text**. The window is smaller, the whole mouse and the pages scroll, and nothing is out of reach. Set it back: the window is as big as before.
 
 **4. Your real mice (3 minutes)**

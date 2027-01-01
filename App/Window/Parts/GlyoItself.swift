@@ -89,10 +89,13 @@ struct AwayMice: View {
     @Environment(WindowModel.self) private var model
 
     /// More than these and the list scrolls.
-    private static let most = 5
+    private static let most = 4
+
+    private typealias Row = (mouse: AwayMouse, isForgotten: Bool)
 
     var body: some View {
-        let mice = model.awayMice, gone = mice.filter { !$0.mayBeConnected }, elsewhere = mice.filter(\.mayBeConnected)
+        let all = AwayMouse.rows(model.awayShown, now: model.awayMice, in: model.store.settings), mice = all.map(\.mouse)
+        let gone = all.filter { !$0.mouse.mayBeConnected }, elsewhere = all.filter(\.mouse.mayBeConnected)
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(AwayMouse.title(mice)).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text)
@@ -111,7 +114,7 @@ struct AwayMice: View {
         Text(words).font(.window13).lineSpacing(2).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
     }
 
-    private func groups(_ gone: [AwayMouse], _ elsewhere: [AwayMouse]) -> some View {
+    private func groups(_ gone: [Row], _ elsewhere: [Row]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if !gone.isEmpty { rows(gone) }
             if !elsewhere.isEmpty {
@@ -126,18 +129,25 @@ struct AwayMice: View {
         }
     }
 
-    private func rows(_ mice: [AwayMouse]) -> some View {
+    private func rows(_ rows: [Row]) -> some View {
         VStack(spacing: 0) {
-            ForEach(mice) { mouse in
+            ForEach(rows, id: \.mouse.id) { row in
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(mouse.name).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text).lineLimit(1)
-                        Text(mouse.detail).font(.window12).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+                        Text(row.mouse.name).font(.system(size: 13, weight: .medium)).foregroundStyle(row.isForgotten ? theme.softText : theme.text).lineLimit(1)
+                        // As high as before, so the mouse below doesn't come up under the pointer.
+                        Text(row.mouse.detail).font(.window12).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
+                            .opacity(row.isForgotten ? 0 : 1)
+                            .overlay(alignment: .topLeading) { if row.isForgotten { Text("Forgotten. Undo brings it back.").font(.window12).foregroundStyle(theme.softText) } }
                     }
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(row.mouse.name), \(row.isForgotten ? "Forgotten. Undo brings it back." : row.mouse.detail)")
                     Spacer(minLength: 4)
-                    PushButton(title: "Forget", height: 26) { model.make(.forgetting(mouse, in: model.store.settings)) }
-                        .accessibilityLabel("Forget \(mouse.called)")
+                    PushButton(title: "Forget", height: 26) { model.forget(row.mouse) }
+                        .accessibilityLabel("Forget \(row.mouse.called)")
+                        .opacity(row.isForgotten ? 0 : 1)
+                        .disabled(row.isForgotten)
+                        .accessibilityHidden(row.isForgotten)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)

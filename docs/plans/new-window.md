@@ -152,6 +152,12 @@ What's left is about 0.1 MB for each time the window is opened. It's AppKit's ow
 
 *Off since 1.0.5.* A mouse that 1.0.5 turned off in its profile stays off, also as the only one awake. One click turns it on, and from then on it's like every other mouse (Dec 31). With two on one receiver, the first in the list with a profile decides for both, as in 1.0.5: macOS can't tell them apart. The menu, the window and the tap all ask `MouseSwitch`. An Undo never leaves Glyo off for every mouse that's awake.
 
+*Forgetting more than one.* A forgotten mouse keeps its row while the list is open, so a second press can't hit the next one (`AwayMouse.rows`). One Undo brings back everything forgotten since the list was opened ("Forgot 2 mice"). With an Undo at the top the lists aren't modal, so VoiceOver can reach it.
+
+*On because it's alone.* A mouse that's turned off but works for now says so, on the whole mouse and in the menu: "On for now, because no other mouse is on" (`MouseSwitch.onForNow`).
+
+*Names.* A receiver's ID doesn't say which model is behind it, so `MouseModels` keeps the name of every mouse Glyo has seen, beside the settings. One that hasn't been connected since 1.0.6 is still "Logitech mouse" there.
+
 *A screen that's too small* (`WindowRoom`, WindowLogic): 1040 by 730 doesn't fit a 13-inch MacBook at its largest text, which has 1024 by about 550 between the menu bar and the Dock, and at 1280 by 832 it's about 10 points too high. There the window is as big as the screen allows. The bars stay, the whole mouse scrolls under the top one, a page scrolls beside its mouse, and lists stay inside the window. Narrower than 1016 (the Dock at the side) all of it scrolls sideways. Everywhere else not a point has changed.
 
 **Where it is now**

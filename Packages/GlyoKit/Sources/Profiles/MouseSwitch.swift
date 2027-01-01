@@ -79,6 +79,9 @@ public struct MouseSwitch: Equatable, Sendable {
     /// someone who connects a mouse wants to use it.
     public var offNow: Set<String> { offByChoice.filter { isOffSince105($0) || group(of: $0).isDisjoint(with: lent) } }
 
+    /// Off by choice, and working only because no other mouse is on.
+    public var onForNow: Set<String> { offByChoice.subtracting(offNow) }
+
     private var offByChoice: Set<String> { Set(mice.map(\.id).filter { isOffSince105($0) || group(of: $0).isSubset(of: chosenOff) }) }
 
     /// On one receiver 1.0.5 went by the first mouse in the list with a profile, for all of them.

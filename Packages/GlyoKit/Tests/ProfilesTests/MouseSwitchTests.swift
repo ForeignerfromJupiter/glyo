@@ -173,6 +173,9 @@ import Testing
         s.offMice = ["mx"]
         #expect(mice(s).lentAfter(connecting: ["mx", "g304"]) == ["mx"])
         #expect(mice(s, lent: ["mx"]).offNow == ["g304"])
+        // The menu and the window say which one that is.
+        #expect(mice(s, lent: ["mx"]).onForNow == ["mx"])
+        #expect(mice(s).onForNow.isEmpty && mice(GlyoSettings(), lent: ["mx"]).onForNow.isEmpty)
     }
 
     // MARK: Two mice on one receiver, one of them off since 1.0.5

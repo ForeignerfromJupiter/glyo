@@ -764,7 +764,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The menu's device lines, also used for the low battery warning in the menu bar.
     func deviceLines() -> [DeviceLine] {
         let mice = mouseSwitch
-        return DeviceLines.make(devices.devices, logitech: devices.logitech, off: mice.offNow, canTurnOff: mice.canTurnOff,
+        return DeviceLines.make(devices.devices, logitech: devices.logitech, off: mice.offNow, onForNow: mice.onForNow, canTurnOff: mice.canTurnOff,
                                partners: mice.group, glyoOn: status == .active && !isOffInFrontmostApp,
                                newlyConnected: Set(appleConnected.filter { $0.value.timeIntervalSinceNow > -5 * 60 }.keys),
                                name: settings.displayName)
@@ -784,6 +784,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appleConnected = appleConnected.filter { listed.contains($0.key) }
         listedDevices = listed
 
+        MouseModels.note(devices.configurableDevices)
         // Awake, not listed: a mouse on a receiver stays in the list while it's switched off.
         let mice = mouseSwitch, awake = Set(mice.mice.filter(\.isAwake).map(\.id))
         let new = awake.subtracting(awakeMice)

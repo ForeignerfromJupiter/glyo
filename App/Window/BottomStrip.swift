@@ -1,3 +1,5 @@
+import DeviceKit
+import Profiles
 import SwiftUI
 import WindowLogic
 
@@ -104,6 +106,12 @@ struct BottomStrip: View {
 
 extension WindowModel {
     /// "Left alone: Built-in Trackpad". Nil when there's nothing Glyo leaves alone.
+    /// Turned off, and still on because it's alone.
+    var onForNow: String? {
+        guard out == nil, let device, MouseSwitch(devices: devices, store: store).onForNow.contains(device.id) else { return nil }
+        return DeviceLines.onForNowText
+    }
+
     var leftAlone: String? {
         let names = devices.devices.filter(\.isUntouched).map { $0.connection == .builtIn ? "Built-in Trackpad" : store.displayName($0) }
         return names.isEmpty ? nil : "Left alone: " + names.joined(separator: ", ")

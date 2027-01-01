@@ -86,7 +86,8 @@ struct PopupOverlay: View {
                 .frame(width: width)
                 .modifier(PointingPanel(tip: tip, isBelow: isBelow))
                 .accessibilityElement(children: .contain)
-                .accessibilityAddTraits(.isModal)
+                // Not while there's an Undo at the top: VoiceOver has to get there.
+                .accessibilityAddTraits(model.visibleChange == nil ? .isModal : [])
                 .accessibilityAction(.escape) { model.closeList() }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("window")) } action: { model.listFrame = $0 }
                 .onAppear { model.wordFrame = wordNow }
@@ -105,7 +106,7 @@ struct PopupOverlay: View {
 
     /// What it needs, to choose between above and below.
     private static func height(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .glyo: 430; case .load: 400; case .licenses: 140; case .awayMice: 300; case .forget, .putBack: 150; default: 0 }
+        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260; case .glyo: 430; case .load: 400; case .licenses: 140; case .awayMice: 380; case .forget, .putBack: 150; default: 0 }
     }
 }
 

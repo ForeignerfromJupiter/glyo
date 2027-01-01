@@ -64,6 +64,17 @@ import Testing
         #expect(DeviceLine.Battery(percent: nil) == nil)
     }
 
+    /// Turned off, and it works because it's alone: the line says why.
+    @Test func onForNow() {
+        let mice = [device("mx", "MX Master 3S")]
+        func detail(glyoOn: Bool = true, charge: Int = 50) -> String? {
+            DeviceLines.make(mice, logitech: ["mx": battery(charge)], off: [], onForNow: ["mx"], canTurnOff: { _ in false }, partners: { [$0] }, glyoOn: glyoOn, name: \.name).first?.detail
+        }
+        #expect(detail() == "On for now, because no other mouse is on")
+        #expect(detail(glyoOn: false) != DeviceLines.onForNowText)
+        #expect(detail(charge: 5) == "Battery low")
+    }
+
     @Test func sharedReceiverNamesTheOther() {
         let list = [device("a", "G304"), device("b", "G305"), device("mx", "MX")]
         let r = rows(list, partners: ["a": ["a", "b"], "b": ["a", "b"]])
