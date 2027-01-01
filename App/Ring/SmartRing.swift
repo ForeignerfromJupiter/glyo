@@ -23,7 +23,7 @@ final class SmartRing {
         if let element = capturedHit {
             AXUIElementSetMessagingTimeout(element, 0.15)
             var pid: pid_t = 0
-            // Never our own windows (the settings window, say): treat that as nothing under the pointer.
+            // Never our own windows (the main window, say): treat that as nothing under the pointer.
             if AXUIElementGetPid(element, &pid) == .success, pid == getpid() { capturedHit = nil }
         }
     }

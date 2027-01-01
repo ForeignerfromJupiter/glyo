@@ -32,7 +32,7 @@ What the surveys of the reference repos changed (Nov 9, 2026):
                          │ new Snapshot (async message)  │ diverted button events
                          │                               │ (async message)
    ┌─────────── Main thread ───────────┐      ┌──────── HID++ queue(s) ──────────┐
-   │ Menu bar, Settings, Setup wizard  │      │ Talks to Logitech mice/receivers │
+   │ Menu bar menu, the window         │      │ Talks to Logitech mice/receivers │
    │ Profiles resolver, DeviceKit      │◄────►│ timeouts and retries live here   │
    └───────────────────────────────────┘      └──────────────────────────────────┘
 ```
@@ -93,7 +93,7 @@ Glyo/
 | `PointerEffects` *(new, Jan 2027)* | Pure math: how the light around the pointer moves | GlyoModel | main |
 | `Profiles` | Schema, JSON store, resolver (global → app → device → display), import/export, builds Snapshots | GlyoModel, DeviceDatabase | main |
 | `InputCore` | RT thread, event tap, display link, watchdog, Snapshot mailbox, emergency off | GlyoModel, ScrollEngine, ActionEngine, GestureEmulation | RT thread |
-| App target | Menu bar, settings, permission guide, setup wizard, playground | all of the above | main |
+| App target | Menu bar menu, the one window (settings, permissions, setup, trying out), the ring, the light round the pointer | all of the above | main |
 
 `GlyoModel` is the only addition to the PRD's list. Without it, modules would have to import each other just to share a "DeviceID" type, and that's how tangles start.
 

@@ -23,7 +23,7 @@ targets:
       - path: App
         excludes:
           - "Resources/Info.plist"
-      # Shipped inside the app, shown from Settings → General → Licenses.
+      # Shipped inside the app, shown from the gear → Licenses.
       - path: LICENSE
         buildPhase: resources
       - path: THIRD_PARTY_NOTICES.md

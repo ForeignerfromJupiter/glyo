@@ -577,7 +577,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Tells each Logitech mouse what Glyo needs from it (PRD F8). Buttons are taken over only while they
-    /// have something to do and Glyo is active. While the settings window shows the mouse diagram, the
+    /// have something to do and Glyo is active. While the window shows the mouse, the
     /// gesture button and thumb wheel are taken over too, so pressing them lights up the drawing.
     func applyLogitech() {
         let s = settings.settings

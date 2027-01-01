@@ -5,7 +5,7 @@ import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One run of the setup wizard for one mouse (PRD "Setup and learn mode flow").
+/// One run of setup for one mouse (PRD "Setup and learn mode flow").
 @MainActor
 @Observable
 final class SetupModel {

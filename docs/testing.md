@@ -432,20 +432,71 @@ A bug-fix version. About 10 minutes with the MX Master 3S. The automatic checks 
 
 ## 1.0.6
 
-The new menu:
+A new window and a new menu. About 15 minutes, with the MX Master 3S and the G304. The most important things come first, so stop whenever you like. Nobody has seen any of this with a real mouse, a real pointer or a screen that's awake. So say what feels wrong too, not only what's broken.
 
-- [ ] Click Glyo in the menu bar: your mouse is there with its battery. With one mouse, clicking it does nothing (it can't be turned off).
-- [ ] Connect the G304 too: two lines. Click the G304: its icon goes grey and it scrolls like a plain mouse, while the MX still glides. Click again: it's back.
-- [ ] With the G304 off in the menu, turn the MX off and use the G304: after about 6 seconds Glyo works on it. Turn the MX on again: the G304 is off again.
-- [ ] Press and hold one of the G304's buttons while turning Glyo off and on for it: nothing gets stuck.
-- [ ] Pause → 15 minutes: the icon dims and shows the minutes left. **+15 min** adds time, **Resume now** ends it. ⌃⌥⌘G still pauses right away.
+**1. Nothing of yours is lost (2 minutes)**
+
+- [ ] After the update, before you change anything: both mice scroll and every button does its job, as before.
+- [ ] Hold Back: your own ring opens, with your apps in it.
+- [ ] Glyo doesn't open a window by itself. Your mice aren't new, and the permissions are still there.
+- [ ] Menu bar → Glyo → **Settings…** opens the new window on your MX. Close it with Esc. Open Glyo from Applications: the window comes back.
+
+**2. The window (3 minutes)**
+
+- [ ] Click the wheel on the picture. The picture moves in smoothly and the page is there at once. **Whole mouse** goes back.
+- [ ] Press Forward, Back and the thumb button on the real mouse, with the pointer over the window: each one opens its page, and its job stays off. Move the pointer off the window: the job works again.
+- [ ] Use **Next** a few times, fast. It never gets stuck halfway.
+- [ ] On Wheel, pull **Speed** while you scroll in the box under it. You feel it right away. Press **Undo**: it's as it was.
+- [ ] Give a button another job, try it in another app, then Undo.
+
+**3. Your real mice (3 minutes)**
+
+- [ ] Pointer → **Sensor speed**: pull it, the pointer gets faster. Undo: back to the speed you had.
+- [ ] More about the wheel → "clicks, and spins free on a flick": pick another way, and feel the wheel change. Undo.
+- [ ] Click the name of the MX → **Put the mouse back to how it was** → Put It Back. Then Undo.
+- [ ] Click the G304 at the top: its own picture and its own buttons.
+- [ ] At the bottom pick **Only the G304** and change its wheel. The MX stays as it was.
+
+**4. The ring (1 minute)**
+
+- [ ] The ring → **Try It**, then the ring with its button, in the middle of the screen and close to an edge. Near an edge it moves in, and nothing covers the bubbles.
+- [ ] Drag a bubble onto another on the ring's page: they swap. Undo.
+
+**5. The menu (2 minutes)**
+
+- [ ] Click Glyo in the menu bar: both mice with their battery. Click the G304: it turns grey and scrolls like a plain mouse, and the MX still glides. Click again: it's back.
+- [ ] Turn the G304 off in the menu, then switch the MX off and use the G304: after about 6 seconds Glyo works on it. Switch the MX on: the G304 is off again.
+- [ ] Hold a button of the G304 while you turn it off and on in the menu: nothing stays stuck.
+- [ ] Pause → 15 minutes: the icon goes dim and shows the minutes. **Resume now** ends it. ⌃⌥⌘G pauses right away, and again brings it back.
+- [ ] **Turn off, only in** the app you're in: Glyo stops there and works everywhere else. Turn it back on.
+
+**6. How the pointer looks (2 minutes)**
+
+- [ ] Pointer → **How it looks** → pick Ink, then Glass. The arrow changes at once, and so do the hand over a link and the line in text. Shake the mouse: the Mac's big arrow still comes.
+- [ ] Turn on **Thread**, **Clicks** and **Scroll**, and use them for a minute. Thread needs a bit more of the processor than we wanted (about 4%): does it feel heavy?
+- [ ] Turn on **Spotlight**: everything else goes dark on both screens. Esc ends it.
+- [ ] **Back to Normal**: the Mac's own arrow. Then pick one again and quit Glyo from its menu: the Mac's own arrow is back. Open Glyo: yours is back.
+
+**7. With the keyboard (1 minute)**
+
+- [ ] In the window: Cmd-F, type "too fast", Return. You land on the right page. Esc goes to the whole mouse, Esc again closes the window.
+- [ ] Cmd-W closes the window, Cmd-M puts it in the Dock. In a field, Cmd-C and Cmd-V work.
+
+**When you have more time**
+
+- [ ] Look at the window in dark and in light, and with Reduce Motion on.
+- [ ] Wheel → **Try on a page** → Compare A and B: scroll both and keep one. Undo.
+- [ ] Click a mouse's name → **Set up its buttons again**: press each button once, until **Done**. Everything you had set is still there.
+- [ ] A mouse Glyo has never met, if you can borrow one: the window opens with its setup, once. Close it: it doesn't come back by itself. "Set Up" in the menu still opens it.
+- [ ] System Settings → Privacy & Security → Accessibility: turn Glyo off and on. The window says it needs permission, and notices by itself when it's back.
+- [ ] Settings of its own for an app: **Works in** → plus → an app. Change something there, then **Turn Glyo Off Here**, then forget it.
+- [ ] The gear → **Save what's different per app to a file…**, then load it again. It says first what it replaces.
+- [ ] VoiceOver (⌘F5): go through the whole mouse and the Wheel page, and change Speed with the arrow keys. Every name makes sense.
+- [ ] System Settings → Keyboard → **Keyboard navigation** on: Tab reaches every button, and a line shows where you are. (With it off, macOS only lets Tab go to fields.)
+- [ ] With an arrow of ours on: close the lid and open it, plug a display in and out, change the resolution. Is the arrow still ours everywhere?
+- [ ] An arrow of ours together with a bigger pointer from System Settings → Accessibility → Display. And an app that draws its own pointers.
+- [ ] Shift-Command-4, then Space, with Spotlight or Lines on: does the picture get the window you point at?
 - [ ] Pause, close the lid until the time is over, open it: Glyo is on again.
-- [ ] **Turn off, only in** the app you're using: Glyo stops there and works everywhere else.
-- [ ] With the menu open, use ↑ ↓ and Return instead of the mouse. → on Pause shows the times.
-- [ ] Turn on VoiceOver (⌘F5) and go through the menu: every line is read once and makes sense.
-- [ ] When a mouse's battery is at 15% or less, Glyo's icon is red.
-- [ ] If you get an external trackpad: it shows up with its battery, and Glyo leaves it alone.
-
-The pointer hint:
-
-- [ ] Devices → your MX Master 3S → Pointer, acceleration **On**: with Speed all the way up, a line under the slider points to **Sensor speed (DPI)**. Move Speed down a little and let go: the line goes away.
+- [ ] A mouse at 15% or less: Glyo's icon is red.
+- [ ] An external trackpad: it's in the menu with its battery, and Glyo leaves it alone.
+- [ ] After a day, hold ⌥ and open the menu: memory is under 60 MB with the window closed.

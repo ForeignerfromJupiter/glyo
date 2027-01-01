@@ -2,7 +2,7 @@ import Foundation
 import GestureEmulation
 import Observation
 
-/// App-wide state the settings window shows (kept current by AppDelegate).
+/// App-wide state the window and the menu show (kept current by AppDelegate).
 @MainActor
 @Observable
 final class RuntimeStatus {

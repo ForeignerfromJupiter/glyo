@@ -1,8 +1,8 @@
 # The new Glyo window
 
-One window shaped like the mouse in your hand: the whole mouse with what each part does, and a click on a part moves in on it. It replaces today's Settings window once every setting has its place in it. The design: `.akatsuki/app-3/` (43 pictures and `where-everything-goes.md`) and `.akatsuki/app-motion/motion.md`.
+One window shaped like the mouse in your hand: the whole mouse with what each part does, and a click on a part moves in on it. Since round 6 it's the only window: every way to the settings opens it. The design: `.akatsuki/app-3/` (43 pictures and `where-everything-goes.md`) and `.akatsuki/app-motion/motion.md`.
 
-Until then Settings stays the window that opens. The new one opens only in a debug build with `-GlyoNewWindow YES`.
+Old Settings, the setup wizard and the permission window are only compiled into debug builds, and only open with `-GlyoOldSettings YES`.
 
 ## The pieces
 
@@ -23,13 +23,13 @@ Until then Settings stays the window that opens. The new one opens only in a deb
 5. Works in: apps, displays, only this mouse.
 6. Search.
 7. Setup, Check this mouse, Glyo itself (general, updates, feedback, shortcuts, permissions).
-8. Every state: no mouse, several mice, paused, no permission, turned off, low battery, another mouse app running. Then the switch: the menu opens the new window, and the old one goes.
+8. Every state: no mouse, several mice, paused, no permission, turned off, low battery, another mouse app running. Then the switch: the menu opens the new window (done, round 6), and the old one goes (once Ashik has tried the new one).
 
 Parts 2 to 7 each add pages; the moving, Undo and the lists stay as they are.
 
-## Where it stands (Jan 1, 2027, part 3 built, reviewed and tested once)
+## Where it stands (Jan 1, 2027, all of it built, and the switch made)
 
-Everything today's Settings can do has its place in the new window, and every part of it works. Not tried by hand, and not with real mice.
+Everything old Settings could do has its place in the new window, and every part of it works. Not tried by hand, and not with real mice.
 
 **Done**
 
@@ -77,7 +77,8 @@ What held it: the picture of the mouse twice, glows and other mice at full size,
 **To see for real**
 
 - Motion, and 60 pictures a second on the new pages: the screen was locked, so nothing moved.
-- A real pointer and real presses, the Tab key, and VoiceOver.
+- A real pointer and real presses, the Tab key, and VoiceOver's voice. (Names, roles and order were read from inside the app, round 6.)
+- Cmd-W, Cmd-M and copy and paste in a field: on a locked screen no window has the keyboard.
 - What's written to a real mouse, and Undo of the sensor speed.
 - A ring of one mouse, opened with that mouse's button.
 - Setting up a mouse Glyo hasn't met, from the first press to "Done", and "Put it back" on a real MX.
@@ -115,7 +116,87 @@ The last row on Pointer, and its page: the Mac's own arrow or one of six, in thr
 - Picking a window in the Mac's screenshot tool (Shift-Command-4, then Space) while Spotlight or Lines is on. A saved picture of one window doesn't hold the light, but the picker may point at it.
 - "Open Pointer Settings…", because it opens another app.
 
-**Next:** the icon, which Ashik is choosing. Then trying all of it with real mice, and the switch: the menu opens this window, it opens by itself for a new mouse and a missing permission, and old Settings, the old setup and the old permission window go.
+**The switch (round 6)**
+
+*Ways in.* The menu's Settings…, Cmd-comma, opening Glyo again from Finder, the Dock or Spotlight (in 1.0.5 that did nothing), "Allow in System Settings…" and "Set Up …" in the menu. There is no "Edit ring" link and no link in a message on the screen anywhere in Glyo. Already open: it stays where you are, except that permission and setup go to their page. Opened anew: the whole mouse, in every app.
+
+*By itself* (`OpensByItself`, WindowLogic, tested): once per launch for a missing permission; for a mouse nobody set up once and for all, remembered by model (`MiceMet` in the app's defaults). It waits until nothing was typed for 5 seconds, and only takes the keyboard after 30. Never while paused, never on top of a page you're using. Known mice, mice taught in 1.0.5, mice you said "Later" to, Apple's own and a receiver without a mouse never count as new.
+
+*Updating.* `Tests/WindowLogicTests/Fixtures/from-1.0.5` was written by 1.0.5's own code: a settings file with one of everything, a profile file and a taught mouse. Every value comes back the same after loading and saving, in the tests and in the running app. New in the file are only `offMice` (nobody) and `pointerLook` (the Mac's own). The login item is macOS's, tied to the same app ID.
+
+*Like before:* no Dock icon and not in Cmd-Tab. New: an invisible app menu, so Cmd-W, Cmd-M, Cmd-H and Cut, Copy and Paste work. Cmd-Q does nothing on purpose: quitting Glyo is in its menu.
+
+*Esc* closes a list, then goes to the whole mouse (`motion.md`), and from there closes the window.
+
+*Memory* (MB, stand-in mice, locked screen, debug build):
+
+| | No window | Open | A page | Closed, first seconds | Closed, after half a minute |
+| --- | --- | --- | --- | --- | --- |
+| New window | 21 | 60 to 62 | 63 to 65 | 49 to 55 | 48 to 53 |
+| Opened and closed three times in a row | | | | 74 to 76 | 48 to 49 |
+| Old Settings, same build | 21 | 63 | | 58 | 57 |
+
+Whenever something fades or moves, about 110 MB more are in use for one to two seconds (173 to 175 in all, 213 once). That's 27 pieces of graphics memory of 4 MB that SwiftUI takes to draw; any single part of the window asks for them, with every other one taken out. macOS takes them back by itself. Throwing the window away on closing and a second clean-up later made no difference, so neither is in.
+
+**Where it is now**
+
+| Old place | What it did | Where it is now |
+| --- | --- | --- |
+| Scrolling → Feel | Four presets, own speed, back to the preset | Wheel |
+| | Acceleration, slow-down, the three keys | Wheel → More about the wheel, as words in a sentence |
+| | Glide on or off, and its length | Wheel |
+| | The curve | Wheel, "Scroll here to feel it" draws your last flick |
+| Scrolling → Per mouse | Smooth, reverse, finer steps | More about the wheel, and Thumb wheel for sideways |
+| | Skipping in videos, allowing a browser; volume, finish the page first | Thumb wheel; More about the wheel |
+| Playground | Long list, canvas, A or B | Wheel → Try on a page |
+| | Recording, the recordings folder | The mouse's name → Check this mouse → Record |
+| Buttons | The drawing, pressing a button to open it | The whole mouse, and a press from any page |
+| | Click, twice, hold | The button's page |
+| | Drag in four directions, drag the page | Press and move |
+| | Hold and scroll | Press and scroll |
+| | Two buttons together | With another button |
+| | Every job, a Mac shortcut, a menu command, an app, a page, a Shortcut, scripts | The button's page → the job |
+| | The thumb wheel's turn and touch | Thumb wheel |
+| | The button behind the wheel, how firmly it clicks | Button behind the wheel, and More about the wheel |
+| | Reset a button | "Make … a normal … button again" |
+| Action Ring | What opens it, its bubbles, swapping, groups, self-filling ones, apps | The ring |
+| | Number, size, what it starts with, Try It, Reset, Tips (now How It Works) | The ring |
+| | Use the global ring | The ring, with an app picked: "the same ring as every app" |
+| Devices | The mice, battery, connection | The top of the window, and under the mouse's name |
+| | Name, setup again, Restore Original Settings | Under the mouse's name ("Put the mouse back to how it was") |
+| | Turn back on | The note over the mouse, and the menu |
+| | Pointer, sensor speed, how often it reports | Pointer |
+| | Live activity, What's happening, Details | Check this mouse, and its Numbers |
+| | "Left untouched" | The bottom line of the whole mouse |
+| Profiles | Add, switch between, turn off, delete | The bottom row ("Works in") |
+| | How much differs | The bottom row, and the grey notes on a page |
+| | Save one, save all, load, without risky jobs | The three dots beside an app, and the gear |
+| General | Login, updates, emergency off, feedback, licenses | The gear |
+| Setup | Shape, every button, skip, again, a better shape, name | Press each button once |
+| | Export… | Check this mouse → Numbers → Save What You Taught Glyo to a File… |
+| Permissions | Two permissions, allow, show in Finder | In place of the whole mouse |
+
+**Without a place** (for Ashik to decide; nothing was dropped in silence)
+
+1. The **maker's name** of a mouse you teach. Setup only asks for its name; the maker stays what the mouse says.
+2. What each learned button **really sends** ("Back: button 4"). Numbers lists the parts, not their signals.
+3. **Best guess** on the shape Glyo thinks is yours. It's picked already, but nothing says why.
+4. **In use now** beside the app whose settings apply at this moment.
+5. Permissions: **"click + under the list, or drag Glyo into it"**. "Show Glyo in Finder" is there, what to do with it isn't said.
+6. The short message "… is set up" after setup. Now you land on the whole mouse with its jobs.
+
+"Turn Glyo Off Here" with one mouse picked stays as it is: that's in the menu.
+
+**Files that go later** (each is `#if DEBUG` as a whole, so nothing of them is in a release)
+
+- `App/Settings/`: ActionPicker, ButtonEditor, ButtonsView, DevicesView, MenuCommandPicker, PlaygroundView, ProfileTransferMenu, ProfilesView, RingEditor, ScrollingView, SettingsPage, SettingsView
+- `App/Setup/SetupWizardView.swift`, `App/Permissions/PermissionGuideView.swift`
+- `App/Visuals/`: EditorConnector, LiveActivityView, LiveCalloutView, MouseCalloutView, SignalPathView
+- `App/Support/OldWindows.swift`, and `-GlyoOldSettings`, `-GlyoOpenSettings`, `-GlyoOpenButton`, `-GlyoOpenPlayground` with it
+- Parts marked `#if DEBUG` in `SettingsStore` (the profile being edited), `SetupModel` (the wizard's steps) and `GlideOnTrial` (its place in old Settings)
+- `scripts/recording/take.sh` with `PAGE=` films old Settings; the README pictures come from it too. Both need the new window first.
+
+**Next:** Ashik tries it with real mice (`docs/testing.md`, 1.0.6), and the icon.
 
 ## What it uses that's already there
 
@@ -126,13 +207,13 @@ The last row on Pointer, and its page: the Mac's own arrow or one of six, in thr
 ## Risks
 
 - **Undo on the mouse itself.** An unset wheel setting means "leave the wheel alone", so taking a change back in the settings writes nothing to the mouse. The change carries the wheel's own old values and Undo writes those (`DeviceMonitor.restoreWheel`).
-- **Two windows on one file.** While both exist, a change in one must not be undone by the other: Undo holds only what it changed, and gives up once the same thing changed elsewhere.
+- **Two windows on one file.** In a debug build both can be open, and a change in one must not be undone by the other: Undo holds only what it changed, and gives up once the same thing changed elsewhere.
 - **A press in the window** only shows itself. The job is held back on the main thread, after the event tap, which stays as it is. Scrolling with a held button still does its job.
 - **Mice we don't know** get the nearest shape. Everything is worked out from the drawing, so a new shape needs no numbers typed in.
 - **60 pictures a second.** The mouse is one picture moved by the graphics chip; no text or drawing is redone during a move. Measured with `-GlyoWindowScript` on a 100 Hz display: 100 a second, under 1 ms of work for each.
 
 ## Trying it
 
-- Run the debug build's binary with `-GlyoNewWindow YES -GlyoSupportFolder <own folder>`. For safe mode, that folder needs a `launch-state.json` with `{"consecutiveFailedLaunches":5,"launchPending":true}`. With `"launchPending":false` Glyo starts normally and writes to the mouse.
+- Run the debug build's binary with `-GlyoNewWindow YES` (opens it at launch) and `-GlyoSupportFolder <own folder>`. For safe mode, that folder needs a `launch-state.json` with `{"consecutiveFailedLaunches":5,"launchPending":true}`. With `"launchPending":false` Glyo starts normally and writes to the mouse.
 - `-GlyoWindowScript "mouse mx settings drawn open go wheel wait 1 shot wheel" -GlyoWindowFolder <folder>` plays clicks and keys to stand-in mice and saves pictures, behind every other window. A script that starts with `real` shows the connected mice, in safe mode only. All commands: `App/Support/DevWindow.swift`, and for the pointer's looks `App/Support/DevLooks.swift`. A script works on a pretend pointer; `-GlyoRealPointer YES` uses the real one.
 - `-GlyoAppearance light|dark`, and `-GlyoCalm YES` for the look with Reduce Motion.

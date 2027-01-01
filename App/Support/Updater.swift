@@ -3,7 +3,7 @@ import Sparkle
 import os
 
 /// Automatic updates (PRD: Sparkle 2 with an EdDSA-signed appcast on GitHub Pages). This is Glyo's only network
-/// call, and Settings → General turns it off. Sparkle runs on the main thread only; the input thread never sees it.
+/// call, and the gear in the window turns it off. Sparkle runs on the main thread only; the input thread never sees it.
 @MainActor
 enum Updater {
     private static let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "updates")
