@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceKit
 import GlyoModel
 import HIDPP
@@ -230,3 +231,4 @@ private struct ChordsCard: View {
         return result
     }
 }
+#endif

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import os
 import ServiceManagement
 
@@ -6,6 +6,12 @@ import ServiceManagement
 @MainActor
 enum LoginItem {
     static var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
+
+    /// macOS opened Glyo at login, nobody did it by hand. Only known while the app finishes launching.
+    static var isOpeningNow: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
 
     static func setEnabled(_ on: Bool) {
         do {

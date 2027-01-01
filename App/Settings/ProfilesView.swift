@@ -1,3 +1,4 @@
+#if DEBUG
 import AppKit
 import DeviceKit
 import GlyoModel
@@ -410,3 +411,4 @@ struct ProfileEditingBanner: View {
         }
     }
 }
+#endif

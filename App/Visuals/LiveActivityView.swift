@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// "What's happening right now": the last few things the mouse did and what Glyo did about them.
@@ -47,3 +48,4 @@ struct LiveActivityView: View {
         .opacity(max(0.45, 1 - age / 12))
     }
 }
+#endif

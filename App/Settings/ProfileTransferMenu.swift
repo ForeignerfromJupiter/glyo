@@ -1,3 +1,4 @@
+#if DEBUG
 import AppKit
 import GlyoModel
 import Profiles
@@ -94,3 +95,4 @@ struct ProfileTransferMenu: View {
         self.pending = nil
     }
 }
+#endif

@@ -275,15 +275,3 @@ final class SetupModel {
         onFinish?(nil)
     }
 }
-
-/// Lets any settings view open setup for a device.
-private struct OpenSetupKey: EnvironmentKey {
-    static let defaultValue: @MainActor (String) -> Void = { _ in }
-}
-
-extension EnvironmentValues {
-    var openSetup: @MainActor (String) -> Void {
-        get { self[OpenSetupKey.self] }
-        set { self[OpenSetupKey.self] = newValue }
-    }
-}

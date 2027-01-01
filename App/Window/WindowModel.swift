@@ -318,6 +318,28 @@ final class WindowModel {
         withPage { zoomed = nil; set(.part) }
     }
 
+    /// From the menu, or opening by itself.
+    func go(to place: WindowController.Place) {
+        switch place {
+        case .asItIs: break
+        case .home: goHome()
+        case let .setup(id):
+            guard setup?.device.id != id else { return }
+            // Picked first, so it's this mouse that stands there.
+            pickedDevice = id
+            showsMouse()
+            startSetup()
+        }
+    }
+
+    /// The window closes: next time it opens on the whole mouse, in every app.
+    func leave() {
+        pick(.every)
+        zoomed = nil
+        asked = ""
+        set(.part)
+    }
+
     func showRing() {
         guard page != .ring else { return }
         closeList()

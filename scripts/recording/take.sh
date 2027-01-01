@@ -16,7 +16,7 @@ set -u
 PAGE="${PAGE:-}"
 H="$(cd "$(dirname "$0")" && pwd)"; R="$(cd "$H/../.." && pwd)"; O="$R/build/video/recording"
 F="$O/support"; P="$H/page.html"; SHOW=()
-[ -n "$PAGE" ] && { F="$O/support-$PAGE"; mkdir -p "$F"; cp "$H/buttons.json" "$F/settings.json"; P="-"; SHOW=(-GlyoOpenSettings "$PAGE"); }
+[ -n "$PAGE" ] && { F="$O/support-$PAGE"; mkdir -p "$F"; cp "$H/buttons.json" "$F/settings.json"; P="-"; SHOW=(-GlyoOldSettings YES -GlyoOpenSettings "$PAGE"); }
 mkdir -p "$F"
 for t in stage idle warp; do xcrun swiftc -swift-version 5 -O "$H/$t.swift" -o "$O/$t" || exit 1; done
 for i in $(seq 1 20); do read I X Y < <("$O/idle"); [ "$I" -ge 15 ] && break; sleep 3; done

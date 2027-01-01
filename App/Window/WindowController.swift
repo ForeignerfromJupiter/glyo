@@ -2,6 +2,7 @@ import AppKit
 import DeviceKit
 import GlyoModel
 import SwiftUI
+import WindowLogic
 
 /// Opens the main window, and listens to the keys, clicks and scrolling that belong to all of it.
 @MainActor
@@ -19,13 +20,24 @@ final class WindowController: NSObject, NSWindowDelegate {
         model.takesPresses = { [weak self] in self?.holdsBackJobs == true }
     }
 
-    func show() {
-        open()
+    /// What leads here. Without a place it's the whole mouse, or wherever you are if it's open already.
+    enum Place: Equatable { case asItIs, home, setup(String) }
+
+    /// What the window is doing, for whoever wants to open it without being asked.
+    var use: OpensByItself.Window { !isOpen ? .closed : model.isHome && !model.hasList ? .free : .inUse }
+    var isInFront: Bool { NSApp.isActive && window?.isKeyWindow == true }
+
+    /// - Parameter takesKeyboard: false when it opens by itself and someone has just been typing in another app.
+    func show(_ place: Place = .asItIs, takesKeyboard: Bool = true) {
+        open(at: place)
         // Called from the menu too, which is still closing then: macOS ignores an activation while a menu tracks.
         DispatchQueue.main.async { [weak self] in
             guard let window = self?.window else { return }
-            NSApp.activate()
-            window.makeKeyAndOrderFront(nil)
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            if takesKeyboard {
+                NSApp.activate()
+                window.makeKeyAndOrderFront(nil)
+            }
             window.orderFrontRegardless()
         }
     }
@@ -33,19 +45,19 @@ final class WindowController: NSObject, NSWindowDelegate {
     #if DEBUG
     /// For pictures while someone works on this Mac: opens behind every other window and takes nothing from them.
     func showBehind() {
-        open()
+        open(at: .asItIs)
         window?.orderBack(nil)
     }
     #endif
 
-    private func open() {
-        guard !isOpen else { return }
+    private func open(at place: Place) {
+        guard !isOpen else { return model.go(to: place) }
         isOpen = true
         let window = window ?? make()
         self.window = window
         // Before the first picture, so it opens on the right page.
         model.showsMouse()
-        model.offerSetup()
+        if place == .asItIs { model.offerSetup() } else { model.go(to: place) }
         let view = NSHostingView(rootView: WindowView(model: model))
         view.sizingOptions = []
         view.safeAreaRegions = []
@@ -87,6 +99,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         model.forgetChange()
         model.endSetup(decline: false)
         model.endTrial()
+        model.leave()
         looks(false)
         // A closed window costs next to no memory.
         isOpen = false

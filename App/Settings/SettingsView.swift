@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceKit
 import SwiftUI
 
@@ -191,3 +192,4 @@ private struct AboutView: View {
         }
     }
 }
+#endif

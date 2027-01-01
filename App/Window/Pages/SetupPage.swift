@@ -155,7 +155,7 @@ extension WindowModel {
 
     /// A new mouse shows it by itself, once. Not while Glyo couldn't hear the buttons anyway.
     func offerSetup() {
-        guard let device, device.identification == .needsSetup, device.isOnline, device.receiverSlot == nil, isHome, !hasList, out == nil,
+        guard let device, OpensByItself.Mouse(device) != nil, isHome, !hasList, out == nil,
               !offered.contains(device.id), !store.settings.setupDeclined.contains(device.id) else { return }
         startSetup()
     }

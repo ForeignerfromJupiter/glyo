@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceDatabase
 import DeviceKit
 import SwiftUI
@@ -278,3 +279,4 @@ private struct NameStep: View {
         return ""
     }
 }
+#endif

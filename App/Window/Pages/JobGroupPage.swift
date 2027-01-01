@@ -84,7 +84,7 @@ private struct RecordKeys: View {
             let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
             let label = event.charactersIgnoringModifiers?.uppercased().trimmingCharacters(in: .whitespaces) ?? ""
             let isPlain = label.unicodeScalars.first.map { $0.value > 32 && $0.value < 0xF700 && $0.value != 127 } ?? false
-            keys = KeyShortcut(keyCode: event.keyCode, modifiers: UInt64(CGEventFlags(flags).rawValue), keyLabel: isPlain ? label : ShortcutRecorder.name(for: event.keyCode))
+            keys = KeyShortcut(keyCode: event.keyCode, modifiers: UInt64(CGEventFlags(flags).rawValue), keyLabel: isPlain ? label : PressedKey.name(for: event.keyCode))
             stop()
             return nil
         }

@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// Where the selected ring and the docked editor sit, so the Buttons page can join them with a line.
@@ -100,3 +101,4 @@ private struct NotchShape: Shape {
         return p
     }
 }
+#endif

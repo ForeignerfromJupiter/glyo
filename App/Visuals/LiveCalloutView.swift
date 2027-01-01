@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceKit
 import GlyoModel
 import SwiftUI
@@ -66,3 +67,4 @@ struct LiveCalloutView: View {
         return result
     }
 }
+#endif

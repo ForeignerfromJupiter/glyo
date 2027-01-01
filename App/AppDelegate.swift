@@ -93,21 +93,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: EmergencyHotKey!
     private lazy var launchStore = LaunchGuardStore(directory: AppPaths.support)
     private let log = Logger(subsystem: "io.github.foreignerfromjupiter.Glyo", category: "app")
-    /// Developer shortcut: `-GlyoSettingsHeight N` opens a taller settings window, for screenshots.
-    private static var devSettingsHeight: Double {
-        #if DEBUG
-        UserDefaults.standard.double(forKey: "GlyoSettingsHeight")
-        #else
-        0
-        #endif
-    }
-
-    private lazy var permissionGuide = WindowPresenter(title: "Welcome to Glyo", size: NSSize(width: 540, height: 400)) { [permissions] in
-        PermissionGuideView(monitor: permissions)
-    }
-    #if DEBUG
-    /// The main window that will replace Settings (`docs/plans/new-window.md`). Only opens with `-GlyoNewWindow YES`.
-    private lazy var newWindow = WindowController(model: WindowModel(store: settings, devices: devices, live: live, runtime: runtime, app: .init(
+    /// The one window (`docs/plans/new-window.md`). Everything that leads to a setting opens it, at its place.
+    private lazy var window = WindowController(model: WindowModel(store: settings, devices: devices, live: live, runtime: runtime, app: .init(
         deviceLines: { [weak self] in self?.deviceLines() ?? [] },
         mayWriteToMouse: { [weak self] in
             guard let self, !self.optionsDetector.isRunning else { return false }
@@ -129,16 +116,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return Feedback.aboutThisMac(devices: self.devices, optionsPlusRunning: self.optionsDetector.isRunning)
         },
         giveFeedback: { [weak self] in self?.showFeedback($0) },
-        // A script never asks macOS for anything.
-        isAllowed: { [permissions] in DevWindow.script != nil ? $0 == .accessibility : $0 == .accessibility ? permissions.accessibility : permissions.inputMonitoring },
-        allow: { [permissions] in if DevWindow.script == nil { permissions.request($0) } },
+        isAllowed: { [permissions] in Self.isPretending ? $0 == .accessibility : $0 == .accessibility ? permissions.accessibility : permissions.inputMonitoring },
+        allow: { [permissions] in if !Self.isPretending { permissions.request($0) } },
         showInFinder: { [permissions] in permissions.revealAppInFinder() },
         retryLook: { [weak self] in self?.looks.pictures.retry() })))
-    #endif
-    private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
-        SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,
-                     openSetup: { [weak self] id in self?.openSetup(deviceID: id) })
+    /// A developer script plays to the window: nothing real is asked for or listened to.
+    private static var isPretending: Bool {
+        #if DEBUG
+        DevWindow.script != nil
+        #else
+        false
+        #endif
     }
+    #if DEBUG
+    /// What opened up to 1.0.5, with `-GlyoOldSettings YES`.
+    private lazy var old: OldWindows? = OldWindows.isAsked ? OldWindows(app: self) : nil
+    #endif
     /// "Report a Problem…" and "Request a Feature…": a filled-in GitHub issue or email the person sends themselves.
     private lazy var problemWindow = feedbackWindow(.problem)
     private lazy var featureWindow = feedbackWindow(.feature)
@@ -149,14 +142,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                          close: { kind == .problem ? self?.problemWindow.close() : self?.featureWindow.close() })
         }
     }
-    /// The setup wizard (M5). While it's open, Glyo leaves every event alone, so pressing a button to teach
-    /// it doesn't also trigger that button's action.
-    private var setupWindow: WindowPresenter<SetupWizardView>?
-    private var setupDeviceID: String?
-    private var setupOffered: Set<String> = []
-    private var learning: Bool { setupWindow != nil || setupInWindow != nil }
-    /// The same, on a page of the main window.
-    private var setupInWindow: SetupModel?
+    /// A mouse whose buttons are being learned in the window. Until that's done Glyo leaves every event alone, so pressing a
+    /// button to teach it doesn't also trigger that button's action.
+    private var learning: SetupModel?
+    private var isLearning: Bool {
+        #if DEBUG
+        if old?.isLearning == true { return true }
+        #endif
+        return learning != nil
+    }
+    /// When the window opens without being asked. The mice it has met are kept beside the settings, not in them.
+    private lazy var opensByItself = OpensByItself(met: Set(UserDefaults.standard.stringArray(forKey: Self.metKey) ?? []))
+    private static let metKey = "MiceMet"
+    private var openingCheck: DispatchWorkItem?
+    private var openedByHand = false
+    private var hasLaunched = false
     private var terminationSource: DispatchSourceSignal?
 
     var status: GlyoStatus {
@@ -183,6 +183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.launchStore.save(LaunchGuard.markClean())
         }
 
+        openedByHand = !LoginItem.isOpeningNow
+        NSApp.mainMenu = AppMenu.make(target: self, settings: #selector(openWindow))
         statusMenu = StatusMenuController(app: self)
         hotKey = EmergencyHotKey { [weak self] in self?.toggleEmergencyOff() }
         if !hotKey.register() {
@@ -203,10 +205,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions.startMonitoring()
         // Device detection only reads from devices, so it runs in safe mode too.
         input.onAction = { [weak self] action, ring in
-            #if DEBUG
-            // Over the new window, a press only shows which button it is.
-            if DevWindow.isAsked, self?.newWindow.holdsBackJobs == true { return }
-            #endif
+            // Over Glyo's own window, a press only shows which button it is.
+            if self?.window.holdsBackJobs == true { return }
             if let ring { self?.openRing(ring) } else { self?.actions.perform(action) }
             self?.live.noteAction(action)
         }
@@ -247,8 +247,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         devices.onLogitechChange = { [weak self] id, old, new in self?.logitechChanged(id: id, old: old, new: new) }
         settings.onChange = { [weak self] in self?.applySettings() }
-        // However the window closes, a glide being compared stops there.
-        settingsWindow.onClose = { [weak self] in self?.settings.tryGlide(nil, in: .settings) }
         live.onWatchingChange = { [weak self] in self?.applyLogitech() }
         optionsDetector.onChange = { [weak self] in
             guard let self else { return }
@@ -305,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if UserDefaults.standard.bool(forKey: "GlyoOpenSetup") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
                 guard let self, let device = self.devices.configurableDevices.first else { return }
-                self.openSetup(deviceID: device.id)
+                self.showSetup(deviceID: device.id)
             }
         }
         // Developer shortcut: `-GlyoDumpMenus com.apple.finder` logs how many menu items Glyo can read in that app.
@@ -323,10 +321,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.openRing(at: NSPoint(x: frame.midX, y: frame.midY), revealNow: true)
             }
         }
-        // Developer shortcut: `open Glyo.app --args -GlyoOpenSettings Devices` opens a settings page at launch.
-        if let page = UserDefaults.standard.string(forKey: "GlyoOpenSettings") {
+        // `-GlyoOldSettings YES -GlyoOpenSettings Devices` opens a page of the old Settings at launch.
+        if let old, let page = UserDefaults.standard.string(forKey: "GlyoOpenSettings") {
             SettingsView.initialSection = SettingsView.Section(rawValue: page) ?? .devices
-            showSettings()
+            old.showSettings()
         }
         // `-GlyoOpenFeedback problem|feature` opens that feedback window at launch.
         if let kind = UserDefaults.standard.string(forKey: "GlyoOpenFeedback") {
@@ -349,22 +347,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         reconcile()
         Updater.start()
 
-        #if DEBUG
-        // Screenshot runs have no permissions and don't need any: never ask the person at the Mac for them.
-        let wantsGuide = UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil && DevDemo.script == nil && DevMenu.script == nil && !DevWindow.isAsked
-        let wantsSafeModeAlert = DevDemo.script == nil && DevMenu.script == nil && !DevWindow.isAsked
-        #else
-        let wantsGuide = true, wantsSafeModeAlert = true
-        #endif
-        if !permissions.allGranted, wantsGuide {
-            permissionGuide.show()
-        }
-        if case .safeMode(let reason) = pauseReason, wantsSafeModeAlert {
+        if case .safeMode(let reason) = pauseReason, mayInterrupt {
             showSafeModeAlert(reason: reason)
         }
         #if DEBUG
-        if DevWindow.isAsked { DevWindow.run(self, controller: newWindow) }
+        if DevWindow.isAsked { DevWindow.run(self, controller: window) }
         #endif
+        // Only now: what it says depends on everything above, and the question about safe mode comes first.
+        hasLaunched = true
+        openByItself()
         PerformanceSampler.noteLaunchFinished()
         if let seconds = PerformanceSampler.launchSeconds {
             log.notice("Launched in \(Int(seconds * 1000)) ms, memory \(Int(PerformanceSampler.memoryMB())) MB")
@@ -401,7 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let app = runtime.frontmostApp
         updateMediaContext()
         input.apply(ProfileCompiler.compile(settings.effective, app: app, off: mouseSwitch.offNow, devices: connected,
-                                            displays: DisplayList.current().map(\.info), passThrough: learning,
+                                            displays: DisplayList.current().map(\.info), passThrough: isLearning,
                                             mediaContext: mediaContext.isMedia, browseRows: mediaContext.isBrowse,
                                             keyButtons: keyButtons))
         if let pid = mediaContext.browserPID { rowPager.prepare(pid) }
@@ -413,7 +404,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyLogitech()
         applyPointer()
         applyLooks()
-        offerSetupIfNeeded()
+        openByItself()
     }
 
     /// Pages are looked at only while something uses the answer: Glyo is active and a video setting is on.
@@ -463,68 +454,95 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applySettings()
     }
 
-    // MARK: Setup (M5)
+    // MARK: The window
 
-    /// An unknown mouse goes to setup (PRD F1 tier 3): once per launch, unless the user said not now before.
-    private func offerSetupIfNeeded() {
-        guard !learning, permissions.allGranted else { return }
+    /// Settings…, Cmd-comma, and opening Glyo again from Finder or the Dock.
+    @objc func openWindow() {
         #if DEBUG
-        if DevMenu.script != nil || DevWindow.isAsked { return }
+        if let old { old.showSettings(); return }
         #endif
-        guard let device = devices.configurableDevices.first(where: {
-            $0.identification == .needsSetup && $0.isOnline && $0.receiverSlot == nil
-                && !setupOffered.contains($0.id) && !settings.settings.setupDeclined.contains($0.id)
-        }) else { return }
-        setupOffered.insert(device.id)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self else { return }
-            // Another one began in that second: this one is offered after it.
-            if self.learning { self.setupOffered.remove(device.id) } else { self.openSetup(deviceID: device.id) }
+        window.show()
+    }
+
+    /// Glyo is running already and somebody opens it again: with no window of its own that looked like nothing happened.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openWindow()
+        return false
+    }
+
+    /// The whole mouse with "Glyo needs permission" beside it.
+    func showPermissions(takesKeyboard: Bool = true) {
+        #if DEBUG
+        if let old { old.showPermissionGuide(); return }
+        #endif
+        window.show(.home, takesKeyboard: takesKeyboard)
+    }
+
+    /// The page where you press each button of this mouse once. That needs the permissions, so without them it's those first.
+    func showSetup(deviceID: String, takesKeyboard: Bool = true) {
+        guard isAllowed else { return showPermissions(takesKeyboard: takesKeyboard) }
+        #if DEBUG
+        if let old { old.openSetup(deviceID: deviceID); return }
+        #endif
+        window.show(.setup(deviceID), takesKeyboard: takesKeyboard)
+    }
+
+    private var isAllowed: Bool { Self.isPretending ? status != .needsPermission : permissions.allGranted }
+    /// Seconds since the last key in any app. Only how long ago: which key it was, macOS doesn't say and Glyo doesn't ask.
+    private var sinceKey: Double {
+        #if DEBUG
+        if let typed = DevWindow.typed { return typed }
+        #endif
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+    }
+
+    /// Nothing opens over a recording, a picture or a script.
+    private var mayInterrupt: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "GlyoSnapshot") == nil && DevDemo.script == nil && DevMenu.script == nil && (!DevWindow.isAsked || DevWindow.typed != nil)
+        #else
+        true
+        #endif
+    }
+
+    /// For a missing permission and for a mouse Glyo hasn't met. `OpensByItself` says when, and that it's only once.
+    func openByItself() {
+        openingCheck?.cancel()
+        openingCheck = nil
+        guard hasLaunched, mayInterrupt, !isLearning else { return }
+        let declined = settings.settings.setupDeclined
+        let answer = opensByItself.next(.init(
+            time: ProcessInfo.processInfo.systemUptime, isAllowed: isAllowed, isWorking: pauseReason == nil && !steppedAside,
+            newMice: devices.configurableDevices.filter { !declined.contains($0.id) }.compactMap(OpensByItself.Mouse.init),
+            sinceKey: sinceKey,
+            isInFront: window.isInFront || (openedByHand && !Self.isPretending && launchedAt.timeIntervalSinceNow > -10), window: window.use))
+        switch answer {
+        case .no: break
+        case .wait:
+            let check = DispatchWorkItem { [weak self] in self?.openByItself() }
+            openingCheck = check
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: check)
+        case let .open(.permission, takesKeyboard):
+            log.notice("The window opens by itself: a permission is missing")
+            showPermissions(takesKeyboard: takesKeyboard)
+        case let .open(.newMouse(id), takesKeyboard):
+            log.notice("The window opens by itself: a mouse Glyo hasn't met")
+            saveMet()
+            showSetup(deviceID: id, takesKeyboard: takesKeyboard)
         }
     }
 
-    func openSetup(deviceID: String) {
-        guard let device = devices.devices.first(where: { $0.id == deviceID }) else { return }
-        if setupWindow != nil, setupDeviceID == deviceID { return }
-        setupWindow?.close()
-        #if DEBUG
-        // Only one can listen to the buttons.
-        if setupInWindow != nil { newWindow.model.endSetup(decline: false) }
-        #endif
-        let model = SetupModel(device: device, templates: devices.database.templates, userDirectory: AppPaths.devices)
-        let presenter = WindowPresenter(title: "Set Up \(settings.displayName(device))", size: NSSize(width: 820, height: 700)) {
-            SetupWizardView(model: model)
-        }
-        model.onFinish = { [weak self, weak presenter] entry in
-            guard let self else { return }
-            if let entry {
-                self.reloadDatabase()
-                self.settings.settings.setupDeclined.remove(deviceID)
-                HUD.show("\(entry.name) is set up", symbol: "checkmark.circle")
-            } else if device.identification == .needsSetup {
-                self.settings.settings.setupDeclined.insert(deviceID)
-            }
-            presenter?.close()
-        }
-        presenter.onClose = { [weak self] in
-            guard let self else { return }
-            self.setupWindow = nil
-            self.setupDeviceID = nil
-            self.applySettings()   // back in the event path
-        }
-        setupWindow = presenter
-        setupDeviceID = deviceID
-        applySettings()   // out of the way while learning
-        presenter.show()
-    }
+    private func saveMet() { UserDefaults.standard.set(opensByItself.met.sorted(), forKey: Self.metKey) }
 
-    /// Setup on a page of the main window. The same steps and the same file as the wizard.
+    // MARK: Learning a mouse (M5)
+
     private func beginSetup(deviceID: String) -> SetupModel? {
         guard let device = devices.devices.first(where: { $0.id == deviceID }) else { return nil }
-        setupWindow?.close()
         endSetup(decline: false)
-        // Left halfway, it doesn't come up again by itself as the wizard.
-        setupOffered.insert(deviceID)
+        if let mouse = OpensByItself.Mouse(device) {
+            opensByItself.shown(mouse)
+            saveMet()
+        }
         let model = SetupModel(device: device, templates: devices.database.templates.map(SetupWords.inOrder), userDirectory: AppPaths.devices)
         model.beginsAtOnce = true
         model.onFinish = { [weak self] entry in
@@ -533,28 +551,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.settings.settings.setupDeclined.remove(deviceID)
             self.endSetup(decline: false)
         }
-        setupInWindow = model
+        learning = model
         applySettings()   // out of the way while learning
-        #if DEBUG
         // A script's mouse isn't there to listen to.
-        if DevWindow.script == nil { model.start() }
-        #else
-        model.start()
-        #endif
+        if !Self.isPretending { model.start() }
         model.beginConfirming()
         return model
     }
 
     /// - Parameter decline: "Do This Later": it doesn't open by itself for this mouse again.
     private func endSetup(decline: Bool) {
-        guard let model = setupInWindow else { return }
+        guard let model = learning else { return }
         model.stop()
-        setupInWindow = nil
+        learning = nil
         if decline, model.device.identification == .needsSetup { settings.settings.setupDeclined.insert(model.device.id) }
         applySettings()   // back in the event path
     }
 
-    private func reloadDatabase() {
+    func reloadDatabase() {
         do {
             devices.reload(database: try DeviceDatabase.bundled(userDirectory: AppPaths.devices))
         } catch {
@@ -656,25 +670,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyPointer()
         applyLooks()
         statusMenu?.refresh()
+        openByItself()
     }
 
     private func permissionsChanged() {
-        if permissions.allGranted {
-            reconcile()
-            if permissionGuide.isVisible {
-                // Let the user see "All set" for a moment, then get out of the way.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                    guard let self, self.permissions.allGranted else { return }
-                    self.permissionGuide.close()
-                }
-            }
-        } else {
-            // A permission was turned off while running: leave the event path and ask again. macOS cut Glyo off
-            // because of that, so granting it again is enough to go on.
-            steppedAside = false
-            reconcile()
-            permissionGuide.show()
-        }
+        // Turned off while running: leave the event path. macOS cut Glyo off because of that, so granting it again is enough
+        // to go on.
+        if !permissions.allGranted { steppedAside = false }
+        #if DEBUG
+        if permissions.allGranted { old?.permissionsGranted() }
+        #endif
+        reconcile()
     }
 
     // MARK: Pausing for a while (Dec 31)
@@ -822,10 +828,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // MARK: Windows
+    // MARK: Other windows
 
-    func showSettings() { settingsWindow.show() }
-    func showPermissionGuide() { permissionGuide.show() }
     func showFeedback(_ kind: Feedback.Kind) { kind == .problem ? problemWindow.show() : featureWindow.show() }
 
     private func showSafeModeAlert(reason: LaunchGuard.Reason) {

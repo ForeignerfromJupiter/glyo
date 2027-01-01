@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// First-run permission guide. Each row updates live as permissions are granted.
@@ -93,3 +94,4 @@ private struct PermissionRow: View {
         .accessibilityValue(granted ? "Allowed" : "Not allowed yet")
     }
 }
+#endif

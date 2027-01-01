@@ -1,3 +1,4 @@
+#if DEBUG
 import GlyoModel
 import SwiftUI
 
@@ -272,3 +273,4 @@ enum ButtonSummary {
         return parts.joined(separator: " · ")
     }
 }
+#endif

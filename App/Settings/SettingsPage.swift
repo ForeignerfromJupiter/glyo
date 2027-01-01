@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// The frame every settings page shares: a big title, a one-line explanation, an optional control on the
@@ -70,3 +71,4 @@ struct GroupNote: View {
 func motion(_ animation: Animation) -> Animation? {
     NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation
 }
+#endif

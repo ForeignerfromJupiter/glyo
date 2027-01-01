@@ -1,3 +1,4 @@
+#if DEBUG
 import AppKit
 import GlyoModel
 import SwiftUI
@@ -209,7 +210,7 @@ struct ShortcutRecorder: View {
             shortcut = KeyShortcut(
                 keyCode: event.keyCode,
                 modifiers: UInt64(CGEventFlags(modifiers).rawValue),
-                keyLabel: label.isEmpty ? Self.name(for: event.keyCode) : label
+                keyLabel: label.isEmpty ? PressedKey.name(for: event.keyCode) : label
             )
             stop()
             return nil
@@ -221,30 +222,5 @@ struct ShortcutRecorder: View {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
     }
-
-    static func name(for keyCode: UInt16) -> String {
-        switch keyCode {
-        case 0x24: "↩"
-        case 0x30: "⇥"
-        case 0x31: "Space"
-        case 0x33: "⌫"
-        case 0x35: "⎋"
-        case 0x7B: "←"
-        case 0x7C: "→"
-        case 0x7D: "↓"
-        case 0x7E: "↑"
-        default: "Key \(keyCode)"
-        }
-    }
 }
-
-extension CGEventFlags {
-    init(_ flags: NSEvent.ModifierFlags) {
-        var result: CGEventFlags = []
-        if flags.contains(.command) { result.insert(.maskCommand) }
-        if flags.contains(.option) { result.insert(.maskAlternate) }
-        if flags.contains(.control) { result.insert(.maskControl) }
-        if flags.contains(.shift) { result.insert(.maskShift) }
-        self = result
-    }
-}
+#endif

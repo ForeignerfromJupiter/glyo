@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceKit
 import GlyoModel
 import SwiftUI
@@ -365,3 +366,4 @@ private struct AddressPermissionRow: View {
         }
     }
 }
+#endif

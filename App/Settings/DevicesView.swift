@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceKit
 import GlyoModel
 import HIDPP
@@ -659,3 +660,16 @@ private struct IconPopoverButton<Content: View>: View {
         }
     }
 }
+
+/// Lets any settings view open setup for a device.
+private struct OpenSetupKey: EnvironmentKey {
+    static let defaultValue: @MainActor (String) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var openSetup: @MainActor (String) -> Void {
+        get { self[OpenSetupKey.self] }
+        set { self[OpenSetupKey.self] = newValue }
+    }
+}
+#endif

@@ -8,7 +8,7 @@ import HIDPP
 import SwiftUI
 import WindowLogic
 
-/// Developer-only: `-GlyoNewWindow YES` opens the main window that's being built (`docs/plans/new-window.md`), and
+/// Developer-only: `-GlyoNewWindow YES` opens the main window at launch (`docs/plans/new-window.md`), and
 /// `-GlyoWindowScript "mouse mx settings drawn wait 1 shot home click 800 142 wait 1 shot wheel"` plays clicks and keys to it and
 /// saves pictures. With a script nothing real is involved: the mice connected to this Mac aren't opened, Glyo stays out of
 /// the event path, and everything goes to this app's own queue. `-GlyoCalm YES` is the look with Reduce Motion,
@@ -20,11 +20,13 @@ import WindowLogic
 /// Commands: `open` (behind every other window), `close`, `front` (needed for `measure`), `mouse A,B…` (mx, stuck, g304, basic, travel, everyday, vertical, trackball, ambidextrous, mmo, low, none), `settings plain|drawn`,
 /// `state active|paused|permission`, `browser unasked|denied`, `click X Y`, `hover X Y`, `drag X Y X2 Y2` (points from the window's top left), `key NAME`,
 /// `go PART`, `rest next|previous|up|down|left|right|off`, `press N` (a button on the mouse), `search TEXT`, `flick`, `quick N` (N parts in a row, without waiting), `wait SECONDS`, `shot NAME`,
-/// `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`, and the pointer's looks (`DevLooks`).
+/// `way settings|again|permission|setup ID`, `typed SECONDS` (lets the window open by itself), `use` (prints what it's doing), `film NAME COUNT` (pictures one after the other), `measure NAME` … `measured` (frame times), `print`, and the pointer's looks (`DevLooks`).
 @MainActor
 enum DevWindow {
     static let isAsked = UserDefaults.standard.bool(forKey: "GlyoNewWindow") || script != nil
     static let script = UserDefaults.standard.string(forKey: "GlyoWindowScript")
+    /// Set by `typed`: the window may open by itself in this script, and this is how long ago the last key was.
+    private(set) static var typed: Double?
     static let isReal = script?.hasPrefix("real") == true
     private static let folder = URL(fileURLWithPath: UserDefaults.standard.string(forKey: "GlyoWindowFolder") ?? NSTemporaryDirectory())
     private static var words: [String] = []
@@ -86,6 +88,20 @@ enum DevWindow {
             }
         case "browser": BrowserPermissions.pretend = word() == "denied" ? .denied : .notAsked
         case "open": controller.showBehind(); delay = 0.8
+        // `typed SECONDS`: how long ago somebody typed, and from here on the window may open by itself.
+        case "typed": typed = number(); app.openByItself()
+        case "use": say("window \(controller.use), in front \(controller.isInFront), key \(window?.isKeyWindow == true), page \(controller.model.page), mouse \(controller.model.mouseName)")
+        // What every way in does: `way settings`, `way permission`, `way setup ID`, `way again` (Glyo opened a second time).
+        case "way":
+            switch word() {
+            case "settings": app.openWindow()
+            case "again": _ = app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: controller.isOpen)
+            case "permission": app.showPermissions()
+            case "setup": app.showSetup(deviceID: word())
+            default: say("no such way")
+            }
+            delay = 0.5
+        case "minimise": window?.miniaturize(nil); delay = 0.8
         case "close": window?.performClose(nil); window?.close(); delay = 0.3
         case "front": controller.show(); delay = 0.8
         case "click": click([.mouseMoved, .leftMouseDown, .leftMouseUp], at: point())
@@ -208,10 +224,12 @@ enum DevWindow {
 
     private static func key(_ name: String) {
         let keys: [String: (UInt16, String)] = ["down": (125, "\u{F701}"), "up": (126, "\u{F700}"), "left": (123, "\u{F702}"), "right": (124, "\u{F703}"),
-                                                "return": (36, "\r"), "esc": (53, "\u{1B}"), "undo": (6, "z"), "tab": (48, "\t"), "space": (49, " ")]
-        guard let (code, text) = keys[name] else { return }
+                                                "return": (36, "\r"), "esc": (53, "\u{1B}"), "undo": (6, "z"), "tab": (48, "\t"), "backtab": (48, "\u{19}"), "space": (49, " "),
+                                                "cmd-w": (13, "w"), "cmd-,": (43, ","), "cmd-f": (3, "f"), "cmd-m": (46, "m"), "cmd-v": (9, "v"), "cmd-a": (0, "a")]
+        guard let (code, text) = keys[name] else { say("no key \(name)"); return }
+        let flags: NSEvent.ModifierFlags = name == "undo" || name.hasPrefix("cmd-") ? .command : name == "backtab" ? .shift : []
         for type in [NSEvent.EventType.keyDown, .keyUp] {
-            if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: name == "undo" ? .command : [], timestamp: ProcessInfo.processInfo.systemUptime,
+            if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                                             windowNumber: window?.windowNumber ?? 0, context: nil, characters: text, charactersIgnoringModifiers: text,
                                             isARepeat: false, keyCode: code) { NSApp.postEvent(event, atStart: false) }
         }

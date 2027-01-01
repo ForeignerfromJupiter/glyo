@@ -182,7 +182,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     private static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
 
-    /// Handy for games and virtual machines. Settings → Profiles has the same switch.
+    /// Handy for games and virtual machines. The window has the same switch at the bottom.
     private var frontmostAppTile: MenuModel.AppTile? {
         guard let bundle = app.runtime.frontmostApp, bundle != Bundle.main.bundleIdentifier, let name = app.runtime.frontmostAppName else { return nil }
         return .init(name: name, bundle: bundle, isOff: app.isOffInFrontmostApp)
@@ -200,7 +200,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         model.extend = { [weak self] in self?.app.extendPause(minutes: 15) }
         model.toggleApp = { [weak self] in self?.toggleApp($0) }
         model.fix = { [weak self] trouble in
-            if trouble == .permission { self?.closeThen { $0.showPermissionGuide() } } else { self?.app.resume() }
+            if trouble == .permission { self?.closeThen { $0.showPermissions() } } else { self?.app.resume() }
         }
     }
 
@@ -212,8 +212,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private func click(_ line: DeviceLine) {
         switch line.click {
         case .turnOff, .turnOn: app.toggleMouse(line.id)
-        // Setup needs the permissions, so without them it's the permission guide first.
-        case .setUp: closeThen { $0.permissions.allGranted ? $0.openSetup(deviceID: line.id) : $0.showPermissionGuide() }
+        case .setUp: closeThen { $0.showSetup(deviceID: line.id) }
         case .none: break
         }
     }
@@ -363,7 +362,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     // MARK: Actions
 
-    @objc private func showSettings() { app.showSettings() }
+    @objc private func showSettings() { app.openWindow() }
     @objc private func checkForUpdates() { Updater.checkForUpdates() }
     @objc private func requestFeature() { app.showFeedback(.feature) }
     @objc private func reportProblem() { app.showFeedback(.problem) }

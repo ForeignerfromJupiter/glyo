@@ -8,7 +8,7 @@ import GlyoModel
 ///
 /// Steps: `wait SECONDS`, `open` (over the pointer), `to SLOT RADIUS SECONDS` (glide to that bubble; radius 1 is the
 /// bubble itself, 0 the middle), `pick` (let go), `quit`. `-GlyoDemoApps` lists the app paths in the ring, split by `:`.
-/// For the settings window (with `-GlyoOpenSettings <Page>`): `window X Y` puts its top-left corner there, then
+/// For the settings window (with `-GlyoOldSettings YES -GlyoOpenSettings <Page>`): `window X Y` puts its top-left corner there, then
 /// `at X Y SECONDS` glides to a point in it, `scroll DY SECONDS` scrolls the page (down is positive), `click` presses it, and `drag DX DY SECONDS` drags from there.
 @MainActor
 enum DevDemo {

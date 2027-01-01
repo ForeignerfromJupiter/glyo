@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceKit
 import GlyoModel
 import SwiftUI
@@ -500,3 +501,4 @@ private struct SlotEditor: View {
         store.ring = ring
     }
 }
+#endif

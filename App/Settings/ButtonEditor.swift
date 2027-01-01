@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceKit
 import GlyoModel
 import SwiftUI
@@ -477,3 +478,4 @@ struct SoftSwitch: ToggleStyle {
         .accessibilityAddTraits(.isToggle)
     }
 }
+#endif

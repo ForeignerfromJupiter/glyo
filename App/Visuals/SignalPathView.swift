@@ -1,3 +1,4 @@
+#if DEBUG
 import DeviceKit
 import SwiftUI
 
@@ -119,3 +120,4 @@ extension SignalPathView {
         ]
     }
 }
+#endif
