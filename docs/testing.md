@@ -2,15 +2,17 @@
 
 Each milestone ends with a short checklist that Ashik runs on a real Mac. The next milestone starts only after every box passes.
 
-## How to build and run
+**Trying a new version (from 1.0.1 on)?** Go straight to its own part below, such as [1.0.6](#106). You don't build anything and you don't need Terminal.
 
-From the project folder in Terminal:
+## How the milestones were built and run (M0 to M7)
+
+Not for a new version. `make run` quits the Glyo you use and opens another app, "Glyo Dev", with empty settings and its own permissions. From the project folder in Terminal:
 
 ```bash
 make run
 ```
 
-This builds Glyo, signs it with your Apple Development certificate (team HVFYWZDVQH) and opens `build/Glyo.app`. Always launch this copy: every build is signed the same way, so macOS keeps your permissions.
+This builds Glyo, signs it with your Apple Development certificate (team HVFYWZDVQH) and opens `build/Glyo.app`.
 
 Developer checks (Claude runs these before handing over a milestone): `make test` and `make verify-signing`.
 
@@ -432,16 +434,38 @@ A bug-fix version. About 10 minutes with the MX Master 3S. The automatic checks 
 
 ## 1.0.6
 
-A new window and a new menu. About 15 minutes, with the MX Master 3S and the G304. The most important things come first, so stop whenever you like. Nobody has seen any of this with a real mouse, a real pointer or a screen that's awake. So say what feels wrong too, not only what's broken.
+A new window and a new menu. About 20 minutes, with the MX Master 3S and the G304. The most important things come first, so stop whenever you like. Nobody has seen any of this with a real mouse, a real pointer or a screen that's awake. So say what feels wrong too, not only what's broken.
 
-**1. Nothing of yours is lost (2 minutes)**
+**1. Get this build (5 minutes)**
 
-- [ ] After the update, before you change anything: both mice scroll and every button does its job, as before.
+You get a file called `Glyo-1.0.6.dmg`. It's the real app, signed by you and checked by Apple, only not published: nobody else has it.
+
+First keep a copy of everything, so you can always go back:
+
+- [ ] Glyo in the menu bar → **Quit Glyo**. The icon is gone.
+- [ ] In Finder: **Go** → **Go to Folder…**, type `~/Library/Application Support` and press Return. Hold ⌥ and drag the folder **Glyo** to your desktop, so you get a copy. Call it "Glyo settings 1.0.5".
+
+Then the new one:
+
+- [ ] Open `Glyo-1.0.6.dmg` and drag Glyo onto **Applications**. Finder asks about the one that's there: **Replace**.
+- [ ] Open Glyo from Applications. It doesn't ask for permissions, and your settings are there.
+- [ ] Menu bar → Glyo → **Settings…**, then the gear at the top right: it says you have 1.0.6.
+
+Something is wrong? **Back to 1.0.5:**
+
+1. Quit Glyo from its menu. That also gives you back the Mac's own arrow, and your mouse its own buttons.
+2. Get `Glyo-1.0.5.dmg` from https://github.com/foreignerfromjupiter/glyo/releases/tag/v1.0.5, open it, drag Glyo onto **Applications** → **Replace**.
+3. In `~/Library/Application Support`, put the folder **Glyo** in the Trash. Copy "Glyo settings 1.0.5" there and call it **Glyo** again.
+4. Open Glyo. What you changed in 1.0.6 is gone, and the rest is as it was.
+
+**2. Nothing of yours is lost (2 minutes)**
+
+- [ ] Before you change anything: both mice scroll and every button does its job, as before.
 - [ ] Hold Back: your own ring opens, with your apps in it.
 - [ ] Glyo doesn't open a window by itself. Your mice aren't new, and the permissions are still there.
 - [ ] Menu bar → Glyo → **Settings…** opens the new window on your MX. Close it with Esc. Open Glyo from Applications: the window comes back.
 
-**2. The window (3 minutes)**
+**3. The window (3 minutes)**
 
 - [ ] Click the wheel on the picture. The picture moves in smoothly and the page is there at once. **Whole mouse** goes back.
 - [ ] Press Forward, Back and the thumb button on the real mouse, with the pointer over the window: each one opens its page, and its job stays off. Move the pointer off the window: the job works again.
@@ -449,7 +473,7 @@ A new window and a new menu. About 15 minutes, with the MX Master 3S and the G30
 - [ ] On Wheel, pull **Speed** while you scroll in the box under it. You feel it right away. Press **Undo**: it's as it was.
 - [ ] Give a button another job, try it in another app, then Undo.
 
-**3. Your real mice (3 minutes)**
+**4. Your real mice (3 minutes)**
 
 - [ ] Pointer → **Sensor speed**: pull it, the pointer gets faster. Undo: back to the speed you had.
 - [ ] More about the wheel → "clicks, and spins free on a flick": pick another way, and feel the wheel change. Undo.
@@ -457,14 +481,14 @@ A new window and a new menu. About 15 minutes, with the MX Master 3S and the G30
 - [ ] Click the G304 at the top: its own picture and its own buttons.
 - [ ] At the bottom pick **Only the G304** and change its wheel. The MX stays as it was.
 
-**4. The ring (1 minute)**
+**5. The ring (1 minute)**
 
 - [ ] The ring → **Try It**, then the ring with its button, in the middle of the screen and close to an edge. Near an edge it moves in, and nothing covers the bubbles.
 - [ ] Move over the bubbles: each name shows in the middle, and the middle says Cancel again when you're back in it. Flick, rest on an app and let go in the middle: all as before.
 - [ ] Rest on an app in the middle of the screen and close to the right edge: the name of each window is easy to read.
 - [ ] Drag a bubble onto another on the ring's page: they swap. Undo.
 
-**5. The menu (2 minutes)**
+**6. The menu (2 minutes)**
 
 - [ ] Click Glyo in the menu bar: both mice with their battery. Click the G304: it turns grey and scrolls like a plain mouse, and the MX still glides. Click again: it's back.
 - [ ] Turn the G304 off in the menu, then switch the MX off and use the G304: after about 6 seconds Glyo works on it. Switch the MX on: the G304 is off again.
@@ -472,14 +496,14 @@ A new window and a new menu. About 15 minutes, with the MX Master 3S and the G30
 - [ ] Pause → 15 minutes: the icon goes dim and shows the minutes. **Resume now** ends it. ⌃⌥⌘G pauses right away, and again brings it back.
 - [ ] **Turn off, only in** the app you're in: Glyo stops there and works everywhere else. Turn it back on.
 
-**6. How the pointer looks (2 minutes)**
+**7. How the pointer looks (2 minutes)**
 
 - [ ] Pointer → **How it looks** → pick Ink, then Glass. The arrow changes at once, and so do the hand over a link and the line in text. Shake the mouse: the Mac's big arrow still comes.
 - [ ] Turn on **Thread**, **Clicks** and **Scroll**, and use them for a minute. Thread needs a bit more of the processor than we wanted (about 4%): does it feel heavy?
 - [ ] Turn on **Spotlight**: everything else goes dark on both screens. Esc ends it.
 - [ ] **Back to Normal**: the Mac's own arrow. Then pick one again and quit Glyo from its menu: the Mac's own arrow is back. Open Glyo: yours is back.
 
-**7. With the keyboard (1 minute)**
+**8. With the keyboard (1 minute)**
 
 - [ ] In the window: Cmd-F, type "too fast", Return. You land on the right page. Esc goes to the whole mouse, Esc again closes the window.
 - [ ] Cmd-W closes the window, Cmd-M puts it in the Dock. In a field, Cmd-C and Cmd-V work.
@@ -492,7 +516,7 @@ A new window and a new menu. About 15 minutes, with the MX Master 3S and the G30
 - [ ] After **Done** the top right says "… is set up". In **Check this mouse**, each side button you press says under it what the mouse really sends.
 - [ ] A mouse Glyo has never met, if you can borrow one: the window opens with its setup, once. Close it: it doesn't come back by itself. "Set Up" in the menu still opens it.
 - [ ] System Settings → Privacy & Security → Accessibility: turn Glyo off and on. The window says it needs permission, and notices by itself when it's back.
-- [ ] Settings of its own for an app: **Works in** → plus → an app. Change something there, then **Turn Glyo Off Here**, then forget it.
+- [ ] Settings of its own for an app: **Works in** → plus → an app. Change something there, then **Turn Glyo Off Here**. Then forget it: click the three dots beside that button → **Forget …’s Changes…**.
 - [ ] The gear → **Save what's different per app to a file…**, then load it again. It says first what it replaces.
 - [ ] VoiceOver (⌘F5): go through the whole mouse and the Wheel page, and change Speed with the arrow keys. Every name makes sense.
 - [ ] System Settings → Keyboard → **Keyboard navigation** on: Tab reaches every button, and a line shows where you are. (With it off, macOS only lets Tab go to fields.)

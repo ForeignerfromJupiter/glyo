@@ -33,6 +33,12 @@ These involve your Apple ID, passwords and keys, so only you do them. Nobody els
    Leave out `APPCAST` for the very first release. The script stops at the first problem and says which step failed. A dry run that needs no certificates is `make release-dry`.
 4. Install `build/release/Glyo-<version>.dmg` on your Mac and check that it opens with no warning.
 
+### A test build first
+
+Steps 1 to 4 are also how Ashik gets a build to try before it's out: they publish nothing. The version has to be raised first, or the DMG calls itself the version that's already out. Ashik follows part 1 of that version's checklist in `docs/testing.md` (a copy of the settings first, then the DMG over the installed Glyo; same Developer ID and bundle ID, so settings and permissions stay).
+
+Then publish **that same file**. If anything changes after the test, raise `CURRENT_PROJECT_VERSION` again before building: Sparkle only offers a higher number, so Ashik's Mac would stay on the test build.
+
 ## Publishing (by hand)
 
 1. Tag the commit: `git tag v<version>` and push the tag.
