@@ -43,9 +43,11 @@ struct PlacesRow: View {
         if model.scope.isEvery || model.scope.kind == .device {
             opens(.whichMice, label: model.whichMice) {
                 Image(systemName: "computermouse").font(.system(size: 12, weight: .medium)).foregroundStyle(theme.text)
-                Text(model.whichMice).font(.window13Bold).foregroundStyle(theme.text).lineLimit(1)
+                // A name can have 60 letters.
+                Text(model.whichMice).font(.window13Bold).foregroundStyle(theme.text).lineLimit(1).truncationMode(.middle).frame(maxWidth: 230).fixedSize()
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.softText)
             }
+            .help(model.scope.kind == .device ? model.whichMice : "")
         } else {
             // One app and one mouse at once isn't possible, so with an app picked this is only said.
             Text(model.allMice).font(.window13).foregroundStyle(theme.softText)

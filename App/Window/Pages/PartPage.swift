@@ -38,7 +38,7 @@ struct PartPage: View {
         switch part.kind {
         case .sideButtons: "Press one on your mouse and it’s picked here, so you don’t have to count."
         case .otherButtons: "Buttons of this mouse that the drawing doesn’t show."
-        default: part.isLocked ? "This button works inside the mouse, so Glyo can’t change it." : nil
+        default: part.isLocked ? "Glyo can’t change this button." : nil
         }
     }
 
@@ -50,8 +50,10 @@ struct PartPage: View {
 
     private var lines: some View {
         let summary = model.summary(part)
+        // On the whole mouse it's one sentence on two lines. Here the line under the title says the second half.
+        let all = part.isLocked ? [.came("It works inside the mouse")] : summary.lines
         return WindowBox {
-            ForEach(Array(summary.lines.enumerated()), id: \.offset) { i, line in
+            ForEach(Array(all.enumerated()), id: \.offset) { i, line in
                 if i > 0 { WindowHair(inset: 62) }
                 JobRow(how: nil, what: line.text, picture: PartSummary([line], picture: summary.picture))
             }
