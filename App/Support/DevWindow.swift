@@ -102,6 +102,7 @@ enum DevWindow {
             }
             delay = 0.5
         case "minimise": window?.miniaturize(nil); delay = 0.8
+        case "close" where OldWindows.isAsked: NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.closable) }.forEach { $0.close() }; delay = 0.3
         case "close": window?.performClose(nil); window?.close(); delay = 0.3
         case "front": controller.show(); delay = 0.8
         case "click": click([.mouseMoved, .leftMouseDown, .leftMouseUp], at: point())
