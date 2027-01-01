@@ -487,6 +487,7 @@ A new window and a new menu. About 15 minutes, with the MX Master 3S and the G30
 - [ ] Look at the window in dark and in light, and with Reduce Motion on.
 - [ ] Wheel → **Try on a page** → Compare A and B: scroll both and keep one. Undo.
 - [ ] Click a mouse's name → **Set up its buttons again**: press each button once, until **Done**. Everything you had set is still there.
+- [ ] After **Done** the top right says "… is set up". In **Check this mouse**, each side button you press says under it what the mouse really sends.
 - [ ] A mouse Glyo has never met, if you can borrow one: the window opens with its setup, once. Close it: it doesn't come back by itself. "Set Up" in the menu still opens it.
 - [ ] System Settings → Privacy & Security → Accessibility: turn Glyo off and on. The window says it needs permission, and notices by itself when it's back.
 - [ ] Settings of its own for an app: **Works in** → plus → an app. Change something there, then **Turn Glyo Off Here**, then forget it.

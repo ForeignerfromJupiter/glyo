@@ -176,14 +176,16 @@ Whenever something fades or moves, about 110 MB more are in use for one to two s
 | | Export… | Check this mouse → Numbers → Save What You Taught Glyo to a File… |
 | Permissions | Two permissions, allow, show in Finder | In place of the whole mouse |
 
-**Without a place** (for Ashik to decide; nothing was dropped in silence)
+**The last six, which had no place at first** (Jan 1, 2027)
 
-1. The **maker's name** of a mouse you teach. Setup only asks for its name; the maker stays what the mouse says.
-2. What each learned button **really sends** ("Back: button 4"). Numbers lists the parts, not their signals.
-3. **Best guess** on the shape Glyo thinks is yours. It's picked already, but nothing says why.
-4. **In use now** beside the app whose settings apply at this moment.
-5. Permissions: **"click + under the list, or drag Glyo into it"**. "Show Glyo in Finder" is there, what to do with it isn't said.
-6. The short message "… is set up" after setup. Now you land on the whole mouse with its jobs.
+1. The **maker's name** of a mouse you teach: beside its name, in the list under its name at the top, and in setup beside "Its name". Kept in the settings (`DeviceScrollSettings.maker`), so Undo works; it's in the file you save too. Setup writes it in the mouse's own file.
+2. What each learned button **really sends**: Check this mouse, the second line of that button ("The mouse sends button 4"). Only for mice you taught Glyo.
+3. **Best guess**: under the name of that shape, in "Which looks most like yours?".
+4. **In use now**: beside the app in the bottom row and in its list; a dot where only the icon fits. It's the app in front, as in old Settings, so while Glyo's own window has the keyboard no app has it.
+5. Permissions: **"Click + in that list, or drag Glyo into it."** under "Glyo not in the list?".
+6. **"… is set up"** at the top right for 4 seconds after Done, and read out by VoiceOver.
+
+Setting up a mouse you taught again keeps its file, also with another name. Before, a second file stayed beside the first and the old one could win.
 
 "Turn Glyo Off Here" with one mouse picked stays as it is: that's in the menu.
 
