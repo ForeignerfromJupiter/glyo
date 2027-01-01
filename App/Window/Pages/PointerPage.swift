@@ -82,8 +82,8 @@ struct PointerPage: View {
         return WindowBox {
             // Works when it's let go, so the pointer doesn't change speed under the hand that drags it.
             WindowSlider(title: "Speed", value: PointerWords.speedText(now), low: "Slower", high: "Faster", position: now / 3, step: 1.0 / 30,
-                         change: { speed = ($0 * 30).rounded() / 10 }, ended: {
-                             if let speed { model.make(model.pointerWords.settingSpeed(speed)) }
+                         change: { speed = ($0 * 30).rounded() / 10 }, ended: { isStep in
+                             if let speed { model.make(model.pointerWords.settingSpeed(speed), stepOf: isStep ? .pointer : nil) }
                              speed = nil
                          })
                          .padding(13)
@@ -105,9 +105,9 @@ struct PointerPage: View {
         return WindowBox {
             VStack(alignment: .leading, spacing: 10) {
                 WindowSlider(title: words.sensorTitle, value: "\(now) DPI", low: "Slower", high: "Faster", position: words.sensorPosition(of: now), step: 1 / steps,
-                             change: { sensor = model.pointerWords.sensorSpeed(at: $0) }, ended: {
+                             change: { sensor = model.pointerWords.sensorSpeed(at: $0) }, ended: { isStep in
                                  guard let sensor else { return }
-                                 model.make(model.pointerWords.settingSensor(sensor))
+                                 model.make(model.pointerWords.settingSensor(sensor), stepOf: isStep ? .sensor : nil)
                                  Task {
                                      // If the mouse doesn't take it, the slider goes back to what the mouse really has.
                                      try? await Task.sleep(for: .seconds(1.5))

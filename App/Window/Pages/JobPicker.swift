@@ -237,6 +237,8 @@ struct WindowField: View {
     @Environment(\.windowTheme) private var theme
     var icon: String?
     let prompt: String
+    /// What it's for, where the prompt is only an example.
+    var label: String?
     @Binding var text: String
     var isTall = false
     var onReturn: () -> Void = {}
@@ -248,6 +250,7 @@ struct WindowField: View {
             TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(theme.softText), axis: isTall ? .vertical : .horizontal)
                 .textFieldStyle(.plain).font(.window13).foregroundStyle(theme.text).focused($focused).onSubmit(onReturn)
                 .lineLimit(isTall ? 7 : 1, reservesSpace: isTall)
+                .accessibilityLabel(label ?? prompt)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, isTall ? 8 : 0)

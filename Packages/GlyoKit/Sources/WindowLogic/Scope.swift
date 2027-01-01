@@ -53,7 +53,8 @@ public struct Scope: Equatable, Sendable {
 
     // MARK: In words
 
-    public var name: String { if case let .mouse(_, name) = target { name } else { profile?.name ?? "" } }
+    /// A mouse may have got a name of your own since it was picked.
+    public var name: String { if case let .mouse(id, name) = target { settings.deviceSettings(for: id).nickname ?? name } else { profile?.name ?? "" } }
 
     /// "in Figma", "on the G304".
     public var inPlace: String {
@@ -94,8 +95,8 @@ public struct Scope: Equatable, Sendable {
     public func owns(_ word: WindowWord, openers: [Int] = []) -> Bool {
         switch word {
         case .fastSpin, .flickEnd, .smallKey, .bigKey, .sidewaysKey: ownsScrolling
-        case .ringWay, .ringButton: openers.first.map(owns(button:)) ?? false
-        case .ringWay2, .ringButton2: openers.dropFirst().first.map(owns(button:)) ?? false
+        case .ringWay, .ringButton: openers.first.map { owns(button: $0, .press) } ?? false
+        case .ringWay2, .ringButton2: openers.dropFirst().first.map { owns(button: $0, .press) } ?? false
         case .ringCount, .ringSize, .ringContext, .groupCount, .ringOwn: ownsRing
         default: false
         }
@@ -104,12 +105,17 @@ public struct Scope: Equatable, Sendable {
     /// Only this can be different here. The rest is plain text while this place is picked.
     public func canChange(_ place: WindowPlace) -> Bool { isEvery || place == .everyApp || (place == .thisMouse && kind == .device) }
 
-    public func owns(button n: Int) -> Bool {
+    /// Anything about this button.
+    public func owns(button n: Int) -> Bool { owns(button: n, .press) || owns(button: n, .together) }
+
+    /// What a button does alone is kept as a whole. What it does together with another one is kept apart from that.
+    public func owns(button n: Int, _ way: ButtonJob.Way) -> Bool {
         guard let own = profile?.overrides else { return false }
-        return own.binding(for: n) != nil || own.chords.map { Self.jobs($0, with: n) != Self.jobs(settings.chords, with: n) } ?? false
+        if way != .together { return own.binding(for: n) != nil }
+        return own.chords.map { Self.jobs($0, with: n) != Self.jobs(settings.chords, with: n) } ?? false
     }
 
-    private static func jobs(_ chords: [ChordBinding], with n: Int) -> Set<ChordBinding> { Set(chords.filter { $0.buttons.contains(n) }) }
+    static func jobs(_ chords: [ChordBinding], with n: Int) -> Set<ChordBinding> { Set(chords.filter { $0.buttons.contains(n) }) }
 
     /// "2 changes", on its button at the bottom.
     public var changes: Int {
@@ -224,6 +230,8 @@ public struct Scope: Equatable, Sendable {
     public struct Note: Equatable, Sendable {
         public var title: String
         public var text: String
+
+        public init(title: String, text: String) { (self.title, self.text) = (title, text) }
     }
 
     public var sameAgainTitle: String { switch kind { case .device: "Same on Every Mouse Again"; case .display: "Same on Every Display Again"; default: "Same as Every App Again" } }
@@ -234,8 +242,23 @@ public struct Scope: Equatable, Sendable {
 
     /// Nil while the button does the same as everywhere.
     public func ownNote(button n: Int, parts: [MousePart]) -> Note? {
-        guard owns(button: n) else { return nil }
-        let rows = ButtonWords(settings: settings, parts: parts).rows(n), press = rows[0], others = rows.dropFirst()
+        let alone = owns(button: n, .press), together = owns(button: n, .together), isShared = !Self.jobs(seen.chords + settings.chords, with: n).isEmpty
+        let same = "the same \(kind == .app ? "as " : "")\(everywhere)"
+        if !alone, !together {
+            // All pairs are one list, so one that differs keeps the rest as they are.
+            guard profile?.overrides.chords != nil, isShared else { return nil }
+            return Note(title: "\(ButtonWords.capital(inPlace)), two buttons together stay as they are",
+                        text: "They do \(same) now. If you change it there, \(keeper) keeps what’s above, because another pair is different there.")
+        }
+        var rows = ButtonWords(settings: settings, parts: parts).rows(n)
+        if !alone {
+            let pairs = rows.filter { $0.way == .together }
+            let does = pairs.isEmpty ? "it has no such job" : "it’s " + pairs.map { "\($0.what) \(Self.small($0.how))" }.joined(separator: ", and ")
+            return Note(title: "\(ButtonWords.capital(inPlace)), what this button does together with another one is its own",
+                        text: "\(everywhereElse) \(does). If you change it there, \(keeper) keeps it. What it does alone is \(same).")
+        }
+        if !together { rows.removeAll { $0.way == .together } }
+        let press = rows[0], others = rows.dropFirst()
         let first = if press.byGlyo {
             press.action == .actionRing || press.action == .logitech(.toggleWheelMode) ? "it \(Self.small(press.what))" : "it’s \(press.what)"
         } else {
@@ -250,6 +273,10 @@ public struct Scope: Equatable, Sendable {
         case 0: ""
         case 1: ", and \(Self.small(others.first!.how)) for \(others.first!.what)"
         default: ", and \(others.count) more jobs"
+        }
+        if !together, isShared {
+            return Note(title: "\(ButtonWords.capital(inPlace)), what this button does alone is its own",
+                        text: "\(everywhereElse) \(first)\(more). If you change it there, \(keeper) keeps it. Together with another button it’s \(same).")
         }
         return own("this whole button", first + more, keeps: "the jobs above")
     }
@@ -267,7 +294,7 @@ public struct Scope: Equatable, Sendable {
 
     /// The same for a thumb that rests on the small wheel.
     public func restingNote(button n: Int) -> Note? {
-        guard owns(button: n) else { return nil }
+        guard owns(button: n, .scroll) else { return nil }
         let layer = settings.binding(for: n).wheelLayer
         return own("resting on it", layer.map { "it \(Self.small(PartSummary.turning($0)))" } ?? "it has no job", keeps: "the job above")
     }
@@ -299,25 +326,48 @@ public struct PlaceRow: Equatable, Sendable {
 }
 
 extension PartSummary {
-    /// What a part does in this place. Filled means it's different there; hollow is the same as everywhere.
+    /// What this mouse does with a part in this place. Filled means it's different there; hollow is the same as everywhere.
     public static func make(_ part: MousePart, in scope: Scope, deviceID: String, glyoOn: Bool) -> PartSummary {
-        var result = make(part, settings: scope.seen, deviceID: deviceID, glyoOn: glyoOn && !scope.isOff)
+        let real = scope.real(on: deviceID), isOn = glyoOn && !scope.isOff(on: deviceID)
+        var result = make(part, settings: real, deviceID: deviceID, glyoOn: isOn)
         guard let kind = scope.kind else { return result }
-        func ownsAny() -> Bool { part.buttons.contains { $0.number.map(scope.owns(button:)) ?? false } }
-        func mark(_ own: (Int, Line) -> Bool) {
-            result.lines = result.lines.enumerated().map { Line($1.text, byGlyo: glyoOn && !scope.isOff && own($0, $1)) }
+        func owns(_ thing: Scope.Thing, _ way: ButtonJob.Way? = nil) -> Bool {
+            let own = switch thing {
+            case .scrolling: scope.ownsScrolling
+            case .thumbWheel: scope.ownsThumbWheel
+            case .ring: scope.ownsRing
+            case let .button(n): way.map { scope.owns(button: n, $0) } ?? scope.owns(button: n)
+            }
+            // What the mouse keeps for itself isn't this place's work.
+            return own && !scope.isKept(thing, by: deviceID)
         }
+        func ownsAny() -> Bool { part.buttons.contains { $0.number.map { owns(.button($0)) } ?? false } }
+        func mark(_ own: (Int, Line) -> Bool) {
+            result.lines = result.lines.enumerated().map { Line($1.text, byGlyo: isOn && own($0, $1)) }
+        }
+        /// A line about several jobs is this place's own when one of them is.
+        func jobs(_ n: Int, without press: Bool) -> Bool {
+            let others = ButtonJobs.make(n, settings: real).filter { !press || $0.way != .press }
+            return others.contains { owns(.button(n), $0.way) }
+        }
+        let number = part.buttons.first?.number
         switch part.kind {
-        case .wheel: mark { i, line in i == 0 ? scope.ownsScrolling : line.text != "The opposite way" && ownsAny() }
-        case .thumbWheel: mark { i, line in i == 0 ? scope.ownsThumbWheel : line.text.hasPrefix("Thumb on it") && ownsAny() }
+        case .wheel: mark { i, line in i == 0 ? owns(.scrolling) : line.text != "The opposite way" && number.map { jobs($0, without: false) } ?? false }
+        case .thumbWheel: mark { i, line in i == 0 ? owns(.thumbWheel) : line.text.hasPrefix("Thumb on it") && number.map { owns(.button($0), .scroll) } ?? false }
         case .pointer:
             // Always one mouse's own, so there it's as it is.
             guard kind != .device else { break }
             mark { _, _ in false }
             result.lines = [result.lines[0], .came("Can’t be different per \(scope.per)")]
+        case .sideButtons, .otherButtons: mark { _, _ in ownsAny() }
         default:
-            guard !part.isLocked else { break }
-            mark { _, _ in ownsAny() }
+            guard let number else { break }
+            mark { i, _ in i == 0 ? owns(.button(number), .press) : jobs(number, without: true) }
+            if result.lines.count == 1, !result.isFilled, isOn, owns(.button(number), .together),
+               let other = Scope.jobs(scope.settings.chords, with: number).first?.buttons.first(where: { $0 != number }) {
+                // The difference is a job that isn't there.
+                result.lines.append(.glyo("Nothing with \(ButtonJobs.buttonName(other))"))
+            }
             if part.kind == .behindWheel, kind != .device, result.lines.count == 1, !ownsAny(), result.lines[0].text == natural(.behindWheel) {
                 result.lines.append(.came("Can’t be different per \(scope.per)"))
             }
@@ -327,11 +377,12 @@ extension PartSummary {
 }
 
 extension RingSummary {
-    public static func make(in scope: Scope, parts: [MousePart], glyoOn: Bool) -> PartSummary {
-        var result = make(settings: scope.seen, parts: parts, glyoOn: glyoOn && !scope.isOff)
+    public static func make(in scope: Scope, parts: [MousePart], deviceID: String, glyoOn: Bool) -> PartSummary {
+        let isOn = glyoOn && !scope.isOff(on: deviceID)
+        var result = make(settings: scope.real(on: deviceID), parts: parts, glyoOn: isOn)
         guard !scope.isEvery else { return result }
         let opens = result.lines[1].text == "No button opens it" ? "No button opens it here" : result.lines[1].text
-        result.lines = [.init(result.lines[0].text, byGlyo: glyoOn && !scope.isOff && scope.ownsRing), .came(opens)]
+        result.lines = [.init(result.lines[0].text, byGlyo: isOn && scope.ownsRing && !scope.isKept(.ring, by: deviceID)), .came(opens)]
         return result
     }
 }

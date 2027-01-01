@@ -38,13 +38,39 @@ struct PlaceIcon: View {
 
 /// Glyo keeps a whole button, or all of scrolling, apart for an app. This says so, and how to undo it.
 struct OwnNote: View {
-    @Environment(\.windowTheme) private var theme
     @Environment(WindowModel.self) private var model
     let note: Scope.Note
     let thing: Scope.Thing
     var name: String?
     /// One line, where the page is nearly full.
     var isShort = false
+
+    var body: some View {
+        // Some things are kept by being in a list with something else. Then there's nothing to put back here.
+        let again = model.scope.sameAgain(thing, button: name)
+        NoteTile(note: note, isShort: isShort, icon: "arrow.uturn.backward", title: again == nil ? nil : model.scope.sameAgainTitle) { model.make(again) }
+    }
+}
+
+/// The mouse in the picture has settings of its own, so what this page shows and changes isn't what it does.
+struct KeptNote: View {
+    @Environment(WindowModel.self) private var model
+    let note: Scope.Note
+    var isShort = false
+
+    var body: some View {
+        NoteTile(note: note, isShort: isShort, icon: nil, title: "Only the \(model.mouseName)", action: model.pickOnlyThisMouse)
+    }
+}
+
+/// Grey, with the way on.
+private struct NoteTile: View {
+    @Environment(\.windowTheme) private var theme
+    let note: Scope.Note
+    let isShort: Bool
+    let icon: String?
+    let title: String?
+    let action: () -> Void
 
     var body: some View {
         let layout = isShort ? AnyLayout(HStackLayout(spacing: 9)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 9))
@@ -55,14 +81,16 @@ struct OwnNote: View {
             }
             .help(isShort ? note.text : "")
             if isShort { Spacer(minLength: 0) }
-            Button { model.make(model.scope.sameAgain(thing, button: name)) } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.uturn.backward").font(.system(size: 11, weight: .semibold))
-                    Text(model.scope.sameAgainTitle).font(.system(size: 13, weight: .medium))
+            if let title {
+                Button(action: action) {
+                    HStack(spacing: 6) {
+                        if let icon { Image(systemName: icon).font(.system(size: 11, weight: .semibold)) }
+                        Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    }
+                    .foregroundStyle(theme.text).padding(.horizontal, 12).frame(height: 28)
                 }
-                .foregroundStyle(theme.text).padding(.horizontal, 12).frame(height: 28)
+                .buttonStyle(Pressable(.tile))
             }
-            .buttonStyle(Pressable(.tile))
         }
         .padding(.horizontal, 13)
         .padding(.vertical, isShort ? 7 : 13)

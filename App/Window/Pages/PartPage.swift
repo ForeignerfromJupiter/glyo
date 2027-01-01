@@ -11,7 +11,7 @@ struct PartPage: View {
     var body: some View {
         PageColumn(title: part.name, detail: detail) {
             switch part.kind {
-            case .sideButtons: SideButtonGrid(part: part)
+            case .sideButtons: SideButtonGrid(part: part); keptNote
             case .otherButtons:
                 WindowBox {
                     ForEach(Array(part.buttons.enumerated()), id: \.offset) { i, button in
@@ -19,8 +19,18 @@ struct PartPage: View {
                         if let n = button.number { otherButton(button.name, n) }
                     }
                 }
+                keptNote
             default: lines
             }
+        }
+    }
+
+    /// One line for all of them. The page of a button says it again.
+    @ViewBuilder
+    private var keptNote: some View {
+        let notes = part.buttons.compactMap { button in button.number.flatMap { model.mouseNote(.button($0), button: part.kind == .sideButtons ? "button \(button.spot.dropFirst(4))" : button.name) } }
+        if let first = notes.first {
+            KeptNote(note: notes.count == 1 ? first : .init(title: "The \(model.mouseName) has its own jobs for \(notes.count) of these buttons", text: first.text))
         }
     }
 

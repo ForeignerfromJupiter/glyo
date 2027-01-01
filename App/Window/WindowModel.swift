@@ -13,7 +13,7 @@ import WindowLogic
 @Observable
 final class WindowModel {
     /// Why Glyo does nothing right now, if it doesn't.
-    enum Out: Equatable { case paused, permission, steppedAside, safeMode, off, offHere }
+    enum Out: Equatable { case paused, permission, steppedAside, safeMode, off, offHere, offAlone }
 
     /// The pages of a part, by what's on them. `parent(of:)` says where the way back goes.
     enum Page: Hashable {
@@ -242,6 +242,8 @@ final class WindowModel {
     }
 
     var out: Out? {
+        // The check is about the mouse, in every app.
+        let place = page == .check ? Scope(store.settings, .every) : scope
         switch runtime.status {
         case .active: break
         case .paused(.safeMode): return .safeMode
@@ -250,7 +252,7 @@ final class WindowModel {
         case .unstable: return .steppedAside
         }
         guard let device else { return nil }
-        return MouseSwitch(devices: devices, store: store).offNow.contains(device.id) ? .off : scope.isOff ? .offHere : nil
+        return MouseSwitch(devices: devices, store: store).offNow.contains(device.id) ? .off : place.isOff ? .offHere : place.isOff(on: device.id) ? .offAlone : nil
     }
 
     var outText: String? {
@@ -260,7 +262,7 @@ final class WindowModel {
         case .permission: "Glyo needs permission, so buttons and scrolling work as they came"
         case .steppedAside: "Glyo stepped aside, so buttons and scrolling work as they came"
         case .safeMode: "Glyo is in safe mode, so buttons and scrolling work as they came"
-        case .off: "Glyo is off for this mouse, so it works as it came"
+        case .off, .offAlone: "Glyo is off for this mouse, so it works as it came"
         case .offHere: "Glyo is off \(scope.inPlace), so buttons and scrolling work as they came"
         }
     }
@@ -413,7 +415,8 @@ final class WindowModel {
     func noticed(_ text: String) { checkFeed.say(text, at: Date()) }
 
     private func check(_ button: Int) {
-        let row = button > 1 ? buttonWords.rows(button).first : nil
+        // What it does in every app, whichever one is picked.
+        let row = button > 1 ? ButtonWords(settings: everywhere, parts: geometry?.parts ?? []).rows(button).first : nil
         let does = row.map { $0.what == "Nothing" ? "does nothing" : $0.byGlyo && $0.action != .actionRing ? $0.what : $0.what.prefix(1).lowercased() + $0.what.dropFirst() }
         checkFeed.press(button, does: does, at: Date())
         if let part = MouseParts.part(forButton: button, in: geometry?.parts ?? [])?.kind { if checkedPart == part { pulses += 1 } else { checkedPart = part } }
@@ -480,28 +483,38 @@ final class WindowModel {
         pickedDevice = id
         guard isNew else { return }
         showsMouse()
-        // Stays on the same part if this mouse has it.
-        if let zoomed, geometry?.part(zoomed) == nil { withPage { self.zoomed = nil; set(.part) } }
-        // A page for one button only makes sense on the mouse that has it. The ring is the same for all of them.
-        if page == .search { foundPart = findings.first.flatMap(part(of:)) } else if page != .wheelMore || open != .wheel, !page.isRing { set(.part) }
-        pickedButton = nil
         offerSetup()
     }
 
-    /// What's only for one mouse stays with that mouse, and a list that was open was about the one before.
+    /// Another mouse stands there, picked by hand or because the one before was unplugged. What's only for one mouse stays
+    /// with that mouse, and a list or a job that was being picked was about the one before.
     func showsMouse() {
         guard shownDevice != device?.id else { return }
+        let isFirst = shownDevice == nil
         shownDevice = device?.id
         closeList()
         edits.shows(mouse: shownDevice)
+        if let setup, setup.device.id != shownDevice { endSetup(decline: false) }
+        // Stays on the same part if this mouse has it.
+        if let zoomed, geometry?.part(zoomed) == nil { withPage { self.zoomed = nil; set(.part) } }
+        guard !isFirst else { return }
+        // A page for one button only makes sense on the mouse that has it. The ring is the same for all of them.
+        if page == .search { foundPart = findings.first.flatMap(part(of:)) } else if page != .wheelMore || open != .wheel, !page.isRing { set(.part) }
+        pickedButton = nil
     }
 
-    /// The mouse that was shown is gone: another one stands there, and it may not have this part.
     func devicesChanged() {
         showsMouse()
-        if let setup, setup.device.id != device?.id { endSetup(decline: false) }
+        // Learned again: it may have other parts now.
         if let zoomed, geometry?.part(zoomed) == nil { goHome() }
         offerSetup()
+    }
+
+    /// The mouse went away between the last picture and this click, which was about that one.
+    private func mouseIsGone() -> Bool {
+        guard shownDevice != nil, shownDevice != device?.id else { return false }
+        devicesChanged()
+        return true
     }
 
     private func withPage(_ change: () -> Void) {
@@ -550,6 +563,19 @@ final class WindowModel {
     var scope: Scope { Scope(store.settings, target) }
     /// The settings as they are in the place that's picked.
     var seen: GlyoSettings { scope.seen }
+    /// What the mouse in the picture does there. It can have settings of its own, and those win.
+    var real: GlyoSettings { scope.real(on: device?.id ?? "") }
+    var everywhere: GlyoSettings { Scope(store.settings, .every).real(on: device?.id ?? "") }
+
+    /// Said where what you see and change isn't what this mouse does.
+    func mouseNote(_ thing: Scope.Thing, button name: String? = nil) -> Scope.Note? {
+        device.flatMap { scope.mouseNote(thing, by: $0.id, named: mouseName, button: name) }
+    }
+
+    /// The numbers beside the whole mouse.
+    func isReallyLit(button n: Int) -> Bool {
+        out == nil && (scope.isEvery ? !ButtonJobs.make(n, settings: real).isEmpty : scope.owns(button: n) && !scope.isKept(.button(n), by: device?.id ?? ""))
+    }
 
     func pick(_ to: Scope.Target) {
         closeList()
@@ -755,11 +781,16 @@ final class WindowModel {
     var visibleChange: SettingChange? { change.flatMap { $0.canUndo(in: store.settings) ? $0 : nil } }
 
     /// - Parameter word: the word it belongs to, so the bottom line says where it works.
-    func make(_ new: SettingChange?, on word: WindowWord? = nil) {
-        guard let new else { return }
+    /// - Parameter handle: it's one step of a slider, by an arrow key or VoiceOver. Quick ones are one change.
+    func make(_ new: SettingChange?, on word: WindowWord? = nil, stepOf handle: Edits.Handle? = nil) {
+        guard let new, !mouseIsGone() else { return }
         putBackTask?.cancel()
         withAnimation(.timingCurve(0.22, 0.8, 0.3, 1, duration: 0.2)) {
-            edit { $0.make(new, in: &$1) }
+            edit {
+                guard let handle else { return $0.make(new, in: &$1) }
+                $0.drag(new, of: handle, at: Self.now, in: &$1)
+                $0.rest(at: Self.now)
+            }
             justPutBack = false
             changedWord = word
             ringNote = nil
@@ -768,18 +799,28 @@ final class WindowModel {
 
     /// A slider or a name on its way. Everything from the first step on is one change.
     func drag(_ new: SettingChange?, of handle: Edits.Handle) {
-        guard let new else { return }
+        guard let new, !mouseIsGone() else { return }
         putBackTask?.cancel()
         justPutBack = false
-        edit { $0.drag(new, of: handle, in: &$1) }
+        edit { $0.drag(new, of: handle, at: Self.now, in: &$1) }
         changedWord = nil
     }
 
-    func endDrag() { edits.endDrag() }
+    /// - Parameter isStep: by an arrow key or VoiceOver, so another one may follow.
+    func endDrag(isStep: Bool = false) { if isStep { edits.rest(at: Self.now) } else { edits.endDrag() } }
+
+    private static var now: Double { ProcessInfo.processInfo.systemUptime }
+
+    /// Undo goes with the window. What was changed stays.
+    func forgetChange() {
+        edits.forget()
+        putBackTask?.cancel()
+        justPutBack = false
+        changedWord = nil
+    }
 
     /// On copies, because the app reads this model again the moment the settings change.
     private func edit(_ work: (inout Edits, inout GlyoSettings) -> Void) {
-        showsMouse()
         var new = edits, settings = store.settings
         work(&new, &settings)
         store.settings = settings
@@ -793,6 +834,7 @@ final class WindowModel {
             edit { $0.undo(in: &$1) }
             justPutBack = true
         }
+        if trial?.undone(change) == true { store.tryGlide(trial?.feeling, in: .window) }
         // After the settings, so the mouse ends with its own old values.
         let besideAnotherApp = runtime.logiOptionsRunning
         if let id = change.deviceID, !app.mayWriteToMouse() {

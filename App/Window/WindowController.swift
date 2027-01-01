@@ -84,7 +84,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         model.closeList()
-        model.endDrag()
+        model.forgetChange()
         model.endSetup(decline: false)
         model.endTrial()
         looks(false)

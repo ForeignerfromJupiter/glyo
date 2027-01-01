@@ -184,7 +184,7 @@ extension WindowModel {
         case .permission: "Glyo needs permission"
         case .steppedAside: "Glyo stepped aside"
         case .safeMode: "Glyo is in safe mode"
-        case .off: "Glyo is off for this mouse"
+        case .off, .offAlone: "Glyo is off for this mouse"
         case .offHere: "Glyo is off \(scope.inPlace)"
         }
     }
@@ -193,7 +193,7 @@ extension WindowModel {
         guard let device else { return [] }
         let numbers = Set(geometry?.parts.flatMap(\.buttons).compactMap(\.number) ?? [])
         return MouseKnowledge.sentences(device, state: devices.logitech[device.id], isSmooth: store.deviceSettings(device.id).smoothScrolling,
-                                        buttonsWithJobs: numbers.count { !ButtonJobs.make($0, settings: store.settings).isEmpty }, outage: outage)
+                                        buttonsWithJobs: numbers.count { !ButtonJobs.make($0, settings: everywhere).isEmpty }, outage: outage)
     }
 
     var wheelSpinsFree: Bool? { device.flatMap { devices.logitech[$0.id]?.wheel?.freeSpinning } }

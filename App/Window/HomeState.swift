@@ -1,3 +1,4 @@
+import AppKit
 import GlyoModel
 import Profiles
 import SwiftUI
@@ -37,7 +38,7 @@ struct HomeState: View {
             StatePanel(icon: "computermouse", title: "Glyo is off for this mouse", text: "You turned it off in the menu bar. It works like any normal mouse now. Your buttons and scrolling are kept.") {
                 PushButton(title: "Turn Back On", isMain: true, height: 36, action: model.turnMouseOn)
             }
-        case .paused, .offHere: EmptyView()
+        case .paused, .offHere, .offAlone: EmptyView()
         }
     }
 
@@ -57,6 +58,35 @@ struct HomeState: View {
         .padding(.horizontal, 14)
         .frame(height: 60)
         .accessibilityElement(children: isAllowed ? .combine : .contain)
+    }
+}
+
+/// The settings file was damaged. Under the names of the mice, until it's read.
+struct UnreadNote: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+    let unread: UnreadSettings
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.circle.fill").font(.system(size: 14)).foregroundStyle(theme.text).accessibilityHidden(true)
+            Text(unread.text).font(.window13).foregroundStyle(theme.text).fixedSize()
+            if let copy = unread.copy {
+                button("Show the Copy") { NSWorkspace.shared.activateFileViewerSelecting([copy]) }
+            }
+            button("OK", action: model.store.knowsAboutUnread)
+        }
+        .padding(.leading, 13)
+        .padding(.trailing, 6)
+        .frame(height: 40)
+        .background(windowShape(11).fill(theme.tile))
+        .frame(width: WindowSize.window.width)
+        .offset(y: 60)
+    }
+
+    private func button(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text).padding(.horizontal, 12).frame(height: 28) }
+            .buttonStyle(Pressable(.tile))
     }
 }
 
@@ -85,7 +115,7 @@ struct StatePanel<Content: View>: View {
 extension WindowModel {
     /// What the first screen is about instead of the names. A pause has its own place at the top.
     var homeState: Out? {
-        guard isHome, let out, ![.paused, .offHere].contains(out) else { return nil }
+        guard isHome, let out, ![.paused, .offHere, .offAlone].contains(out) else { return nil }
         return out
     }
 

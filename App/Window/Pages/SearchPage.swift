@@ -46,6 +46,7 @@ struct SearchPage: View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .medium)).foregroundStyle(theme.softText).accessibilityHidden(true)
             TextField("Search", text: text, prompt: Text("What would you like to change?").foregroundStyle(theme.softText))
+                .accessibilityLabel("Search for something to change")
                 .textFieldStyle(.plain).font(.system(size: 16)).foregroundStyle(theme.text).focused($typing)
                 .onSubmit { model.findings.first.flatMap(model.way(to:))?.go() }
             if !text.wrappedValue.isEmpty {
@@ -93,7 +94,11 @@ private struct Answer: View {
                     }
                 }
                 .frame(height: 20)
-                if let missing { said(missing) } else { control }
+                if let missing { said(missing) } else {
+                    control
+                    // Changed here, it wouldn't change this mouse.
+                    if let note = model.note(for: finding) { KeptNote(note: note, isShort: true).padding(.top, 6) }
+                }
             }
             .padding(.horizontal, 13)
             .padding(.vertical, 10)
@@ -183,6 +188,14 @@ extension WindowModel {
         case .speed, .glide: true
         case let .word(word): scope.canChange(word.place)
         case nil: false
+        }
+    }
+
+    func note(for finding: Finding) -> Scope.Note? {
+        switch finding.control {
+        case .speed, .glide: mouseNote(.scrolling)
+        case let .word(word) where word.place == .everyApp: word.page == .wheel ? mouseNote(.scrolling) : word.page == .ring ? mouseNote(.ring) : nil
+        default: nil
         }
     }
 

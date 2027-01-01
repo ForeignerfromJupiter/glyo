@@ -210,9 +210,9 @@ import Testing
 
     @Test func theRingThere() {
         var s = settings()
-        #expect(RingSummary.make(in: figma(s), parts: MouseParts.sample, glyoOn: true).lines.map(\.text) == ["8 shortcuts around the pointer", "Opens with Back"])
+        #expect(RingSummary.make(in: figma(s), parts: MouseParts.sample, deviceID: "mx", glyoOn: true).lines.map(\.text) == ["8 shortcuts around the pointer", "Opens with Back"])
         s.profiles[0].overrides.setBinding(ButtonBinding(button: 3), for: 3)
-        let there = RingSummary.make(in: figma(s), parts: MouseParts.sample, glyoOn: true)
+        let there = RingSummary.make(in: figma(s), parts: MouseParts.sample, deviceID: "mx", glyoOn: true)
         #expect(there.lines.last?.text == "No button opens it here")
         #expect(!there.isFilled)
     }
@@ -234,12 +234,67 @@ import Testing
     @Test func whatItDoesEverywhereElse() throws {
         var s = settings()
         s.profiles[0].overrides.setBinding(ButtonBinding(button: 4, click: .system(.undo)), for: 4)
+        // It's in no pair, or the pair would still follow every app.
+        s.chords = []
+        s.buttons[0].doubleClick = .system(.copy)
         #expect(figma(s).ownNote(button: 4, parts: MouseParts.sample) == .init(title: "In Figma, this whole button is its own",
             text: "In every other app it’s Mission Control, and 2 more jobs. If you change it there, Figma keeps the jobs above."))
         s.buttons = []
         s.chords = []
         #expect(figma(s).ownNote(button: 4, parts: MouseParts.sample)?.text == "In every other app it goes forward. If you change it there, Figma keeps the jobs above.")
         #expect(figma(s).ownNote(button: 3, parts: MouseParts.sample) == nil)
+    }
+
+    // MARK: Two buttons together are kept apart on their own
+
+    /// Only what Press and Hold do is Brave's own. Back and Forward together still follow every app.
+    @Test func aButtonOfItsOwnDoesNotKeepItsPair() throws {
+        var s = settings()
+        let id = s.profiles[0].id
+        s.profiles[0].overrides.setBinding(ButtonBinding(button: 4, click: .system(.copy)), for: 4)
+        func figma() -> Scope { Scope(s, .profile(id)) }
+        #expect(figma().owns(button: 4, .press) && !figma().owns(button: 4, .together))
+        let note = try #require(figma().ownNote(button: 4, parts: []))
+        #expect(note.title == "In Figma, what this button does alone is its own")
+        #expect(note.text == "In every other app it’s Mission Control, and hold for Show desktop. If you change it there, Figma keeps it. Together with another button it’s the same as in every app.")
+        // And it's true.
+        s.chords = [ChordBinding(3, 4, action: .system(.emoji))]
+        #expect(figma().seen.chords == s.chords)
+    }
+
+    @Test func aPairOfItsOwnDoesNotKeepTheButton() throws {
+        var s = settings()
+        s.profiles[0].overrides.chords = [ChordBinding(3, 4, action: .system(.emoji))]
+        let figma = self.figma(s), note = try #require(figma.ownNote(button: 4, parts: []))
+        #expect(!figma.owns(button: 4, .hold) && figma.owns(button: 4, .together))
+        #expect(note.title == "In Figma, what this button does together with another one is its own")
+        #expect(note.text == "In every other app it’s \(ButtonJobs.name(.system(.screenshot))) with Back. If you change it there, Figma keeps it. What it does alone is the same as in every app.")
+        #expect(figma.sameAgain(.button(4)) != nil)
+    }
+
+    /// The pairs are one list. Once one of them is Figma's own, the others stay as they are too.
+    @Test func theOtherPairsStayAsTheyAre() throws {
+        var s = settings()
+        s.chords.append(ChordBinding(5, 6, action: .system(.copy)))
+        s.profiles[0].overrides.chords = [ChordBinding(3, 4, action: .system(.emoji)), ChordBinding(5, 6, action: .system(.copy))]
+        let figma = self.figma(s), note = try #require(figma.ownNote(button: 5, parts: []))
+        #expect(!figma.owns(button: 5, .together))
+        #expect(note.title == "In Figma, two buttons together stay as they are")
+        #expect(figma.sameAgain(.button(5)) == nil)
+    }
+
+    /// A pair that Figma doesn't have is a difference too.
+    @Test func aPairThatIsGoneIsSaid() {
+        var s = settings()
+        s.profiles[0].overrides.chords = []
+        let back = MousePart(kind: .back, spots: ["back"], buttons: [.init(spot: "back", number: 3, name: "Back")])
+        s.buttons = []
+        let summary = PartSummary.make(back, in: figma(s), deviceID: "mx", glyoOn: true)
+        #expect(summary.lines == [.came("Goes back"), .glyo("Nothing with Forward")])
+        // With a job of its own alone, only that one is marked.
+        s.profiles[0].overrides.chords = nil
+        s.profiles[0].overrides.setBinding(ButtonBinding(button: 3, click: .system(.copy)), for: 3)
+        #expect(PartSummary.make(back, in: figma(s), deviceID: "mx", glyoOn: true).lines.map(\.byGlyo) == [true, false])
     }
 }
 

@@ -132,7 +132,8 @@ struct WindowSlider: View {
     var isOn: Bool?
     var toggle: ((Bool) -> Void)?
     let change: (Double) -> Void
-    var ended: () -> Void = {}
+    /// True: it was one step, by an arrow key or VoiceOver.
+    var ended: (Bool) -> Void = { _ in }
     @Environment(WindowModel.self) private var model
     @FocusState private var focused: Bool
     @State private var dragging = false
@@ -174,7 +175,7 @@ struct WindowSlider: View {
                         }
                         change(min(max((drag.location.x - grab) / travel, 0), 1))
                     }
-                    .onEnded { _ in dragging = false; ended() })
+                    .onEnded { _ in dragging = false; ended(false) })
                 .modifier(TakesFirstClick())
                 .animation(reduceMotion || dragging ? nil : .smooth(duration: 0.25), value: position)
             }
@@ -191,7 +192,7 @@ struct WindowSlider: View {
                 }
             }
             .accessibilityRepresentation {
-                Slider(value: Binding(get: { position }, set: { change($0); ended() }), in: 0...1, step: step) { Text(title) }
+                Slider(value: Binding(get: { position }, set: { change($0); ended(true) }), in: 0...1, step: step) { Text(title) }
                     .accessibilityValue(value ?? "\(Int((position * 100).rounded()))%")
             }
             HStack { Text(low); Spacer(); Text(high) }.font(.window12).foregroundStyle(theme.softText).accessibilityHidden(true)
@@ -214,7 +215,7 @@ struct WindowSlider: View {
 
     private func move(_ by: Double) {
         change(min(max(position + by * step, 0), 1))
-        ended()
+        ended(true)
     }
 }
 

@@ -233,7 +233,7 @@ private struct TypedJob: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             PillChoice(choices: Kind.allCases.map(\.rawValue), picked: Kind.allCases.firstIndex(of: kind)) { kind = Kind.allCases[$0] }
-            WindowField(prompt: prompt, text: Binding(get: { texts[kind] ?? "" }, set: { texts[kind] = $0 }), isTall: kind == .script || kind == .command) { use() }
+            WindowField(prompt: prompt, label: label, text: Binding(get: { texts[kind] ?? "" }, set: { texts[kind] = $0 }), isTall: kind == .script || kind == .command) { use() }
             Text(note).font(.window13).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true)
             PushButton(title: "Use It", isMain: true, action: use).disabled(action == nil)
         }
@@ -254,6 +254,15 @@ private struct TypedJob: View {
         case .shortcut: "The name of the shortcut"
         case .script: "The script"
         case .command: "The command"
+        }
+    }
+
+    private var label: String {
+        switch kind {
+        case .site: "Web address"
+        case .shortcut: "Name of the shortcut"
+        case .script: "AppleScript"
+        case .command: "Command"
         }
     }
 

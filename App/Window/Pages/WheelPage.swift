@@ -8,14 +8,16 @@ struct WheelPage: View {
     @Environment(WindowModel.self) private var model
 
     var body: some View {
-        let words = model.words
+        let words = model.words, kept = model.mouseNote(.scrolling)
         PageColumn(title: "Wheel", detail: "How the page moves when you scroll.", gap: 12) {
             if words.isSmooth {
+                if let kept { KeptNote(note: kept) }
                 FeelPicker(words: words)
                 sliders(words)
                 // A flick in this window feels like in every app, so with another one picked there's nothing to feel here.
-                if model.scope.isEvery || model.scope.kind == .device { FlickBox(words: words) }
-                if let note = model.scope.scrollingNote { OwnNote(note: note, thing: .scrolling, isShort: model.scope.kind == .device) }
+                // Nor when this mouse has its own.
+                if kept == nil, model.scope.isEvery || model.scope.kind == .device { FlickBox(words: words) }
+                if kept == nil, let note = model.scope.scrollingNote { OwnNote(note: note, thing: .scrolling, isShort: model.scope.kind == .device) }
             } else {
                 JumpsNote(words: words)
             }
@@ -66,6 +68,7 @@ struct WheelPage: View {
             }
             .buttonStyle(Pressable(isPressed ? .picked : .tile, radius: 11))
             .accessibilityElement(children: .combine)
+            if let note = model.mouseNote(.button(number), button: "pressing the wheel") { KeptNote(note: note, isShort: true) }
         }
     }
 
@@ -96,7 +99,7 @@ struct SpeedSlider: View {
     var isBare = false
     var body: some View {
         WindowSlider(title: "Speed", value: "\(words.speedPercent)%", low: "Slower", high: "Faster", position: Double(words.speedPercent) / 100, isBare: isBare,
-                     change: { model.drag(model.words.settingSpeed(value($0, ScrollTuning.speedRange)), of: .speed) }, ended: { model.endDrag() })
+                     change: { model.drag(model.words.settingSpeed(value($0, ScrollTuning.speedRange)), of: .speed) }, ended: { model.endDrag(isStep: $0) })
     }
 }
 
@@ -109,7 +112,7 @@ struct GlideSlider: View {
     var body: some View {
         WindowSlider(title: "Glide", value: words.glides ? "\(words.glidePercent)%" : "Off", low: low, high: high, position: Double(words.glidePercent) / 100, isBare: isBare,
                      isOn: words.glides, toggle: { model.make(model.words.switchingGlide(on: $0)) },
-                     change: { model.drag(model.words.settingGlide(value($0, ScrollTuning.glideRange)), of: .glide) }, ended: { model.endDrag() })
+                     change: { model.drag(model.words.settingGlide(value($0, ScrollTuning.glideRange)), of: .glide) }, ended: { model.endDrag(isStep: $0) })
     }
 }
 

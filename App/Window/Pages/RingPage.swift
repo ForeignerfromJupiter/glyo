@@ -18,6 +18,7 @@ struct RingPage: View {
                 if let more = words.alsoOpens { SentenceView(sentence: more) }
                 if let more = words.otherWays { Text(more).font(.window13).foregroundStyle(theme.softText).fixedSize(horizontal: false, vertical: true) }
             }
+            if let note = model.mouseNote(.ring) { KeptNote(note: note, isShort: true) }
             RingPicture()
             HStack(spacing: 8) {
                 PushButton(title: "Add an App…", icon: "plus", action: addApp)
@@ -60,7 +61,7 @@ struct RingGroupPage: View {
             PageColumn(back: (model.backTitle, model.back), title: group.name, detail: "Rest on it in the ring and these fan out.") {
                 HStack(spacing: 10) {
                     Text("Its name").font(.window13Bold).foregroundStyle(theme.text)
-                    WindowField(prompt: "A short name", text: $name) { model.endDrag() }.frame(width: 220)
+                    WindowField(prompt: "A short name", label: "Name of this group", text: $name) { model.endDrag() }.frame(width: 220)
                 }
                 WindowBox {
                     ForEach(group.slots.indices, id: \.self) { i in

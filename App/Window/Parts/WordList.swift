@@ -135,16 +135,16 @@ struct WheelSliders: View {
         if let now = words.flickForce {
             let value = force ?? Double(now)
             WindowSlider(title: "What sets it spinning", low: "A soft flick", high: "Only a hard flick", position: (value - 1) / 99,
-                         change: { force = 1 + $0 * 99 }, ended: {
-                             if let force, Int(force.rounded()) != now { model.make(model.words.settingFlickForce(Int(force.rounded())), on: .turning) }
+                         change: { force = 1 + $0 * 99 }, ended: { isStep in
+                             if let force, Int(force.rounded()) != now { model.make(model.words.settingFlickForce(Int(force.rounded())), on: .turning, stepOf: isStep ? .flick : nil) }
                              force = nil
                          })
         }
         if withStrength, let now = words.clickStrength {
             let value = strength ?? Double(now)
             WindowSlider(title: "How strong the clicks are", value: "\(Int(value.rounded()))%", low: "Light", high: "Strong", position: (value - 1) / 99,
-                         change: { strength = 1 + $0 * 99 }, ended: {
-                             if let strength, Int(strength.rounded()) != now { model.make(model.words.settingClickStrength(Int(strength.rounded())), on: .turning) }
+                         change: { strength = 1 + $0 * 99 }, ended: { isStep in
+                             if let strength, Int(strength.rounded()) != now { model.make(model.words.settingClickStrength(Int(strength.rounded())), on: .turning, stepOf: isStep ? .clicks : nil) }
                              strength = nil
                          })
         }

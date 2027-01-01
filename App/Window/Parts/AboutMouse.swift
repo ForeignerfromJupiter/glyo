@@ -20,7 +20,7 @@ private struct AboutThisMouse: View {
     var body: some View {
         let battery = model.app.deviceLines().first { $0.id == mouse.id }?.battery
         VStack(alignment: .leading, spacing: 10) {
-            WindowField(prompt: mouse.name, text: $name) { model.closeList() }
+            WindowField(prompt: mouse.name, label: "Name of this mouse", text: $name) { model.closeList() }
                 .overlay(alignment: .trailing) { Image(systemName: "pencil").font(.system(size: 12)).foregroundStyle(theme.softText).padding(.trailing, 10).accessibilityHidden(true) }
                 .accessibilityLabel("Its name in Glyo")
             HStack {

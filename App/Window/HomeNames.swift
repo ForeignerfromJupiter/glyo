@@ -24,7 +24,7 @@ struct HomeNames: View {
             }
             // The ring has no place on the mouse, so only its name leads to it.
             Button(action: model.showRing) {
-                name("The ring", RingSummary.make(in: model.scope, parts: geometry.parts, glyoOn: model.out == nil), isLeft: false)
+                name("The ring", RingSummary.make(in: model.scope, parts: geometry.parts, deviceID: model.device?.id ?? "", glyoOn: model.out == nil), isLeft: false)
                     .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.bare)
@@ -64,11 +64,13 @@ struct HomeNames: View {
             .fixedSize(horizontal: true, vertical: false)
             if isLeft { picture(summary) }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(summary.spoken)")
     }
 
     /// With an app picked, its icon marks what's different there.
     private func picture(_ summary: PartSummary) -> some View {
-        JobPicture(summary: summary).overlay(alignment: .bottomTrailing) {
+        JobPicture(summary: summary, settings: model.real).overlay(alignment: .bottomTrailing) {
             if summary.isFilled, !model.scope.isEvery { PlaceIcon(scope: model.scope, size: 18).offset(x: 6, y: 5) }
         }
     }
@@ -80,6 +82,8 @@ struct JobPicture: View {
     @Environment(WindowModel.self) private var model
     let summary: PartSummary
     var size = 34.0
+    /// Beside the whole mouse: what this mouse does.
+    var settings: GlyoSettings?
     /// On a line that's all orange: a black circle with an orange sign.
     var isTurned = false
 
@@ -113,7 +117,7 @@ struct JobPicture: View {
     /// The first apps in your own ring.
     @ViewBuilder
     private var ring: some View {
-        let apps = model.seen.ring.slots.compactMap { slot -> String? in
+        let apps = (settings ?? model.seen).ring.slots.compactMap { slot -> String? in
             if case let .action(.openApp(path)) = slot, !path.isEmpty { path } else { nil }
         }.prefix(3)
         if apps.count < 2 {

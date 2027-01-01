@@ -10,6 +10,7 @@ struct WheelMorePage: View {
         let words = model.words
         PageColumn(back: ("Wheel", model.back), title: "More about the wheel", gap: 12) {
             DotLegend(glyoIsOut: nil)
+            if words.isSmooth, let note = model.mouseNote(.scrolling) { KeptNote(note: note) }
             ForEach(words.groups, id: \.title) { group in
                 VStack(alignment: .leading, spacing: 2) {
                     GroupHeading(title: group.title, place: group.place)

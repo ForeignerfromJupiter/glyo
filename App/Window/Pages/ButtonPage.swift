@@ -15,11 +15,11 @@ struct ButtonPage: View {
             WindowBox {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                     if i > 0 { WindowHair(inset: 62) }
-                    JobButton(row: row, own: model.scope.owns(button: number), isPressed: row.way == .press && isPressed, isNew: row.place != nil && row.place == model.justChosen) { change(row) }
+                    JobButton(row: row, own: model.scope.owns(button: number, row.way), isPressed: row.way == .press && isPressed, isNew: row.place != nil && row.place == model.justChosen) { change(row) }
                     if row.action == .actionRing, i == rows.firstIndex(where: { $0.action == .actionRing }) { WindowHair(inset: 62); ToTheRing() }
                 }
             }
-            if let note = model.scope.ownNote(button: number, parts: model.geometry?.parts ?? []) { OwnNote(note: note, thing: .button(number), name: words.title(number)) }
+            if let note = model.mouseNote(.button(number)) { KeptNote(note: note) } else if let note = model.scope.ownNote(button: number, parts: model.geometry?.parts ?? []) { OwnNote(note: note, thing: .button(number), name: words.title(number)) }
             if part.kind == .behindWheel, model.words.wheel != nil { HowItTurns() }
             if !free.isEmpty {
                 VStack(alignment: .leading, spacing: 9) {

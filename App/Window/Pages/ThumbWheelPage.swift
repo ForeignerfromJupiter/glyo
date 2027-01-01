@@ -18,8 +18,8 @@ struct ThumbWheelPage: View {
                               symbol: "arrow.left.and.right", own: model.scope.ownsThumbWheel) { model.show(.turnThumb) }
                 }
                 if let rest { resting(rest) }
-                if let note = model.scope.thumbNote { OwnNote(note: note, thing: .thumbWheel) }
-                if let rest, let note = model.scope.restingNote(button: rest) { OwnNote(note: note, thing: .button(rest), name: "Resting on the thumb wheel") }
+                if let note = model.mouseNote(.thumbWheel) { KeptNote(note: note) } else if let note = model.scope.thumbNote { OwnNote(note: note, thing: .thumbWheel) }
+                if let rest, let note = model.mouseNote(.button(rest), button: "resting on the thumb wheel") { KeptNote(note: note) } else if let rest, let note = model.scope.restingNote(button: rest) { OwnNote(note: note, thing: .button(rest), name: "Resting on the thumb wheel") }
             }
             VStack(alignment: .leading, spacing: 4) {
                 GroupHeading(title: "In a video", place: .everyMouse)
@@ -39,7 +39,7 @@ struct ThumbWheelPage: View {
         if let layer = model.seen.binding(for: n).wheelLayer {
             WindowBox {
                 JobButton(row: .init(way: .scroll, how: "Rest your thumb on it and turn the big wheel", what: PartSummary.turning(layer), byGlyo: true, action: nil, place: nil),
-                          symbol: "hand.point.up.left", own: model.scope.owns(button: n)) { model.show(.scroll(n)) }
+                          symbol: "hand.point.up.left", own: model.scope.owns(button: n, .scroll)) { model.show(.scroll(n)) }
             }
         } else {
             DashedJob(icon: "hand.point.up.left", title: "Rest your thumb on it and turn the big wheel", detail: "Give it a job: zoom, volume, brightness, tabs, undo") { model.show(.scroll(n)) }

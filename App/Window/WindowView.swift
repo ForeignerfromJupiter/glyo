@@ -54,6 +54,7 @@ struct WindowView: View {
                 if model.homeState == nil { NoMouseView() }
             }
             if let state = model.homeState { HomeState(out: state).transition(.opacity.animation(.easeOut(duration: 0.18))) }
+            if model.isHome, let unread = model.store.unread { UnreadNote(unread: unread).transition(.opacity.animation(.easeOut(duration: 0.18))) }
             TopBar()
             BottomStrip().offset(y: WindowSize.stage.height)
         }
@@ -90,7 +91,7 @@ struct WindowView: View {
             filled: Set(geometry.parts.filter { model.summary($0).isFilled }.map(\.kind)),
             next: model.restingOn, pressed: model.pressedParts,
             numbered: Set((geometry.part(.sideButtons)?.buttons ?? []).filter { button in
-                button.number.map { model.isLit(!ButtonJobs.make($0, settings: model.seen).isEmpty, button: $0) } ?? false
+                button.number.map(model.isReallyLit) ?? false
             }.compactMap { Int($0.spot.dropFirst(4)) }),
             picked: geometry.part(.sideButtons)?.buttons.first { $0.number != nil && $0.number == model.pickedButton }?.spot,
             pulses: model.pulses, arrows: arrows, calm: calm)

@@ -63,6 +63,14 @@ enum DevWindow {
         switch command {
         case "mouse" where !isReal: app.devices.setDemoDevices(mice(word(), database: app.devices.database))
         case "settings": app.settings.settings = word() == "drawn" ? drawn(app.settings.settings) : GlyoSettings()
+        // The first mouse gets settings of its own, as with "Only the MX Master 3S".
+        case "own":
+            let model = controller.model, id = model.device?.id ?? ""
+            var own = Profile(name: model.mouseName, match: .device(id))
+            own.overrides.scrolling = .init(preset: .fast)
+            own.overrides.setBinding(ButtonBinding(button: 3, click: .system(.copy)), for: 3)
+            app.settings.settings.profiles.append(own)
+        case "rename": if let id = controller.model.device?.id { app.settings.updateDevice(id) { $0.nickname = word().replacingOccurrences(of: "_", with: " ") } }
         case "real": break
         case "state" where !isReal:
             switch word() {
@@ -98,7 +106,7 @@ enum DevWindow {
         case "only": if let d = controller.model.device { controller.model.pick(.mouse(d.id, name: app.settings.displayName(d))) }
         case "places": app.settings.settings.profiles = places(Int(number()))
         case "popup":
-            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse, "putback": .putBack, "gear": .glyo, "licenses": .licenses]
+            let all: [String: WindowModel.Popup] = ["add": .addPlace, "more": .morePlaces, "mice": .whichMice, "dots": .placeMenu, "forget": .forget, "mouse": .mouse, "putback": .putBack, "gear": .glyo, "moremice": .moreMice, "licenses": .licenses]
             if let popup = all[word()] { controller.model.toggle(popup) }
         case "type":
             // Into the field of this window that has the cursor, in place of what's there.
@@ -123,6 +131,8 @@ enum DevWindow {
         case "bubble": controller.model.toggle(.bubble(Int(number())))
         case "press": controller.model.pressed(Int(number()))
         case "search": controller.model.search = word().replacingOccurrences(of: "_", with: " ")
+        case "keepb": controller.model.tryOut(.compare); controller.model.feel(.b); controller.model.keepTrial()
+        case "undo": controller.model.undo()
         case "flick": controller.model.addForTesting(flick())
         case "quick": for _ in 0..<Int(number()) { controller.model.next() }
         case "go": MousePart.Kind(rawValue: word()).map { controller.model.go(to: $0) }
@@ -156,6 +166,7 @@ enum DevWindow {
         case "print":
             let m = controller.model
             say("memory \(Int(PerformanceSampler.memoryMB())) MB, window \(controller.isOpen ? "open" : "closed")")
+            say("target \(m.target) trial \(m.trial?.result ?? "-") feeling \(m.store.trial.curve.map(\.rawValue) ?? "-")")
             say("open \(m.open.map(\.rawValue) ?? "-") page \(m.page) list \(m.openWord.map(\.rawValue) ?? "-") change '\(m.visibleChange?.text ?? "")' back \(m.justPutBack) parts \(m.geometry?.parts.map(\.name).joined(separator: ", ") ?? "-") scrolling \(m.store.settings.scrolling.preset.rawValue) \(m.store.settings.scrolling.tuning) device \(m.store.settings.devices) buttons \(m.store.settings.buttons) chords \(m.store.settings.chords)")
         default: say("unknown command \(command)")
         }
