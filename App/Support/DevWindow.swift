@@ -132,8 +132,9 @@ enum DevWindow {
             controller.model.restingWay = ["next": 1, "previous": -1][on]
             controller.model.restingMove = MoveDirection(rawValue: on)
         case "ringshot":
-            // The ring that opens on the screen, off the screen: its name, the bubble you're on, and the one in its fan. -1: none.
-            ringShot(word(), on: Int(number()), fan: Int(number()))
+            // The ring that opens on the screen, off the screen: its name, the bubble you're on, its fan (53: five in it, on the fourth; -1: none), and where
+            // on the screen ("middle", "bottomright").
+            ringShot(word(), on: Int(number()), fan: Int(number()), spot: word())
             delay = 1.2
         case "ringlive":
             // The one that's open right now, by "Try It".
@@ -219,20 +220,26 @@ enum DevWindow {
         do { try tool.run() } catch { say("no picture for \(name)") }
     }
 
-    private static func ringShot(_ name: String, on: Int, fan: Int) {
+    /// - Parameter spot: "middle", or a corner of a stand-in screen like "bottomright", to see where the fan and the ring go.
+    private static func ringShot(_ name: String, on: Int, fan: Int, spot: String) {
         guard let ring = app?.settings.settings.ring else { return }
-        let model = RingModel(config: ring), d = RingView.panelDiameter(for: ring.size)
+        let model = RingModel(config: ring), screen = CGSize(width: 820, height: 620)
         model.roomForFans = true
         model.visible = true
         model.highlighted = on < 0 ? nil : on
         model.pointerAngle = on < 0 ? 0.8 : nil
+        let x = spot.contains("left") ? 0 : spot.contains("right") ? screen.width : screen.width / 2, y = spot.contains("bottom") ? 0 : spot.contains("top") ? screen.height : screen.height / 2
+        var c = RingGeometry.clampedCenter(x: x, y: y, radius: ring.size.radius + 33.6, margin: 20, minX: 0, minY: 0, maxX: screen.width, maxY: screen.height)
         if fan >= 0, on >= 0 {
-            let items = [GlyoAction.system(.newTab), .system(.reopenTab), .system(.emoji), .system(.lastApp)].map { RingItem.from($0) }
-            model.openFan(parent: on, items: items, geometry: RingGeometry.Fan(count: items.count, direction: 2 * .pi * Double(on) / Double(ring.slots.count)))
-            model.fanHighlighted = fan
+            let titles = ["A video about something with a long name…", "New Tab", "New Window", "Reopen Closed Tab", "New Private Window"]
+            let items = titles.prefix(max(fan / 10, 1)).map { RingItem(title: $0, icon: .symbol("macwindow"), kind: .run {}) }
+            let shift = model.openFan(parent: on, items: items, room: RingGeometry.Room(minX: -c.x, minY: -c.y, maxX: screen.width - c.x, maxY: screen.height - c.y))
+            model.fanHighlighted = fan % 10
+            c = (c.x + shift.dx, c.y + shift.dy)
+            say("ring moved in by \(shift.dx), \(shift.dy)")
         }
-        let panel = NSPanel(contentRect: NSRect(x: -9000, y: -9000, width: d, height: d), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.contentView = NSHostingView(rootView: RingView(model: model))
+        let panel = NSPanel(contentRect: NSRect(x: -9000, y: -9000, width: screen.width, height: screen.height), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.contentView = NSHostingView(rootView: RingView(model: model).position(x: c.x, y: screen.height - c.y).frame(width: screen.width, height: screen.height))
         panel.contentView?.wantsLayer = true
         panel.isReleasedWhenClosed = false
         panel.orderFrontRegardless()

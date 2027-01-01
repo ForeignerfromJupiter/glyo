@@ -26,7 +26,8 @@ final class RingModel {
     struct Fan {
         var parent: Int
         var items: [RingItem]
-        var geometry: RingGeometry.Fan
+        /// Where its bubbles and their names go.
+        var placed: RingGeometry.PlacedFan
     }
 
     var fan: Fan?
@@ -57,10 +58,14 @@ final class RingModel {
         highlighted = nil
     }
 
-    func openFan(parent: Int, items: [RingItem], geometry: RingGeometry.Fan) {
-        fan = Fan(parent: parent, items: items, geometry: geometry)
+    /// Opens a fan where it fits on the screen around the ring. The ring may have to move for it: by how much is returned.
+    @discardableResult
+    func openFan(parent: Int, items: [RingItem], room: RingGeometry.Room) -> RingGeometry.Offset {
+        let placed = RingGeometry.place(items: items.count, slot: parent, slots: self.items.count, radius: size.radius, room: room, names: items.map { RingName.width($0.title) })
+        fan = Fan(parent: parent, items: items, placed: placed)
         fanHighlighted = nil
         fanID += 1
+        return placed.shift
     }
 
     func closeFan() {
@@ -101,21 +106,22 @@ struct RingView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     private var theme: WindowTheme { WindowTheme(dark: look == .dark, strong: contrast == .increased) }
 
-    static let bubble: CGFloat = 56
+    static let bubble = CGFloat(RingGeometry.bubble)
     /// Room for the bubbles, the chosen one's growth, its glow and its label (the glow was being clipped).
     static func diameter(for size: ActionRingConfig.Size) -> CGFloat { (CGFloat(size.radius) + bubble / 2 * 1.2 + 52) * 2 }
-    /// The live ring's panel: the ring plus room for the largest fan, its glow and its labels.
-    static func panelDiameter(for size: ActionRingConfig.Size) -> CGFloat {
-        (CGFloat(size.radius) + CGFloat(RingGeometry.Fan.maxRadius) + fanBubble / 2 * 1.2 + 44) * 2
+    /// The live ring's panel: the ring plus room for the largest fan, its glow and its names.
+    static func panelSize(for size: ActionRingConfig.Size) -> CGSize {
+        let half = RingGeometry.reach(radius: size.radius)
+        return CGSize(width: half.dx * 2, height: half.dy * 2)
     }
-    static let fanBubble: CGFloat = 46
+    static let fanBubble = CGFloat(RingGeometry.fanBubble)
 
     private var radius: CGFloat { CGFloat(model.size.radius) }
     private var count: Int { model.items.count }
 
     var body: some View {
         let ringD = Self.diameter(for: model.size)
-        let d = model.roomForFans ? Self.panelDiameter(for: model.size) : ringD
+        let d = model.roomForFans ? Self.panelSize(for: model.size) : CGSize(width: ringD, height: ringD)
         ZStack {
             let disc = (radius + Self.bubble / 2 + 12) * 2
             Circle()
@@ -148,7 +154,19 @@ struct RingView: View {
                 .opacity(model.visible ? 1 : 0)
                 .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.8), value: model.visible)
         }
-        .frame(width: d, height: d)
+        // Over the ring's own bubbles: near a screen edge a fan's name may have to go there.
+        .overlay {
+            if let fan = model.fan, let j = model.fanHighlighted, model.visible, fan.items.indices.contains(j) {
+                RingName(text: fan.items[j].title, theme: theme)
+                    .offset(x: CGFloat(fan.placed.names[j].dx), y: -CGFloat(fan.placed.names[j].dy))
+                    .id(j)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .animation(reduceMotion ? nil : .snappy(duration: 0.12), value: model.fanHighlighted)
+        .frame(width: d.width, height: d.height)
         .animation(reduceMotion ? nil : .snappy(duration: 0.14), value: model.highlighted)
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.8), value: model.pageID)
         .accessibilityElement(children: .contain)
@@ -236,8 +254,8 @@ struct RingView: View {
     }
 }
 
-/// A fan: a soft half-circle track with bubbles that spring out from the ring bubble they belong to. Only the
-/// bubble the pointer is on shows its name.
+/// A fan: a soft half-circle track with bubbles that spring out from the ring bubble they belong to. The ring draws the
+/// name of the one the pointer is on.
 struct FanView: View {
     let fan: RingModel.Fan
     /// The centre of the ring bubble the fan opens from, relative to the ring's centre (SwiftUI: y down).
@@ -249,12 +267,8 @@ struct FanView: View {
     @Environment(\.colorScheme) private var look
     @Environment(\.colorSchemeContrast) private var contrast
 
-    private func point(_ angle: Double, _ r: Double) -> CGPoint {
-        CGPoint(x: from.x + r * sin(angle), y: from.y - r * cos(angle))
-    }
-
     var body: some View {
-        let g = fan.geometry
+        let g = fan.placed.fan
         let reach = out || reduceMotion, theme = WindowTheme(dark: look == .dark, strong: contrast == .increased)
         ZStack {
             // The track the bubbles sit on.
@@ -272,24 +286,12 @@ struct FanView: View {
             .allowsHitTesting(false)
 
             ForEach(Array(fan.items.enumerated()), id: \.offset) { j, item in
-                let target = point(g.angle(of: j), g.radius)
+                let target = fan.placed.bubbles[j]
                 let on = highlighted == j
                 RingBubble(item: item, on: on, size: RingView.fanBubble)
-                    .overlay {
-                        // The name sits on the far side of the bubble, away from the ring, so it never covers
-                        // the fan's other bubbles.
-                        if on {
-                            let a = g.angle(of: j)
-                            RingName(text: item.title, theme: theme)
-                                // Beside the bubble when the fan points sideways, above or below it otherwise.
-                                .frame(width: 1, alignment: abs(sin(a)) > 0.6 ? (sin(a) > 0 ? .leading : .trailing) : .center)
-                                .offset(x: abs(sin(a)) > 0.6 ? (sin(a) > 0 ? 32 : -32) : 0,
-                                        y: abs(sin(a)) > 0.6 ? 0 : (cos(a) > 0 ? -38 : 38))
-                        }
-                    }
                     .opacity(highlighted != nil && !on ? 0.75 : 1)
                     .scaleEffect(reach ? 1 : 0.3)
-                    .offset(x: reach ? target.x : from.x, y: reach ? target.y : from.y)
+                    .offset(x: reach ? CGFloat(target.dx) : from.x, y: reach ? -CGFloat(target.dy) : from.y)
                     .opacity(reach ? 1 : 0)
                     .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.74).delay(Double(j) * 0.02), value: out)
                     .zIndex(on ? 1 : 0)
@@ -306,11 +308,19 @@ struct FanView: View {
 /// The name beside the bubble you're on.
 private struct RingName: View {
     let text: String, theme: WindowTheme
+
+    /// How wide it is on screen.
+    static func width(_ text: String) -> Double {
+        let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        return min((text as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 16, RingGeometry.nameWidth)
+    }
+
     var body: some View {
         Text(text)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(theme.text)
             .lineLimit(1)
+            .frame(width: Self.width(text) < RingGeometry.nameWidth ? nil : RingGeometry.nameWidth - 16)
             .fixedSize()
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -348,7 +358,7 @@ struct RingBubble: View {
             }
         }
         .frame(width: size, height: size)
-        .scaleEffect(on && !reduceMotion ? 1.2 : 1)
+        .scaleEffect(on && !reduceMotion ? RingGeometry.grown : 1)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.7), value: on)
     }
 

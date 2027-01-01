@@ -12,6 +12,8 @@ import SwiftUI
 /// - Rest on a group ("More", Windows...) or an app, or keep moving on past it, and a half circle of more
 ///   bubbles fans out beyond it: the group's actions, or the app's windows and "New window". Keep moving
 ///   outward to choose one; move back toward the middle to fold it away. Letting go on an app opens it.
+/// - Near a screen edge a fan turns a little to stay on screen. If that isn't enough, the ring moves in, and takes the
+///   pointer along.
 /// - Release or click in the middle, or press Esc, to cancel.
 ///
 /// The panel never activates, so the app you're in keeps focus and receives the chosen action.
@@ -20,7 +22,7 @@ final class RingController {
     private var panel: NSPanel?
     private var model: RingModel?
     private var center: NSPoint = .zero
-    /// The screen area the ring opened on, so fans can turn to stay on it.
+    /// The screen area the ring opened on, so fans stay on it.
     private var visibleFrame: NSRect = .zero
     /// Where the pointer was when the ring opened (before any clamping to the screen).
     private var origin: NSPoint = .zero
@@ -30,6 +32,8 @@ final class RingController {
     private var shown = false
     private var lastHighlight: Int?
     private var highlightSince = Date.distantPast
+    /// On its way in from a screen edge: how far in all, how much of it is done, and since when.
+    private var slide: (by: RingGeometry.Offset, done: Double, since: Date)?
 
     /// Runs the chosen action.
     var perform: ((GlyoAction) -> Void)?
@@ -55,6 +59,8 @@ final class RingController {
     private static let fanDwell = 0.3
     /// Moving this far past the ring (beyond a group or app) fans it out straight away.
     private static let fanPush = 16.0
+    /// How long the ring takes to move in from a screen edge.
+    private static let slideTime = 0.16
 
     func open(_ config: ActionRingConfig, at point: NSPoint = NSEvent.mouseLocation, revealNow: Bool = false) {
         open(size: config.size, items: config.slots.map { $0.map(RingItem.from) }, at: point, revealNow: revealNow)
@@ -73,18 +79,18 @@ final class RingController {
         let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         visibleFrame = visible
-        // The ring itself stays on screen; the panel is bigger, with room for fans (they turn to stay on screen).
+        // The ring itself stays on screen; the panel is bigger, with room for fans.
         let ring = RingView.diameter(for: size)
         let c = RingGeometry.clampedCenter(x: point.x, y: point.y, radius: Double(ring / 2) - 52, margin: 20,
                                            minX: visible.minX, minY: visible.minY, maxX: visible.maxX, maxY: visible.maxY)
         center = NSPoint(x: c.x, y: c.y)
-        let d = RingView.panelDiameter(for: size)
+        let d = RingView.panelSize(for: size)
 
         let model = RingModel(size: size, items: items)
         model.roomForFans = true
         let view = RingView(model: model, onSlot: { [weak self] i in self?.choose(i) }, onCenter: { [weak self] in self?.centerTapped() })
         let host = NSHostingView(rootView: view)
-        let panel = NSPanel(contentRect: NSRect(x: center.x - d / 2, y: center.y - d / 2, width: d, height: d),
+        let panel = NSPanel(contentRect: NSRect(x: center.x - d.width / 2, y: center.y - d.height / 2, width: d.width, height: d.height),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.contentView = host
         panel.isOpaque = false
@@ -102,6 +108,7 @@ final class RingController {
         lastHighlight = nil
         scrollPin = nil
         pagePin = nil
+        slide = nil
         dialed = false
         onOpenChange?(true)
         if revealNow { reveal() }
@@ -165,6 +172,8 @@ final class RingController {
 
     private func track() {
         guard let model else { return }
+        // While the ring and the pointer move in together, nothing under the pointer changes.
+        if slide != nil { moveIn(); return }
         let p = NSEvent.mouseLocation
         let dx = p.x - center.x, dy = p.y - center.y
         let distance = (dx * dx + dy * dy).squareRoot()
@@ -191,20 +200,20 @@ final class RingController {
             scrollPin = nil
         }
         let ringRadius = model.size.radius
-        // An open fan: past the ring, the pointer chooses among the fan's bubbles.
-        if let fan = model.fan {
-            let p = RingGeometry.offset(slot: fan.parent, count: model.items.count, radius: ringRadius)
-            if distance >= ringRadius + 12, let j = fan.geometry.item(dx: dx - p.dx, dy: dy - p.dy) {
-                if model.fanHighlighted != j { model.fanHighlighted = j }
-                if model.highlighted != fan.parent { model.highlighted = fan.parent }
-                return
-            }
-            if model.fanHighlighted != nil { model.fanHighlighted = nil }
+        let slot: Int?
+        switch RingGeometry.aim(dx: dx, dy: dy, count: model.items.count, radius: ringRadius, fan: model.fan?.placed.fan, parent: model.fan?.parent ?? 0) {
+        case let .fan(j):
+            if model.fanHighlighted != j { model.fanHighlighted = j }
+            if model.highlighted != model.fan?.parent { model.highlighted = model.fan?.parent }
+            return
+        case let .folds(s):
+            closeFan()
+            slot = s
+        case let .slot(s):
+            slot = s
         }
-        let slot = RingGeometry.slot(dx: dx, dy: dy, count: model.items.count, deadZone: 34)
+        if model.fanHighlighted != nil { model.fanHighlighted = nil }
         let highlight = slot.flatMap { model.items[$0] == nil ? nil : $0 }
-        // Moving to another bubble, or back toward the middle, folds the fan away.
-        if let fan = model.fan, highlight != fan.parent || distance < ringRadius - 40 { closeFan() }
         if highlight != model.highlighted { model.highlighted = highlight }
         if highlight != lastHighlight {
             lastHighlight = highlight
@@ -309,8 +318,8 @@ final class RingController {
         }
     }
 
-    /// Fans out a group's actions, or an app's windows and "New window", beyond its bubble. The fan opens
-    /// straight outward, and turns (15° at a time) if that would run off the screen.
+    /// Fans out a group's actions, or an app's windows and "New window", beyond its bubble. Near a screen edge it turns,
+    /// or the ring moves in (`RingGeometry.place`).
     private func openFan(_ index: Int) {
         guard let model, let item = model.items[safe: index] ?? nil else { return }
         let items: [RingItem] = switch item.kind {
@@ -319,22 +328,29 @@ final class RingController {
         default: item.appPath.flatMap { smart?.appFanItems(path: $0) } ?? []
         }
         guard !items.isEmpty else { return }
-        let count = model.items.count
-        let p = RingGeometry.offset(slot: index, count: count, radius: model.size.radius)
-        let outward = 2 * Double.pi * Double(index) / Double(max(count, 1))
-        let room = visibleFrame.insetBy(dx: 30, dy: 30)
-        var geometry = RingGeometry.Fan(count: items.count, direction: outward)
-        for turn in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6] {
-            var trial = geometry
-            trial.direction = outward + Double(turn) * .pi / 12
-            let fits = items.indices.allSatisfy { j in
-                let o = trial.offset(of: j)
-                return room.contains(NSPoint(x: center.x + p.dx + o.dx, y: center.y + p.dy + o.dy))
-            }
-            if fits { geometry = trial; break }
-        }
-        model.openFan(parent: index, items: items, geometry: geometry)
+        let room = RingGeometry.Room(minX: visibleFrame.minX - center.x, minY: visibleFrame.minY - center.y, maxX: visibleFrame.maxX - center.x, maxY: visibleFrame.maxY - center.y)
+        let shift = model.openFan(parent: index, items: items, room: room)
         model.highlighted = index
+        if shift != .zero {
+            slide = (shift, 0, Date())
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { moveIn(atOnce: true) }
+        }
+    }
+
+    /// One step of moving the ring in from a screen edge. The pointer comes along, so it stays on the same bubble.
+    private func moveIn(atOnce: Bool = false) {
+        guard let now = slide, let panel else { slide = nil; return }
+        let time = atOnce ? 1 : min(Date().timeIntervalSince(now.since) / Self.slideTime, 1)
+        let done = 1 - (1 - time) * (1 - time)
+        // In whole points: the pointer's own place is rounded, and that would add up.
+        let dx = (now.by.dx * done).rounded() - (now.by.dx * now.done).rounded(), dy = (now.by.dy * done).rounded() - (now.by.dy * now.done).rounded()
+        func moved(_ p: NSPoint) -> NSPoint { NSPoint(x: p.x + dx, y: p.y + dy) }
+        warpPointer(to: moved(NSEvent.mouseLocation))
+        center = moved(center)
+        // The wheel's highlight waits for the pointer to move by hand.
+        scrollPin = scrollPin.map(moved)
+        panel.setFrameOrigin(NSPoint(x: center.x - panel.frame.width / 2, y: center.y - panel.frame.height / 2))
+        slide = time < 1 ? (now.by, done, now.since) : nil
     }
 
     private func closeFan() {

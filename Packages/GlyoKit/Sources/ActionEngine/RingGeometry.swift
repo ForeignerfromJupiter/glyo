@@ -81,3 +81,133 @@ public enum RingGeometry {
 public func angleBetween(_ a: Double, _ b: Double) -> Double {
     atan2(sin(a - b), cos(a - b))
 }
+
+// MARK: A fan near a screen edge
+
+extension RingGeometry {
+    /// Bubble sizes, and how much the one you're on grows.
+    public static let bubble = 56.0, fanBubble = 46.0, grown = 1.2
+    /// A name's height, and the widest it gets before it ends in "…".
+    public static let nameHeight = 20.0, nameWidth = 230.0
+
+    /// A place relative to the ring's centre (dx right, dy up).
+    public struct Offset: Equatable, Sendable {
+        public var dx: Double, dy: Double
+        public init(dx: Double, dy: Double) { (self.dx, self.dy) = (dx, dy) }
+        public static let zero = Offset(dx: 0, dy: 0)
+    }
+
+    /// The screen around the ring, seen from its centre.
+    public struct Room: Equatable, Sendable {
+        public var minX: Double, minY: Double, maxX: Double, maxY: Double
+        public init(minX: Double, minY: Double, maxX: Double, maxY: Double) { (self.minX, self.minY, self.maxX, self.maxY) = (minX, minY, maxX, maxY) }
+
+        /// The same screen once the ring moved.
+        public func moved(by s: Offset) -> Room { Room(minX: minX - s.dx, minY: minY - s.dy, maxX: maxX - s.dx, maxY: maxY - s.dy) }
+        func holds(_ o: Offset, half: Double) -> Bool { holds(o, half, half) }
+        func holds(_ o: (dx: Double, dy: Double), half: Double) -> Bool { holds(Offset(dx: o.dx, dy: o.dy), half, half) }
+        func holds(_ o: Offset, _ w: Double, _ h: Double) -> Bool { o.dx - w >= minX && o.dx + w <= maxX && o.dy - h >= minY && o.dy + h <= maxY }
+    }
+
+    public struct PlacedFan: Equatable, Sendable {
+        public var fan: Fan
+        /// How far the whole ring moves in, so all of it is on screen.
+        public var shift: Offset
+        /// The middle of each bubble and of its name.
+        public var bubbles: [Offset], names: [Offset]
+    }
+
+    public enum Aim: Equatable, Sendable {
+        /// A bubble of the ring (nil: the middle).
+        case slot(Int?)
+        case fan(Int)
+        /// The same as `slot`, and it folds the open fan away.
+        case folds(Int?)
+    }
+
+    /// Half the live ring's panel: the ring, the largest fan and its names.
+    public static func reach(radius: Double) -> Offset {
+        let fan = radius + Fan.maxRadius
+        return Offset(dx: fan + beside + nameWidth + 12, dy: fan + 72)
+    }
+
+    /// From the middle of a fan bubble to where its name starts beside it, and to the middle of a name above or below.
+    private static let beside = 32.0, above = 38.0
+
+    /// What the pointer is on. An open fan: past the ring, the pointer chooses among the fan's bubbles. Moving to
+    /// another bubble, or back toward the middle, folds it.
+    public static func aim(dx: Double, dy: Double, count: Int, radius: Double, fan: Fan?, parent: Int) -> Aim {
+        let distance = hypot(dx, dy), p = offset(slot: parent, count: count, radius: radius)
+        if let fan, distance >= radius + 12, let j = fan.item(dx: dx - p.dx, dy: dy - p.dy) { return .fan(j) }
+        let slot = slot(dx: dx, dy: dy, count: count, deadZone: 34)
+        return fan != nil && (slot != parent || distance < radius - 40) ? .folds(slot) : .slot(slot)
+    }
+
+    /// Where a fan opens, so that all of it is on screen and none of it covers the ring. Straight outward if that fits.
+    /// Otherwise it turns as little as needed, but never so far that its ends come near the ring's other bubbles. If that
+    /// isn't enough, the whole ring moves in by the smallest step that is.
+    /// - Parameter names: how wide each name is.
+    public static func place(items: Int, slot: Int, slots: Int, radius: Double, room: Room, names: [Double]) -> PlacedFan {
+        let p = offset(slot: slot, count: slots, radius: radius), outward = 2 * .pi * Double(slot) / Double(max(slots, 1))
+        func bubbles(_ f: Fan) -> [Offset] { (0..<items).map { let o = f.offset(of: $0); return Offset(dx: p.dx + o.dx, dy: p.dy + o.dy) } }
+        // As far as the widest fan reaches anyway.
+        let straight = Fan(count: items, direction: outward), most = max((Fan.maxSpread - straight.spread) / 2, 0), step = Double.pi / 12
+        let turns: [Double] = [0] + (1...6).flatMap { (i: Int) -> [Double] in
+            let turn = min(Double(i) * step, most)
+            return [turn, -turn]
+        }
+        var best = (fan: straight, shift: Offset.zero, far: Double.infinity)
+        for turn in turns {
+            var fan = straight
+            fan.direction += turn
+            let shift = shiftIn(bubbles(fan), radius: radius, room: room), far = hypot(shift.dx, shift.dy)
+            if far < best.far - 0.5 { best = (fan, shift, far) }
+            if far == 0 { break }
+        }
+        let b = bubbles(best.fan), ring = (0..<slots).map { let o = offset(slot: $0, count: slots, radius: radius); return Offset(dx: o.dx, dy: o.dy) }
+        let room = room.moved(by: best.shift)
+        return PlacedFan(fan: best.fan, shift: best.shift, bubbles: b, names: b.indices.map { j in
+            name(of: j, angle: best.fan.angle(of: j), width: names[j], bubbles: b, ring: ring, room: room)
+        })
+    }
+
+    /// The smallest step that brings the ring and its fan on screen, with room above and below each bubble for its name.
+    private static func shiftIn(_ bubbles: [Offset], radius: Double, room: Room) -> Offset {
+        let ring = radius + bubble / 2 + 12
+        func step(_ low: Double, _ high: Double, _ from: Double, _ to: Double) -> Double {
+            if high - low > to - from { return (from + to - low - high) / 2 }
+            // Whole points, like the pointer that comes along.
+            return (low < from ? from - low : high > to ? to - high : 0).rounded(.awayFromZero)
+        }
+        let x = bubbles.map(\.dx), y = bubbles.map(\.dy), side = fanBubble / 2 * grown + 1, end = above + nameHeight / 2 + 6
+        return Offset(dx: step(min((x.min() ?? 0) - side, -ring), max((x.max() ?? 0) + side, ring), room.minX, room.maxX),
+                      dy: step(min((y.min() ?? 0) - end, -ring), max((y.max() ?? 0) + end, ring), room.minY, room.maxY))
+    }
+
+    /// On the far side of its bubble, away from the ring. Where that runs off the screen or into the fan's other bubbles,
+    /// wherever it covers least.
+    private static func name(of j: Int, angle a: Double, width: Double, bubbles: [Offset], ring: [Offset], room: Room) -> Offset {
+        let b = bubbles[j], w = width / 2, right = sin(a) > 0 ? 1.0 : -1, up = cos(a) > 0 ? 1.0 : -1
+        let sides = [right, -right].map { (way: Double) in Offset(dx: b.dx + way * (beside + w), dy: b.dy) }
+        // Over or under it, in the middle or to one side, and always on screen. A long one may need to go past its neighbours.
+        let ends = [up, -up].flatMap { (end: Double) in
+            [0.0, 10, 20, 30, 40].flatMap { (more: Double) in
+                [0, right, -right].map { (way: Double) -> Offset in
+                    let x = b.dx + way * (w - fanBubble / 2)
+                    return Offset(dx: min(max(x, room.minX + 6 + w), room.maxX - 6 - w), dy: b.dy + end * (above + more))
+                }
+            }
+        }
+        func covered(_ n: Offset, _ o: Offset, _ r: Double) -> Double {
+            max(r - hypot(max(abs(o.dx - n.dx) - w, 0), max(abs(o.dy - n.dy) - nameHeight / 2, 0)), 0)
+        }
+        var best = (place: ends[0], cost: Double.infinity)
+        for (order, n) in (abs(sin(a)) > 0.6 ? sides + ends : ends + sides).enumerated() where room.holds(n, w, nameHeight / 2) {
+            var cost = Double(order) * 0.1
+            for i in bubbles.indices where i != j { cost += covered(n, bubbles[i], fanBubble / 2) * 10 }
+            for o in ring { cost += covered(n, o, bubble / 2) }
+            if cost < best.cost { best = (n, cost) }
+        }
+        return best.place
+    }
+}
