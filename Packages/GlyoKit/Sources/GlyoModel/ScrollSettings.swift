@@ -194,16 +194,19 @@ public struct DeviceScrollSettings: Codable, Equatable, Sendable {
     public var logitech: LogitechSettings?
     /// The user's own name for this mouse (M5). Nil = the name Glyo found.
     public var nickname: String?
+    /// Who makes a mouse you taught Glyo, when it's not what was written down in setup (Jan 2027).
+    public var maker: String?
     /// Pointer speed and acceleration (Dec 4). Nil until the user changes them.
     public var pointer: PointerSettings?
 
     public init(smoothScrolling: Bool = true, reverseVertical: Bool = false, reverseHorizontal: Bool = false,
-                logitech: LogitechSettings? = nil, nickname: String? = nil, pointer: PointerSettings? = nil) {
+                logitech: LogitechSettings? = nil, nickname: String? = nil, maker: String? = nil, pointer: PointerSettings? = nil) {
         self.smoothScrolling = smoothScrolling
         self.reverseVertical = reverseVertical
         self.reverseHorizontal = reverseHorizontal
         self.logitech = logitech
         self.nickname = nickname
+        self.maker = maker
         self.pointer = pointer
     }
 

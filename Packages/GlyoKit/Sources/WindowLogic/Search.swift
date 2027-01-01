@@ -260,7 +260,7 @@ extension Finding {
     ]
 
     private static let mouse: [Finding] = [
-        .init([77], "The mouse’s name", .mouse, "Click its name at the top. Empty the field for its original name.", asks: ["rename mouse", "change name", "nickname", "original name"]),
+        .init([77], "The mouse’s name", .mouse, "Click its name at the top. Empty the field for its original name.", asks: ["rename mouse", "change name", "nickname", "original name", "maker", "brand"]),
         .init([78], "Battery and connection", .mouse, "Beside its name at the top.", asks: ["battery", "battery low", "charge", "bluetooth", "receiver", "connected"]),
         .init([79], "Set up its buttons", .setUp, "Press each one once, and Glyo knows it.", asks: ["set up buttons again", "button does nothing", "run setup again", "unknown mouse", "button does not work", "learn buttons", "new mouse"]),
         .init([80], "Put the mouse back to how it was", .putBack, "Its wheel and sensor, before Glyo.", asks: ["restore device defaults", "factory settings", "reset mouse", "original settings"]),

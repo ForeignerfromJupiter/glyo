@@ -9,11 +9,16 @@ public struct CheckFeed: Equatable, Sendable {
     public struct Line: Equatable, Identifiable, Sendable {
         public let id: Int
         public var text: String
+        /// Under it, for a button you taught Glyo: what the mouse really sends.
+        public var detail: String?
         /// The button that was pressed, to light its part.
         public var button: Int?
         public var at: Date
         var turn: Turn?
         var steps = 0
+
+        /// Both lines, read out and in what's copied.
+        public var whole: String { [text, detail].compactMap { $0 }.joined(separator: ". ") }
     }
 
     public enum Turn: Equatable, Sendable { case up, down, left, right }
@@ -22,11 +27,20 @@ public struct CheckFeed: Equatable, Sendable {
     public private(set) var lines: [Line] = []
     private var nextID = 0
 
+    /// The newest ones that fit the page. A second line takes room, so there are fewer then.
+    public var shown: [Line] {
+        var room = Double(Self.most)
+        return Array(lines.prefix { line in
+            room -= line.detail == nil ? 1 : 1.5
+            return room >= 0
+        })
+    }
+
     public init() {}
 
-    public mutating func press(_ button: Int, does job: String?, at now: Date) {
-        let name = ButtonWords.capital(ButtonJobs.buttonName(button))
-        add(Line(id: nextID, text: "\(name) pressed" + (job.map { ": \($0)" } ?? ""), button: button, at: now))
+    public mutating func press(_ button: Int, named own: String? = nil, does job: String?, sends: String? = nil, at now: Date) {
+        let name = ButtonWords.capital(own ?? ButtonJobs.buttonName(button))
+        add(Line(id: nextID, text: "\(name) pressed" + (job.map { ": \($0)" } ?? ""), detail: sends, button: button, at: now))
     }
 
     public mutating func turn(_ way: Turn, steps: Int, at now: Date) {
@@ -95,6 +109,16 @@ public enum MouseKnowledge {
 
     /// Set up by pressing its buttons, so its file is on this Mac only.
     public static func isTaught(_ mouse: PointingDevice) -> Bool { mouse.entry?.source.hasPrefix("Learned with Glyo setup") == true }
+
+    /// What a button you taught Glyo really sends. Nil: it wasn't learned by pressing it, or Glyo knows this mouse from its list.
+    public static func sends(_ button: Int, _ mouse: PointingDevice) -> String? {
+        // Left, right and the wheel's press are the same on every mouse, so setup never asks for them.
+        guard button > 2, isTaught(mouse), let control = mouse.entry?.controls?.first(where: { $0.cgButton == button }),
+              control.hidppControlId == nil else { return nil }
+        guard let code = control.keyCode else { return "The mouse sends button \(button + 1)" }
+        let key = KeyNames.name(keyCode: code)
+        return "The mouse sends \(key.hasPrefix("key ") ? key : "the key \(key)")"
+    }
 
     private static func name(_ control: LogitechDeviceState.Control) -> String {
         switch control.cid {

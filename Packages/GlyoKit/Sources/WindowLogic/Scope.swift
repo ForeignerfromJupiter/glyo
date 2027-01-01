@@ -153,7 +153,7 @@ public struct Scope: Equatable, Sendable {
                 next.overrides.setBinding(b == settings.binding(for: n) ? nil : b, for: n)
             }
             if now.chords != was.chords { next.overrides.chords = now.chords == settings.chords ? nil : now.chords }
-        case .device, .video, .pointer, .name, .logitech, .profile, .profiles, .glide, .offMice, .look: return change
+        case .device, .video, .pointer, .name, .maker, .logitech, .profile, .profiles, .glide, .offMice, .look: return change
         }
         return putting(next, text: "\(change.text), \(inPlace)")
     }
@@ -323,6 +323,37 @@ public struct PlaceRow: Equatable, Sendable {
         if let picked, picked > 3 { shown[3] = picked }
         self.init(shown: shown, hidden: all.filter { !shown.contains($0) }, namesAll: false)
     }
+}
+
+/// What's said about a place beside its name.
+public struct PlaceUse: Equatable, Sendable {
+    var isOff: Bool, changes: Int
+    public private(set) var isNow: Bool
+
+    /// - Parameter isNow: it's the app in front, so its settings work right now.
+    public init(isOff: Bool, changes: Int, isNow: Bool) {
+        self.isOff = isOff
+        self.changes = changes
+        self.isNow = isNow
+    }
+
+    private var count: String { "\(changes) change\(changes == 1 ? "" : "s")" }
+
+    /// In the bottom line.
+    public var chip: String? {
+        let all = [isNow ? "in use now" : nil, isOff ? "off" : changes == 0 ? nil : count].compactMap { $0 }
+        return all.isEmpty ? nil : all.joined(separator: ", ")
+    }
+    /// The same with little room: one thing.
+    public var tightChip: String? { isOff ? "off" : isNow ? "in use now" : chip }
+
+    /// In the list of the other places.
+    public var inList: String {
+        let what = isOff ? "Glyo is off there" : changes == 0 ? "Nothing different yet" : count
+        return isNow ? "In use now. \(what)" : what
+    }
+
+    public func spoken(_ name: String) -> String { [name, chip].compactMap { $0 }.joined(separator: ", ") }
 }
 
 extension PartSummary {

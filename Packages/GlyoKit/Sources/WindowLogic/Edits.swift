@@ -4,7 +4,7 @@ import GlyoModel
 /// mouse is unplugged, a slider is cut off halfway, something else is changed while a name is being typed.
 public struct Edits: Equatable, Sendable {
     /// What's being dragged or typed. Two different ones are never one change.
-    public enum Handle: Hashable, Sendable { case speed, glide, pointer, sensor, flick, clicks, mouseName(String), groupName(Int) }
+    public enum Handle: Hashable, Sendable { case speed, glide, pointer, sensor, flick, clicks, mouseName(String), mouseMaker(String), groupName(Int) }
 
     /// Every app, or the place that's picked at the bottom.
     public private(set) var target = Scope.Target.every

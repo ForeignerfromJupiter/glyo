@@ -18,6 +18,35 @@ import Testing
         #expect(feed.lines.map(\.button) == [nil, nil, 4])
     }
 
+    /// Under a button you taught Glyo: what the mouse really sends for it.
+    @Test func whatALearnedButtonReallySends() {
+        let entry = DeviceEntry(id: "user-x", name: "X", brand: "Y", controls: [
+            .init(id: "back", kind: .button, cgButton: 3), .init(id: "extra1", kind: .button, cgButton: 27, keyCode: 0x24), .init(id: "gesture", kind: .button, cgButton: 24, hidppControlId: "0x00C3"),
+        ], source: "Learned with Glyo setup on 2026-12-30")
+        let own = mouse(.known(entryID: "user-x", reason: .productID), entry: entry)
+        #expect(MouseKnowledge.sends(3, own) == "The mouse sends button 4")
+        #expect(MouseKnowledge.sends(27, own) == "The mouse sends the key Return")
+        // Not learned by pressing it, or not there at all.
+        #expect(MouseKnowledge.sends(24, own) == nil && MouseKnowledge.sends(4, own) == nil)
+        var known = entry
+        known.source = "logitech"
+        #expect(MouseKnowledge.sends(3, mouse(.known(entryID: "x", reason: .productID), entry: known)) == nil)
+
+        var feed = CheckFeed()
+        feed.press(3, does: "Mission Control", sends: "The mouse sends button 4", at: start)
+        #expect(feed.lines.first?.detail == "The mouse sends button 4")
+        #expect(feed.lines.first?.whole == "Back pressed: Mission Control. The mouse sends button 4")
+        feed.press(3, does: nil, at: start)
+        #expect(feed.lines.first?.detail == nil && feed.lines.first?.whole == "Back pressed")
+        // By the name its own page has, not by a number Glyo made up.
+        feed.press(27, named: "Extra button 1", does: "Copy", at: start)
+        #expect(feed.lines.first?.text == "Extra button 1 pressed: Copy")
+
+        // Two lines each need more room, so the page shows fewer and stays as long.
+        for i in 0..<6 { feed.press(3, does: nil, sends: i < 5 ? "The mouse sends button 4" : nil, at: start) }
+        #expect(feed.lines.count == 6 && feed.shown.count == 4)
+    }
+
     /// Turning on adds to the line. After a pause it's a new one.
     @Test func aPauseStartsANewLine() {
         var feed = CheckFeed()
