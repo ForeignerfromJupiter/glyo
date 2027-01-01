@@ -20,7 +20,15 @@ final class EffectsCanvas {
     private lazy var mark = picture(.mark, CGSize(width: 36, height: 36)) { EffectsArt.drop($0, CGPoint(x: 18, y: 18), radius: 15, opacity: 1) }
     private lazy var wheel = layer(above: .wheel)
     private lazy var waves = layer(above: .waves)
-    private var wheelDrawn: (turn: Double, sideways: Bool)?
+    /// Which way its window stands. Nil: not drawn yet.
+    private var wheelDrawn: Bool?
+    /// On it. Only these move, so nothing is drawn again while it turns.
+    private lazy var ribs = (0..<EffectsArt.ribCount).map { _ in
+        let rib = CALayer()
+        rib.backgroundColor = EffectsArt.light(0.8, 1)
+        wheel.addSublayer(rib)
+        return rib
+    }
     private var hole: (layer: CALayer, radius: Double, dark: [CALayer])?
     private var leaving = 0
     /// What was shown, so that nothing is touched that isn't used.
@@ -38,7 +46,7 @@ final class EffectsCanvas {
     }
 
     private lazy var window: NSPanel = {
-        let window = NSPanel(contentRect: screenFrame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        let window = LightPanel(contentRect: screenFrame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -85,6 +93,7 @@ final class EffectsCanvas {
     // MARK: One frame
 
     func show(_ scene: PointerScene) {
+        guard scene != shown else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -192,14 +201,23 @@ final class EffectsCanvas {
     private func show(_ wheel: PointerScene.Wheel?) {
         self.wheel.isHidden = wheel == nil
         guard let wheel else { return }
-        let size = CGSize(width: 70, height: 70)
-        if wheelDrawn.map({ abs($0.turn - wheel.turn) > 0.004 || $0.sideways != wheel.isSideways }) ?? true {
+        if wheelDrawn != wheel.isSideways {
+            let size = CGSize(width: 70, height: 70)
             self.wheel.bounds = CGRect(origin: .zero, size: size)
             self.wheel.contents = EffectsArt.image(size, scale: scale) { [scale] c in
                 c.translateBy(x: 35, y: 35)
-                EffectsArt.wheel(c, turn: wheel.turn, isSideways: wheel.isSideways, deviceScale: scale)
+                EffectsArt.wheel(c, turn: nil, isSideways: wheel.isSideways, deviceScale: scale)
             }
-            wheelDrawn = (wheel.turn, wheel.isSideways)
+            wheelDrawn = wheel.isSideways
+        }
+        for (layer, rib) in zip(ribs, EffectsArt.ribs(turn: wheel.turn)) {
+            layer.isHidden = rib == nil
+            guard let rib else { continue }
+            let long = 2 * rib.half + rib.thick
+            layer.bounds = CGRect(x: 0, y: 0, width: wheel.isSideways ? rib.thick : long, height: wheel.isSideways ? long : rib.thick)
+            layer.cornerRadius = rib.thick / 2
+            layer.opacity = Float(rib.opacity)
+            layer.position = wheel.isSideways ? CGPoint(x: 35 + rib.at, y: 35) : CGPoint(x: 35, y: 35 - rib.at)
         }
         self.wheel.position = place(wheel.middle)
         self.wheel.opacity = Float(wheel.opacity)
@@ -355,4 +373,10 @@ private final class DragLayers {
         dots[0].path = tether.dots.white
         dots[1].path = tether.dots.light
     }
+}
+
+/// Nothing in it can be clicked or typed into, so it never takes the keyboard from anyone.
+private final class LightPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
 }

@@ -191,6 +191,33 @@ struct PointerMotionTests {
         #expect(hand.scene.wheel?.turn == 2)
     }
 
+    @Test("With only Clicks or Scroll, a moving pointer needs no frames until there's something to see")
+    func restsWhileNothingFollows() {
+        func wakes(_ motion: PointerMotion, _ x: Double) -> Bool {
+            var motion = motion
+            return motion.moved(to: CGPoint(x: x, y: 100))
+        }
+        for fx: Set<PointerEffect> in [[.clicks], [.scroll], [.clicks, .scroll]] {
+            let still = wakes(PointerMotion(effects: fx), 900)
+            #expect(!still)
+        }
+        let calm = wakes(PointerMotion(effects: [.thread], isCalm: true), 900)
+        #expect(!calm)
+        for e in [PointerEffect.thread, .glow, .spotlight, .lines] {
+            let moves = wakes(PointerMotion(effects: [e]), 900)
+            #expect(moves, "\(e)")
+        }
+        // Pressed after a long way without a frame: the line still starts where it was pressed.
+        var motion = PointerMotion(effects: [.clicks])
+        _ = motion.frame(tip: .zero, time: 1, screen: Self.screen)
+        _ = motion.moved(to: CGPoint(x: 900, y: 500))
+        motion.pressed(at: CGPoint(x: 900, y: 500), time: 2)
+        let drags = motion.moved(to: CGPoint(x: 905, y: 500))
+        #expect(drags)
+        let mark = motion.frame(tip: CGPoint(x: 905, y: 500), time: 2.01, screen: Self.screen).mark
+        #expect(mark?.from == CGPoint(x: 900, y: 500))
+    }
+
     @Test("Dark around a hole: no gap and no overlap, also when the hole is on another display")
     func around() {
         let screen = Self.screen

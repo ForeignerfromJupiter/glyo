@@ -84,7 +84,8 @@ enum EffectsArt {
 
     /// A white window on the wheel, its middle at (0, 0), and the ribs running past in it, narrower and fainter
     /// where it curves away.
-    static func wheel(_ c: CGContext, turn: Double, isSideways: Bool, deviceScale: Double) {
+    /// Without a turn, only the window: the ribs are then drawn apart.
+    static func wheel(_ c: CGContext, turn: Double?, isSideways: Bool, deviceScale: Double) {
         c.saveGState()
         if isSideways { c.rotate(by: -.pi / 2) }
         let box = CGRect(x: -pill.width / 2, y: -pill.height / 2, width: pill.width, height: pill.height)
@@ -101,18 +102,27 @@ enum EffectsArt {
         c.addPath(shape)
         c.strokePath()
         c.setLineCap(.round)
-        let part = turn - turn.rounded(.down)
-        for i in -4...4 {
-            let angle = (Double(i) + part) / 7 * .pi
-            guard abs(angle) <= 1.4 else { continue }
-            let y = sin(angle) * 20, k = cos(angle), w = 2.2 + 3 * k
-            c.setLineWidth(2.8 * (0.35 + 0.65 * k))
-            c.setStrokeColor(light(0.8, 0.25 + 0.75 * k))
-            c.move(to: CGPoint(x: -w, y: y))
-            c.addLine(to: CGPoint(x: w, y: y))
+        for rib in turn.map(ribs) ?? [] {
+            guard let rib else { continue }
+            c.setLineWidth(rib.thick)
+            c.setStrokeColor(light(0.8, rib.opacity))
+            c.move(to: CGPoint(x: -rib.half, y: rib.at))
+            c.addLine(to: CGPoint(x: rib.half, y: rib.at))
             c.strokePath()
         }
         c.restoreGState()
+    }
+
+    static let ribCount = 9
+    /// Where each rib is, from the middle down. Nil: round the back.
+    static func ribs(turn: Double) -> [(at: Double, half: Double, thick: Double, opacity: Double)?] {
+        let part = turn - turn.rounded(.down)
+        return (-4...4).map { i in
+            let angle = (Double(i) + part) / 7 * .pi
+            guard abs(angle) <= 1.4 else { return nil }
+            let k = cos(angle)
+            return (sin(angle) * 20, 2.2 + 3 * k, 2.8 * (0.35 + 0.65 * k), 0.25 + 0.75 * k)
+        }
     }
 
     // MARK: Spotlight

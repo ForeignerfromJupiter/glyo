@@ -10,8 +10,10 @@ import QuartzCore
 /// `cost NAME` … `costed` (processor time and frames between them).
 @MainActor
 enum DevLooks {
-    private static var cost: (name: String, cpu: Double, wall: Double, frames: Int)?
+    private static var cost: (name: String, cpu: Double, cycles: Double, wall: Double, frames: Int, drawing: Double)?
     private static var timer: Timer?, clock: Timer?
+    /// Moves the pretend hand, before each frame.
+    private static var hand: (() -> Void)?
 
     /// Nil: not a command of this.
     static func run(_ command: String, _ app: AppDelegate, folder: URL, word: () -> String) -> Double? {
@@ -20,7 +22,7 @@ enum DevLooks {
         let now = ProcessInfo.processInfo.systemUptime, at = effects.pretend ?? CGPoint(x: 600, y: 400)
         // A display that sleeps has no frames. Pictures need some anyway.
         if clock == nil, CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
-            clock = Timer(timeInterval: 1 / 120, repeats: true) { _ in MainActor.assumeIsolated { if effects.link?.isPaused == false { effects.draw() } } }
+            clock = Timer(timeInterval: 1 / 120, repeats: true) { _ in MainActor.assumeIsolated { hand?(); if effects.link?.isPaused == false { effects.draw() } } }
             RunLoop.main.add(clock!, forMode: .common)
         }
         switch command {
@@ -35,16 +37,18 @@ enum DevLooks {
         case "sweep":
             let to = CGPoint(x: number(), y: number()), seconds = number(), start = now
             timer?.invalidate()
-            timer = Timer(timeInterval: 1 / 240, repeats: true) { _ in
-                MainActor.assumeIsolated {
+            hand = {
                     let u = min(1, (ProcessInfo.processInfo.systemUptime - start) / seconds), turns = max(1, (seconds / 1.2).rounded())
                     let way = (1 - cos(u * turns * .pi)) / 2
                     effects.pretend = CGPoint(x: at.x + (to.x - at.x) * way, y: at.y + (to.y - at.y) * way + 90 * sin(way * .pi * 2))
                     effects.nudge()
-                    if u >= 1 { timer?.invalidate() }
-                }
+                    if u >= 1 { hand = nil; timer?.invalidate() }
             }
-            RunLoop.main.add(timer!, forMode: .common)
+            // With the display awake, the hand needs a clock of its own.
+            if clock == nil {
+                timer = Timer(timeInterval: 1 / 120, repeats: true) { _ in MainActor.assumeIsolated { hand?() } }
+                RunLoop.main.add(timer!, forMode: .common)
+            }
             return 0
         case "offscreen": EffectsController.staysOffScreen = true
         case "hold": effects.press(at: at, time: now)
@@ -56,16 +60,32 @@ enum DevLooks {
             let name = word(), r = CGRect(x: number(), y: number(), width: number(), height: number())
             guard let image = effects.picture(of: r) else { print("no picture of the light"); return 0.05 }
             try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png"))
-        case "cost": cost = (word(), cpu(), now, effects.framesDrawn)
+        case "cost":
+            cost = (word(), cpu(), cycles(), now, effects.framesDrawn, effects.drawingTime)
+            // The stand-in for the display's clock costs 1% by itself.
+            if cost?.name.hasSuffix("idle") == true { clock?.invalidate(); clock = nil }
         case "costed":
             guard let c = cost else { return 0 }
             let wall = now - c.wall
-            print(String(format: "%@: %.2f%% cpu, %.0f frames a second, %.0f MB", c.name, (cpu() - c.cpu) / wall * 100, Double(effects.framesDrawn - c.frames) / wall, PerformanceSampler.memoryMB()))
+            print(String(format: "%@: %.2f%% cpu (%.2f%% in frames) at %.1f GHz, %.0f frames a second, %.0f MB", c.name, (cpu() - c.cpu) / wall * 100, (effects.drawingTime - c.drawing) / wall * 100, (cycles() - c.cycles) / (cpu() - c.cpu) / 1e9, Double(effects.framesDrawn - c.frames) / wall, PerformanceSampler.memoryMB()))
+        case "overlays":
+            for w in NSApp.windows.filter({ $0.level == .screenSaver }) {
+                let at = CGPoint(x: w.frame.midX, y: w.frame.midY), hit = NSWindow.windowNumber(at: at, belowWindowWithWindowNumber: 0)
+                print("overlay \(w.frame) visible \(w.isVisible) key \(w.canBecomeKey) \(w.isKeyWindow) main \(w.canBecomeMain) clicks go to \(hit == w.windowNumber ? "IT" : "what is under it") all Spaces \(w.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary]))")
+            }
+            print("windows \(NSApp.windows.count { $0.level == .screenSaver && $0.isVisible }) shown, app active \(NSApp.isActive), sees moves \(effects.hearsMoves)")
         case "worn": print("pointers worn \(app.runtime.pointersWorn), trouble \(app.runtime.pointerTrouble.map { "\($0)" } ?? "none")")
         default: return nil
         }
         fflush(stdout)
         return 0.02
+    }
+
+    /// A Mac at rest runs slowly, and then the same work is more percent. So: how fast was it?
+    private static func cycles() -> Double {
+        var u = rusage_info_v4()
+        _ = withUnsafeMutablePointer(to: &u) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) } }
+        return Double(u.ri_cycles)
     }
 
     private static func cpu() -> Double {
@@ -76,11 +96,11 @@ enum DevLooks {
 }
 
 extension EffectsController {
-    func nudge() { wake() }
+    func nudge() { moved() }
 
-    /// The light as macOS draws it, in points of the main display. With `offscreen` first, no window opens for it.
+    /// The light as macOS draws it, in points from the main display's top left. With `offscreen` first, no window opens for it.
     func picture(of r: CGRect) -> CGImage? {
-        guard let canvas = canvases.first, let device = MTLCreateSystemDefaultDevice() else { return nil }
+        guard let canvas = canvases.first(where: { $0.frame.contains(CGPoint(x: r.midX, y: r.midY)) }), let device = MTLCreateSystemDefaultDevice() else { return nil }
         let k = canvas.scale, w = Int(r.width * k), h = Int(r.height * k)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
         d.usage = [.renderTarget, .shaderRead]
@@ -92,7 +112,7 @@ extension EffectsController {
         box.frame = CGRect(x: 0, y: 0, width: w, height: h)
         root.anchorPoint = .zero
         root.transform = CATransform3DMakeScale(k, k, 1)
-        root.position = CGPoint(x: -r.minX * k, y: CGFloat(h) - (canvas.frame.height - r.minY) * k)
+        root.position = CGPoint(x: (canvas.frame.minX - r.minX) * k, y: CGFloat(h) - (canvas.frame.maxY - r.minY) * k)
         box.addSublayer(root)
         CATransaction.commit()
         let renderer = CARenderer(mtlTexture: texture, options: [kCARendererColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, kCARendererMetalCommandQueue: queue])

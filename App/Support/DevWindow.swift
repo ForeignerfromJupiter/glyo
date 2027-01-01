@@ -76,6 +76,7 @@ enum DevWindow {
             switch word() {
             case "paused": app.pause(for: .untilResumed)
             case "hour": app.pause(for: .hour)
+            case "emergency": app.toggleEmergencyOff()
             case "permission": app.resume(); DevMenu.pretendStatus = .needsPermission; app.reconcile()
             case "aside": app.resume(); DevMenu.pretendStatus = .unstable; app.reconcile()
             case "safe": app.resume(); DevMenu.pretendStatus = .paused(.safeMode(.optionKeyHeld)); app.reconcile()

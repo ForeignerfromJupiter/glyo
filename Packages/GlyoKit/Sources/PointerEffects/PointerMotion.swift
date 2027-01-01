@@ -136,6 +136,14 @@ public struct PointerMotion: Sendable {
         tip = nil
     }
 
+    /// The pointer moved. False: there's nothing that follows it right now, so no frame is needed.
+    public mutating func moved(to point: CGPoint) -> Bool {
+        let follows = effects.intersection([.glow, .spotlight, .lines]).isEmpty == false || (effects.contains(.thread) && !isCalm)
+        if follows || last != nil || press != nil || spot > 0 || linesOpacity > 0 || wheelOpacity > 0 { return true }
+        tip = point
+        return false
+    }
+
     // MARK: One frame
 
     /// - Parameter screen: the display the pointer is on.
