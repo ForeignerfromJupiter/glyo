@@ -27,7 +27,7 @@ Until then Settings stays the window that opens. The new one opens only in a deb
 
 Parts 2 to 7 each add pages; the moving, Undo and the lists stay as they are.
 
-## Where it stands (Jan 1, 2027, part 3 built)
+## Where it stands (Jan 1, 2027, part 3 built, reviewed and tested once)
 
 Everything today's Settings can do has its place in the new window, and every part of it works. Not tried by hand, and not with real mice.
 
@@ -60,6 +60,20 @@ The last two lines were measured one after the other on Jan 1. The new pages: se
 
 What held it: the picture of the mouse twice, glows and other mice at full size, full-size app icons, and one window left behind per opening. What's left is mostly what SwiftUI and the graphics chip keep. Picking a job is still over the goal of 60.
 
+**After the review and the test (round 4)**
+
+546 tests, debug and release. Where things are now:
+
+- **One change, one Undo.** `Edits` (WindowLogic) holds the place, the newest change and what's being dragged. A drag keeps one identity; quick steps by an arrow key or VoiceOver (under a second apart) are one change; "only this mouse" ends when that mouse is unplugged; Undo ends with the window.
+- **A mouse with settings of its own.** `Scope.real(on:)` and `mouseNote` (`OwnMouse.swift`) ask `ProfileResolver` what the mouse in the picture really does, and by trying a change on paper whether it would reach it. The whole mouse shows that; the pages say it in a grey note with the way to "Only the …".
+- **Two buttons together** are kept apart from what a button does alone (`Scope.owns(button:_:)`). All pairs are one list, so one that differs keeps the others as they are, and the page says so.
+- **Put It Back** keeps the saved originals of what the mouse didn't take (`WaitingValues`, `LogitechBackupStore.keep`).
+- **Loading a file** replaces what's there for the same app, mouse or display, after asking. An old file with two places for the same thing works as before.
+- **The top of the window:** Resume now, search and the gear always have room. Names get shorter, then only the sign stays, then mice go in a list (`MouseRow`). Never more than four in the row.
+- **A damaged settings file** waits in `unread-settings.json` until someone has read the note. The same damaged file is only copied once.
+- **The ring near an edge:** the fan only takes directions that stay clear of the ring, and the ring moves in when there are none (`RingGeometry.place`, 6480 cases tested).
+- The mouse is only listened to while the window can be seen. Setup, comparing and the old wizard never run twice at once.
+
 **To see for real**
 
 - Motion, and 60 pictures a second on the new pages: the screen was locked, so nothing moved.
@@ -70,12 +84,14 @@ What held it: the picture of the mouse twice, glows and other mice at full size,
 - Permissions: clicking Allow, and the window noticing it. Nobody clicked it.
 - The message "That didn't work" (`WindowModel.problem`), which a self-drawn picture can't show.
 - Comparing A and B with a real wheel.
+- The ring sliding in from a screen edge under a real pointer.
+- Slider steps with a real arrow key and VoiceOver (the joining is tested, the keys aren't).
+- "Show the Copy" in the note about a damaged file: it opens Finder, so nobody pressed it.
 
 **Differs from the drawings**
 
 - The ring on the screen only got new colours. `colours.md` also puts the name of the bubble in the middle and grows it 1.16 times; it still stands beside the bubble, and grows 1.2 times.
 - "Turn Glyo Off Here" isn't there with one mouse picked: that's in the menu.
-- Near a screen edge the ring's fan turns sideways and can cover the next bubble (seen with one video tab beside Brave, over Slack). Older than this window; the turn loop is in `RingController`.
 - A ring opened in a rarer way (press twice, move, two buttons) is said in words on the ring's page and changed on the button's own page.
 
 **Next:** the pointer looks and the icon, which Ashik is choosing. Then trying all of it with real mice, and the switch: the menu opens this window, it opens by itself for a new mouse and a missing permission, and old Settings, the old setup and the old permission window go.
