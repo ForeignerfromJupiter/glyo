@@ -94,7 +94,26 @@ What held it: the picture of the mouse twice, glows and other mice at full size,
 - "Turn Glyo Off Here" isn't there with one mouse picked: that's in the menu.
 - A ring opened in a rarer way (press twice, move, two buttons) is said in words on the ring's page and changed on the button's own page.
 
-**Next:** the pointer looks and the icon, which Ashik is choosing. Then trying all of it with real mice, and the switch: the menu opens this window, it opens by itself for a new mouse and a missing permission, and old Settings, the old setup and the old permission window go.
+**How it looks (round 5)**
+
+The last row on Pointer, and its page: the Mac's own arrow or one of six, in three sizes, and Thread, Clicks, Scroll, Glow, Spotlight and Lines around it. One look for every mouse and every app (`GlyoSettings.pointerLook`), off until somebody picks something. The design is `.akatsuki/app-pointer/looks.md`; how the swap works and comes back is in `docs/ARCHITECTURE.md`, point 7.
+
+- **Pictures:** 216 files, 2.4 MB, instead of 864 and 8 MB. Each pointer is there once, at ten pixels to a point and without its shadow. Shadow, glow and the smaller pictures are made when a look is picked: about 60 ms, 230 with Glow.
+- **Proved with the real window server** (a separate watchdog ready to put everything back, the screen locked): all 36 pointers change and read back pixel for pixel, in every arrow and size, with and without Glow. Pause, resume, Undo, Back to Normal, quit, SIGTERM, emergency off, force quit with and without safe mode after it, and two force quits in a row: the Mac's own were back each time, byte for byte.
+- **Cost**, optimised build: at rest 0.1% of the processor with any of them on, and no frames. Moving, 120 frames a second: 1 to 2.6% for the frames, 3.4% for Thread, measured while the chip ran slowly (1.2 GHz). Memory with the window closed: 21 MB, 29 with an arrow on, 37 with Glow.
+- **Longer than drawn:** with Spotlight on and something else picked after it, its size still has a sentence, or it couldn't be changed. When macOS doesn't take the arrow, a note says so, with Try Again and Use the Mac's Own.
+- **Shorter than drawn:** the bottom line says "Every mouse, in every app" and offers no apps or mice. "Mac's own" keeps its note about System Settings where the drawing has a greyed slider: it says more.
+
+**Nobody has seen yet**
+
+- The arrows and the light on a screen that's awake, under a real hand. Everything above ran on a locked, sleeping display; the pictures were drawn by macOS's own renderer.
+- The same numbers with the display's real clock, and what the window server itself uses for it.
+- The Mac's shake with a swapped arrow, apps that draw pointers of their own, and the size from System Settings on top of ours.
+- What macOS really resets after sleep, a new display, another resolution or another person's session.
+- Picking a window in the Mac's screenshot tool (Shift-Command-4, then Space) while Spotlight or Lines is on. A saved picture of one window doesn't hold the light, but the picker may point at it.
+- "Open Pointer Settings…", because it opens another app.
+
+**Next:** the icon, which Ashik is choosing. Then trying all of it with real mice, and the switch: the menu opens this window, it opens by itself for a new mouse and a missing permission, and old Settings, the old setup and the old permission window go.
 
 ## What it uses that's already there
 
@@ -113,5 +132,5 @@ What held it: the picture of the mouse twice, glows and other mice at full size,
 ## Trying it
 
 - Run the debug build's binary with `-GlyoNewWindow YES -GlyoSupportFolder <own folder>`. For safe mode, that folder needs a `launch-state.json` with `{"consecutiveFailedLaunches":5,"launchPending":true}`. With `"launchPending":false` Glyo starts normally and writes to the mouse.
-- `-GlyoWindowScript "mouse mx settings drawn open go wheel wait 1 shot wheel" -GlyoWindowFolder <folder>` plays clicks and keys to stand-in mice and saves pictures, behind every other window. A script that starts with `real` shows the connected mice, in safe mode only. All commands: `App/Support/DevWindow.swift`.
+- `-GlyoWindowScript "mouse mx settings drawn open go wheel wait 1 shot wheel" -GlyoWindowFolder <folder>` plays clicks and keys to stand-in mice and saves pictures, behind every other window. A script that starts with `real` shows the connected mice, in safe mode only. All commands: `App/Support/DevWindow.swift`, and for the pointer's looks `App/Support/DevLooks.swift`. A script works on a pretend pointer; `-GlyoRealPointer YES` uses the real one.
 - `-GlyoAppearance light|dark`, and `-GlyoCalm YES` for the look with Reduce Motion.

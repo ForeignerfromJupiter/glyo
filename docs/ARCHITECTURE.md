@@ -90,6 +90,7 @@ Glyo/
 | `ScrollEngine` | Pure math: wheel ticks → phased scroll frames, presets, free-spin detection | GlyoModel | RT thread |
 | `ActionEngine` | Trigger state machines (tap, double, long, chord, drag) → actions, layers | GlyoModel | RT thread (decide) / main (perform) |
 | `GestureEmulation` | Builds the actual CGEvents: phased scroll, zoom, swipes, dock swipe + public fallbacks | GlyoModel | RT thread |
+| `PointerEffects` *(new, Jan 2027)* | Pure math: how the light around the pointer moves | GlyoModel | main |
 | `Profiles` | Schema, JSON store, resolver (global → app → device → display), import/export, builds Snapshots | GlyoModel, DeviceDatabase | main |
 | `InputCore` | RT thread, event tap, display link, watchdog, Snapshot mailbox, emergency off | GlyoModel, ScrollEngine, ActionEngine, GestureEmulation | RT thread |
 | App target | Menu bar, settings, permission guide, setup wizard, playground | all of the above | main |
@@ -136,6 +137,13 @@ These go into CLAUDE.md once approved.
    - macOS has no public way to tell. The reliable way, which LinearMouse uses, is a small private CoreGraphics call that reveals the sender.
    - We isolate it in `DeviceKit` behind one function. If it ever breaks, Glyo falls back to "the last mouse that moved", which is correct for anyone using one mouse at a time.
    - *Awareness:* this is a second private API besides the gesture ones the PRD already flags.
+7. **Glyo's own pointers (private API #3, Jan 2027).**
+   - macOS has no public way to change the pointer in every app. Glyo uses four functions of the window server: `CGSMainConnectionID`, `CGSCopyRegisteredCursorImages`, `CGSRegisterCursorWithImages` and `CoreCursorCopyImages`. They're looked up by name while Glyo runs (`GestureEmulation/WindowServerPointers.swift`), behind the protocol `PointerPictureAccess`. If one is missing, or a picture doesn't read back the way it was written, the Mac's own pointers stay and the page says so.
+   - **What macOS 27.2.1 does:** every pointer is registered as `com.apple.cursor.<number>` (the numbers are in `PointerKind`), but the arrow and the text bar are `com.apple.coregraphics.ArrowS` and `IBeamS`. Writing plain `Arrow` or `IBeam` changes nothing on screen, and reading those always answers with the `S` one. So Glyo writes one name for each of the 36 pointers and never the plain two. All 36 can be changed, in every size.
+   - **A changed pointer stays when the app that changed it is gone.** So, as with the pointer's speed, the Mac's own pictures are saved first (`pointer-originals.plist`), and put back on pause, quit, SIGTERM, emergency off and in safe mode. After a crash or a force quit that happens at the next launch, before anything else. Until then Glyo's pictures stay on; logging out also brings the Mac's own back.
+   - **Glyo's pictures carry a mark** in their last eight pixels, so they can never be saved as the Mac's own.
+   - Once a minute, and after sleep, a display change or another person's session, Glyo looks whether the pictures are still there, and puts them on again. After five times in a row it gives up and leaves the Mac's own.
+   - The light around the pointer (`PointerEffects` for the movement, `App/Pointer` for the drawing) uses public API only: windows nobody can click, layers, and the display's own clock, which runs only while something moves. It reads the wheel's steps from counters the event path already had. Nothing was added to the event tap's thread.
 
 ## What we take from the reference repos, and when
 

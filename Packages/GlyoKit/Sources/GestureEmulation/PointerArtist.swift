@@ -16,7 +16,7 @@ public enum PointerArtist {
     public static func drawing(_ kind: PointerKind, _ arrow: PointerArrow) -> CGImage? {
         let url = folder.appendingPathComponent("\(arrow.rawValue)/\(kind.rawValue).png")
         guard let file = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(file, 0, nil)
+        return CGImageSourceCreateImageAtIndex(file, 0, [kCGImageSourceShouldCache: false] as CFDictionary)
     }
 
     public static func picture(_ kind: PointerKind, _ arrow: PointerArrow, size: PointerSize = .usual, glows: Bool = false) -> PointerPicture? {
