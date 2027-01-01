@@ -135,7 +135,8 @@ struct RingView: View {
 
             if let fan = model.fan, model.visible {
                 let p = RingGeometry.offset(slot: fan.parent, count: count, radius: Double(radius))
-                FanView(fan: fan, from: CGPoint(x: p.dx, y: -p.dy), highlighted: model.fanHighlighted)
+                let others = (0..<count).filter { $0 != fan.parent }.map { RingGeometry.offset(slot: $0, count: count, radius: Double(radius)) }
+                FanView(fan: fan, from: CGPoint(x: p.dx, y: -p.dy), others: others.map { CGPoint(x: $0.dx, y: -$0.dy) }, highlighted: model.fanHighlighted)
                     .id(model.fanID)
             }
 
@@ -278,6 +279,8 @@ struct FanView: View {
     let fan: RingModel.Fan
     /// The centre of the ring bubble the fan opens from, relative to the ring's centre (SwiftUI: y down).
     let from: CGPoint
+    /// The ring's other bubbles. The track goes round them, so its ends never cover one.
+    let others: [CGPoint]
     let highlighted: Int?
 
     @State private var out = false
@@ -295,9 +298,13 @@ struct FanView: View {
                 let track = Path { path in
                     // Angles count from the top here, and from the right there.
                     path.addArc(center: CGPoint(x: c.x + from.x, y: c.y + from.y), radius: g.radius,
-                                startAngle: .radians(g.angle(of: 0) - 0.12 - .pi / 2), endAngle: .radians(g.angle(of: max(g.count - 1, 0)) + 0.12 - .pi / 2), clockwise: false)
+                                startAngle: .radians(g.angle(of: 0) - .pi / 2), endAngle: .radians(g.angle(of: max(g.count - 1, 0)) + 0.001 - .pi / 2), clockwise: false)
                 }
                 .strokedPath(StrokeStyle(lineWidth: RingView.fanBubble + 12, lineCap: .round))
+                .subtracting(Path { path in
+                    let r = RingView.bubble / 2 + 3
+                    for o in others { path.addEllipse(in: CGRect(x: c.x + o.x - r, y: c.y + o.y - r, width: 2 * r, height: 2 * r)) }
+                })
                 track.fill(theme.ringDisc).stroke(theme.edge, lineWidth: 1).shadow(color: .black.opacity(0.22), radius: 14, y: 5)
                     .opacity(reach ? 1 : 0)
             }
