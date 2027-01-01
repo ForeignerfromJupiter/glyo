@@ -15,13 +15,13 @@ import Testing
 
     /// Global: Back does nothing extra. On the display at x 1000...2000: Back is Mission Control.
     private func config() -> RuntimeConfig {
-        var pool: [GlyoAction] = []
+        var pool = ActionPool()
         let global = GlyoSettings()
         let onDisplay = GlyoSettings(buttons: [ButtonBinding(button: 3, click: .system(.missionControl))])
         var root = global.runtimeConfig(devices: [], passThrough: false, keyButtons: [], actionPool: &pool)
         var other = onDisplay.runtimeConfig(devices: [], passThrough: false, keyButtons: [], actionPool: &pool)
-        root.actions = pool
-        other.actions = pool
+        root.actions = pool.actions
+        other.actions = pool.actions
         root.variants = RuntimeVariants(deviceSlots: 1, displaySlots: 2, configs: [root, other], senders: [],
                                         displays: [.init(x: 1000, y: 0, width: 1000, height: 800, slot: 1)])
         return root
@@ -66,13 +66,13 @@ import Testing
     /// Global: the gesture button does nothing. For mouse 0x1_0000_0A3C: it's Mission Control.
     @MainActor @Test func virtualButtonFromAProfiledMouseUsesThatMousesButtons() {
         let mouseID: UInt64 = 0x1_0000_0A3C
-        var pool: [GlyoAction] = []
+        var pool = ActionPool()
         let global = GlyoSettings()
         let forMouse = GlyoSettings(buttons: [ButtonBinding(button: VirtualButton.gesture, click: .system(.missionControl))])
         var root = global.runtimeConfig(devices: [], passThrough: false, keyButtons: [], actionPool: &pool)
         var other = forMouse.runtimeConfig(devices: [], passThrough: false, keyButtons: [], actionPool: &pool)
-        root.actions = pool
-        other.actions = pool
+        root.actions = pool.actions
+        other.actions = pool.actions
         root.variants = RuntimeVariants(deviceSlots: 2, displaySlots: 1, configs: [root, other],
                                         senders: [.init(senderID: mouseID, slot: 1)], displays: [])
         let shared = RTShared()
@@ -116,13 +116,13 @@ import Testing
     /// The worst case M6 allows (2 mouse profiles × 4 display profiles = 8 variants, 32 known mice) still keeps
     /// the tap callback under the 1 ms budget at p99.
     @MainActor @Test func callbackP99WithEightVariantsIsUnderOneMillisecond() {
-        var pool: [GlyoAction] = []
+        var pool = ActionPool()
         var configs: [RuntimeConfig] = []
         for i in 0..<RuntimeVariants.maxVariants {
             let s = GlyoSettings(buttons: [ButtonBinding(button: 3 + i % 2, click: .system(.missionControl))])
             configs.append(s.runtimeConfig(devices: [], passThrough: false, keyButtons: [], actionPool: &pool))
         }
-        for i in configs.indices { configs[i].actions = pool }
+        for i in configs.indices { configs[i].actions = pool.actions }
         var root = configs[0]
         let senders = (0..<RuntimeVariants.maxSenders).map { RuntimeVariants.Sender(senderID: UInt64(1000 + $0), slot: UInt8($0 % 2)) }
         let displays = (0..<RuntimeVariants.maxDisplays).map {

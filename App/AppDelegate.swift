@@ -164,12 +164,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissions.onChange = { [weak self] in self?.permissionsChanged() }
         permissions.startMonitoring()
         // Device detection only reads from devices, so it runs in safe mode too.
-        input.onAction = { [weak self] action in
+        input.onAction = { [weak self] action, ring in
             #if DEBUG
             // Over the new window, a press only shows which button it is.
             if DevWindow.isAsked, self?.newWindow.holdsBackJobs == true { return }
             #endif
-            self?.actions.perform(action)
+            if let ring { self?.openRing(ring) } else { self?.actions.perform(action) }
             self?.live.noteAction(action)
         }
         input.onWheelLayer = { [weak self] layer, direction in
@@ -391,8 +391,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func openRing(at point: NSPoint = NSEvent.mouseLocation, revealNow: Bool = false) {
-        let config = ProfileResolver.resolve(settings.settings, ProfileContext(app: runtime.frontmostApp)).ring
+    /// A press brings its own ring, because only it knows which mouse it came from.
+    func openRing(_ own: ActionRingConfig? = nil, at point: NSPoint = NSEvent.mouseLocation, revealNow: Bool = false) {
+        let config = own ?? ProfileResolver.resolve(settings.settings, ProfileContext(app: runtime.frontmostApp)).ring
         log.notice("Ring opens over \(self.runtime.frontmostApp ?? "?", privacy: .private)")
         ring.open(config, at: point, revealNow: revealNow)
     }

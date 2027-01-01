@@ -123,7 +123,7 @@ public enum ProfileCompiler {
         let deviceSlots = 1 + offSlots + profiledDevices.count
         let keyButtons = keyButtons.filter { offSenders.isDisjoint(with: $0.senderIDs) }
 
-        var pool: [GlyoAction] = []
+        var pool = ActionPool()
         var configs: [RuntimeConfig] = []
         for d in 0..<deviceSlots {
             let isOff = d > 0 && d <= offSlots
@@ -131,13 +131,15 @@ public enum ProfileCompiler {
                 let context = ProfileContext(app: app,
                                              device: d <= offSlots ? nil : profiledDevices[d - 1 - offSlots].id,
                                              display: p == 0 ? nil : profiledDisplays[p - 1].uuid)
-                let resolved = ProfileResolver.resolve(settings, context)
+                var resolved = ProfileResolver.resolve(settings, context)
+                resolved.settings.ring = resolved.ring
                 configs.append(resolved.settings.runtimeConfig(devices: devices, passThrough: passThrough || isOff || resolved.glyoOff,
                                                                keyButtons: keyButtons, actionPool: &pool))
             }
         }
         for i in configs.indices {
-            configs[i].actions = pool
+            configs[i].actions = pool.actions
+            configs[i].rings = pool.rings
             // A video in front: the horizontal wheel seeks. On a video site's browse page (Netflix rows, Hotstar
             // trays), whose rows move only with their ‹ › arrows, it presses those arrows (Ashik, Nov 14).
             // Either way, only when the thumb wheel has no job of its own.

@@ -92,6 +92,8 @@ public struct RuntimeConfig: Equatable, Sendable {
     public var keyButtons: [(sender: UInt64, keyCode: UInt16, button: UInt8)] = []
     /// Action number N is `actions[N - 1]`. Only the main thread reads this.
     public var actions: [GlyoAction]
+    /// The ring each "open the ring" opens, by its action number. Only the main thread reads this too.
+    public var rings: [Int: ActionRingConfig] = [:]
     /// Per-mouse and per-display variants (M6). Nil when no mouse or display has a profile.
     public var variants: RuntimeVariants?
 
@@ -118,7 +120,7 @@ public struct RuntimeConfig: Equatable, Sendable {
         a.passThrough == b.passThrough && a.scroll == b.scroll && a.defaultFlags == b.defaultFlags
             && a.deviceRules.map(\.senderID) == b.deviceRules.map(\.senderID)
             && a.deviceRules.map(\.flags) == b.deviceRules.map(\.flags)
-            && a.buttons == b.buttons && a.actions == b.actions
+            && a.buttons == b.buttons && a.actions == b.actions && a.rings == b.rings
             && a.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] } == b.chords.map { [UInt64($0.a), UInt64($0.b), UInt64($0.action)] }
             && a.precisionMask == b.precisionMask && a.turboMask == b.turboMask && a.horizontalMask == b.horizontalMask
             && a.thumbWheelLayer == b.thumbWheelLayer && a.horizontalWheelLayer == b.horizontalWheelLayer

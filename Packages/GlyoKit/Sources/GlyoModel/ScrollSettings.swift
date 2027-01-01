@@ -338,15 +338,15 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
     /// something bound are handed to the RT thread; every other keystroke passes through untouched.
     public func runtimeConfig(devices connected: [(id: String, senderIDs: [UInt64])], passThrough: Bool = false,
                               keyButtons: [(senderIDs: [UInt64], keyCode: Int, button: Int)] = []) -> RuntimeConfig {
-        var pool: [GlyoAction] = []
+        var pool = ActionPool()
         return runtimeConfig(devices: connected, passThrough: passThrough, keyButtons: keyButtons, actionPool: &pool)
     }
 
     /// Like `runtimeConfig(devices:passThrough:keyButtons:)`, numbering actions in a shared pool so several
-    /// configs (profile variants) agree on what action N is. The returned config's `actions` is the pool so far.
+    /// configs (profile variants) agree on what action N is. The returned config's `actions` and `rings` are the pool so far.
     public func runtimeConfig(devices connected: [(id: String, senderIDs: [UInt64])], passThrough: Bool,
                               keyButtons: [(senderIDs: [UInt64], keyCode: Int, button: Int)],
-                              actionPool actions: inout [GlyoAction]) -> RuntimeConfig {
+                              actionPool pool: inout ActionPool) -> RuntimeConfig {
         let defaultFlags = DeviceScrollFlags(DeviceScrollSettings.default)
         var rules: [(senderID: UInt64, flags: DeviceScrollFlags)] = []
         var seen = Set<UInt64>()
@@ -359,9 +359,7 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
         // Actions get numbers 1...N in first-use order; the RT thread only ever sees the numbers.
         func number(_ action: GlyoAction?) -> UInt16 {
             guard let action else { return 0 }
-            if let index = actions.firstIndex(of: action) { return UInt16(index + 1) }
-            actions.append(action)
-            return UInt16(actions.count)
+            return pool.number(action, ring: ring)
         }
         var table = [ButtonTriggers](repeating: ButtonTriggers(), count: RuntimeSnapshot.buttonCount)
         for binding in buttons where binding.button >= 2 && binding.button < RuntimeSnapshot.buttonCount {
@@ -388,7 +386,7 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
             table[Int(chord.a)].chordMember = true
             table[Int(chord.b)].chordMember = true
         }
-        return RuntimeConfig(
+        var config = RuntimeConfig(
             passThrough: passThrough,
             scroll: scrolling.parameters,
             defaultFlags: defaultFlags,
@@ -404,7 +402,26 @@ public struct GlyoSettings: Codable, Equatable, Sendable {
                 guard bound, VirtualButton.isVirtual(k.button), (0...127).contains(k.keyCode) else { return [] }
                 return k.senderIDs.map { (sender: $0, keyCode: UInt16(k.keyCode), button: UInt8(k.button)) }
             },
-            actions: actions
+            actions: pool.actions
         )
+        config.rings = pool.rings
+        return config
+    }
+}
+
+/// The actions of one or more configs, each with a number. "Open the ring" gets one number per ring, so the press itself
+/// says whose ring it opens: the mouse's, the display's, the app's or the one for everywhere.
+public struct ActionPool {
+    public private(set) var actions: [GlyoAction] = []
+    public private(set) var rings: [Int: ActionRingConfig] = [:]
+
+    public init() {}
+
+    mutating func number(_ action: GlyoAction, ring: ActionRingConfig) -> UInt16 {
+        let isRing = action == .actionRing
+        if let index = actions.indices.first(where: { actions[$0] == action && (!isRing || rings[$0 + 1] == ring) }) { return UInt16(index + 1) }
+        actions.append(action)
+        if isRing { rings[actions.count] = ring }
+        return UInt16(actions.count)
     }
 }

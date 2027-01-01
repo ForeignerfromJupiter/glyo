@@ -46,9 +46,10 @@ public final class InputController {
     private let buttons: ButtonDriver
     private var actionSource: DispatchSourceUserDataAdd?
     /// Recent action tables by snapshot generation, so a message always finds the actions it meant.
-    private var actionTables: [UInt64: [GlyoAction]] = [:]
+    private var actionTables: [UInt64: (actions: [GlyoAction], rings: [Int: ActionRingConfig])] = [:]
     /// Called on the main thread for each action the RT thread asks for.
-    public var onAction: ((GlyoAction) -> Void)?
+    /// The second is the ring that press opens, when it opens one.
+    public var onAction: ((GlyoAction, ActionRingConfig?) -> Void)?
     /// Called on the main thread for each discrete wheel-layer step.
     public var onWheelLayer: ((WheelLayer, Int) -> Void)?
     /// A button whose hold action fired was released (M6: the action ring chooses on release).
@@ -93,7 +94,7 @@ public final class InputController {
 
     private func publish(_ config: RuntimeConfig) {
         publisher.publish(config)
-        actionTables[publisher.currentGeneration] = config.actions
+        actionTables[publisher.currentGeneration] = (config.actions, config.rings)
         // Keep the last few tables only.
         let keep = Set(actionTables.keys.sorted().suffix(8))
         actionTables = actionTables.filter { keep.contains($0.key) }
@@ -119,8 +120,8 @@ public final class InputController {
                 onRingScroll?(Int(message.direction))
             } else if message.layer != 0, let layer = WheelLayer(code: message.layer) {
                 onWheelLayer?(layer, Int(message.direction))
-            } else if let table = actionTables[message.generation], message.action >= 1, Int(message.action) <= table.count {
-                onAction?(table[Int(message.action) - 1])
+            } else if let table = actionTables[message.generation], message.action >= 1, Int(message.action) <= table.actions.count {
+                onAction?(table.actions[Int(message.action) - 1], table.rings[Int(message.action)])
             }
         }
     }
