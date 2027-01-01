@@ -8,39 +8,30 @@ import Testing
 @MainActor
 final class FakeScreen: PointerPictureAccess {
     var isAvailable = true
-    var registered: [String: PointerPicture]
-    /// Names macOS loads only when an app first uses them.
-    var asleep: Set<String> = []
+    var registered: [PointerKind: PointerPicture]
     /// Accepts the picture but keeps what it had.
-    var ignores: Set<String> = []
-    var refuses: Set<String> = []
-    var writes: [String] = []
+    var ignores: Set<PointerKind> = []
+    var refuses: Set<PointerKind> = []
+    var writes: [PointerKind] = []
     var onWrite: (() -> Void)?
 
-    init() {
-        registered = Dictionary(uniqueKeysWithValues: PointerKind.allCases.flatMap(\.names).map { ($0, Self.macs($0)) })
+    init() { registered = Dictionary(uniqueKeysWithValues: PointerKind.allCases.map { ($0, Self.macs($0)) }) }
+
+    static func macs(_ kind: PointerKind, year: UInt8 = 27) -> PointerPicture {
+        PointerPicture(size: kind.box, tip: kind.tip,
+                       images: [.init(width: 28, height: 40, bytes: Data(repeating: UInt8(kind.number + 50), count: 28 * 40 * 4 - 1) + [year])])
     }
 
-    static func macs(_ name: String, year: UInt8 = 27) -> PointerPicture {
-        let byte = UInt8(truncatingIfNeeded: name.utf8.reduce(0) { $0 &* 31 &+ Int($1) }) | 1
-        return PointerPicture(size: CGSize(width: 28, height: 40), tip: CGPoint(x: 5, y: 5),
-                              images: [.init(width: 28, height: 40, bytes: Data(repeating: byte, count: 28 * 40 * 4 - 1) + [year])])
-    }
+    func read(_ kind: PointerKind) -> PointerPicture? { registered[kind] }
+    func isGlyos(_ kind: PointerKind) -> Bool? { registered[kind]?.isGlyos }
 
-    func read(_ kind: PointerKind, _ name: String) -> PointerPicture? {
-        asleep.remove(name)
-        return registered[name]
-    }
-
-    func write(_ picture: PointerPicture, as name: String) -> Bool {
+    func write(_ picture: PointerPicture, as kind: PointerKind) -> Bool {
         onWrite?()
-        writes.append(name)
-        if refuses.contains(name) { return false }
-        if !ignores.contains(name) { registered[name] = picture }
+        writes.append(kind)
+        if refuses.contains(kind) { return false }
+        if !ignores.contains(kind) { registered[kind] = picture }
         return true
     }
-
-    func refresh() {}
 
     var isAllMacs: Bool { registered.allSatisfy { $0.value == Self.macs($0.key) } }
     var ours: Int { registered.values.filter(\.isGlyos).count }
@@ -67,7 +58,7 @@ struct PointerSwapperTests {
         let glyo = glyo()
         glyo.wear(Self.look(9))
         #expect(glyo.worn == Set(PointerKind.allCases))
-        #expect(screen.ours == 38)
+        #expect(screen.ours == 36)
         glyo.restoreAll()
         #expect(glyo.worn.isEmpty && glyo.trouble == nil)
         #expect(screen.isAllMacs)
@@ -76,9 +67,9 @@ struct PointerSwapperTests {
     @Test("The originals are on disk before the first picture changes")
     func noteFirst() {
         var wasThere: [Bool] = []
-        screen.onWrite = { [note] in wasThere.append(PointerSwapper.readOriginals(note)?.count == 38) }
+        screen.onWrite = { [note] in wasThere.append(PointerSwapper.readOriginals(note)?.count == 36) }
         glyo().wear(Self.look(9))
-        #expect(wasThere.count >= 38 && !wasThere.contains(false))
+        #expect(wasThere.count == 36 && !wasThere.contains(false))
     }
 
     @Test("If they can't be saved, nothing changes")
@@ -88,6 +79,17 @@ struct PointerSwapperTests {
         glyo.wear(Self.look(9))
         #expect(screen.writes.isEmpty && glyo.worn.isEmpty)
         #expect(glyo.trouble == .refused)
+    }
+
+    @Test("They can come one by one: all originals are noted once, before the first")
+    func oneByOne() {
+        let glyo = glyo()
+        var notes = Set<Data>()
+        screen.onWrite = { [note] in (try? Data(contentsOf: note)).map { _ = notes.insert($0) } }
+        for kind in PointerKind.allCases { glyo.wear(Self.look(9, [kind])) }
+        #expect(notes.count == 1 && glyo.worn.count == 36)
+        glyo.restoreAll()
+        #expect(screen.isAllMacs)
     }
 
     @Test("Picking one look after another never takes Glyo's own picture for the Mac's")
@@ -103,7 +105,7 @@ struct PointerSwapperTests {
     @Test("After a crash or a force quit, the next Glyo puts them back before anything else")
     func crash() {
         glyo().wear(Self.look(9))   // and it's gone
-        #expect(screen.ours == 38)
+        #expect(screen.ours == 36)
         let next = glyo()
         next.restoreLeftovers()
         #expect(screen.isAllMacs)
@@ -135,7 +137,7 @@ struct PointerSwapperTests {
     @Test("macOS brought its own back by itself (a restart, an update): an old note doesn't overwrite them")
     func afterRestart() {
         glyo().wear(Self.look(9))
-        for name in screen.registered.keys { screen.registered[name] = FakeScreen.macs(name, year: 28) }
+        for kind in PointerKind.allCases { screen.registered[kind] = FakeScreen.macs(kind, year: 28) }
         screen.writes = []
         let next = glyo()
         next.restoreLeftovers()
@@ -178,8 +180,8 @@ struct PointerSwapperTests {
 
     @Test("A picture that doesn't read back is put back, and doesn't count")
     func doesntTake() {
-        screen.ignores = Set(PointerKind.hand.names + PointerKind.cell.names)
-        screen.refuses = Set(PointerKind.zoomin.names)
+        screen.ignores = [.hand, .cell]
+        screen.refuses = [.zoomin]
         let glyo = glyo()
         glyo.wear(Self.look(9))
         #expect(glyo.worn.count == 33)
@@ -190,7 +192,7 @@ struct PointerSwapperTests {
 
     @Test("If the arrow itself doesn't take, nothing is changed at all")
     func arrowDoesntTake() {
-        screen.ignores = Set(PointerKind.arrow.names)
+        screen.ignores = [.arrow]
         let glyo = glyo()
         glyo.wear(Self.look(9))
         #expect(glyo.worn.isEmpty && glyo.trouble == .refused)
@@ -199,7 +201,7 @@ struct PointerSwapperTests {
 
     @Test("A pointer this macOS doesn't have stays out")
     func notThere() {
-        for name in PointerKind.cell.names { screen.registered[name] = nil }
+        screen.registered[.cell] = nil
         let glyo = glyo()
         glyo.wear(Self.look(9))
         #expect(glyo.worn.count == 35 && !glyo.worn.contains(.cell))
@@ -209,13 +211,14 @@ struct PointerSwapperTests {
     func reset() {
         let glyo = glyo()
         glyo.wear(Self.look(9))
-        for name in PointerKind.arrow.names + PointerKind.bar.names { screen.registered[name] = FakeScreen.macs(name, year: 99) }
-        #expect(glyo.check())
-        #expect(screen.ours == 38)
-        #expect(!glyo.check())
+        for kind in [PointerKind.arrow, .bar] { screen.registered[kind] = FakeScreen.macs(kind, year: 99) }
+        #expect(glyo.isGone())
+        glyo.wear(Self.look(9), again: true)
+        #expect(screen.ours == 36)
+        #expect(!glyo.isGone())
         glyo.restoreAll()
-        #expect(screen.registered[PointerKind.arrow.names[0]] == FakeScreen.macs(PointerKind.arrow.names[0], year: 99))
-        #expect(screen.registered[PointerKind.hand.names[0]] == FakeScreen.macs(PointerKind.hand.names[0]))
+        #expect(screen.registered[.arrow] == FakeScreen.macs(.arrow, year: 99))
+        #expect(screen.registered[.hand] == FakeScreen.macs(.hand))
     }
 
     @Test("When something keeps taking them away, Glyo stops and says so")
@@ -223,8 +226,8 @@ struct PointerSwapperTests {
         let glyo = glyo()
         glyo.wear(Self.look(9))
         for _ in 0..<PointerSwapper.maxReturns + 1 {
-            for name in PointerKind.arrow.names { screen.registered[name] = FakeScreen.macs(name) }
-            glyo.check()
+            screen.registered[.arrow] = FakeScreen.macs(.arrow)
+            if glyo.isGone() { glyo.wear(Self.look(9), again: true) }
         }
         #expect(glyo.worn.isEmpty && glyo.trouble == .refused)
         #expect(screen.isAllMacs)
@@ -237,7 +240,7 @@ struct PointerSwapperTests {
         let glyo = glyo()
         glyo.restoreLeftovers()
         glyo.restoreAll()
-        #expect(!glyo.check())
+        #expect(!glyo.isGone())
         #expect(screen.writes.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: note.path))
     }
@@ -246,7 +249,7 @@ struct PointerSwapperTests {
     func stubborn() {
         let glyo = glyo()
         glyo.wear(Self.look(9))
-        screen.ignores = Set(PointerKind.arrow.names)
+        screen.ignores = [.arrow]
         glyo.restoreAll()
         #expect(glyo.trouble == .notBack)
         screen.ignores = []
@@ -275,8 +278,7 @@ struct PointerArtistTests {
 
     @Test("The names are all different, and the mark is never found in a soft shadow")
     func names() {
-        let names = PointerKind.allCases.flatMap(\.names)
-        #expect(names.count == 38 && Set(names).count == 38)
+        #expect(Set(PointerKind.allCases.map(\.name)).count == 36)
         #expect(Set(PointerKind.allCases.map(\.number)).count == 36)
         let clear = PointerPicture.Pixels(width: 28, height: 40, bytes: Data(count: 28 * 40 * 4))
         #expect(!clear.isMarked)

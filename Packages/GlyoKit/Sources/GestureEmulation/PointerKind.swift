@@ -70,12 +70,13 @@ public enum PointerKind: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// The names it's registered under. The arrow and the text bar have a second one that other apps' windows use.
-    public var names: [String] {
+    /// The name it's registered under. The arrow and the text bar also have one without the S. That one is never on
+    /// screen and can't be read (macOS answers with the other), so Glyo leaves it alone.
+    public var name: String {
         switch self {
-        case .arrow: ["com.apple.coregraphics.Arrow", "com.apple.coregraphics.ArrowS"]
-        case .bar: ["com.apple.coregraphics.IBeam", "com.apple.coregraphics.IBeamS"]
-        default: ["com.apple.cursor.\(number)"]
+        case .arrow: "com.apple.coregraphics.ArrowS"
+        case .bar: "com.apple.coregraphics.IBeamS"
+        default: "com.apple.cursor.\(number)"
         }
     }
 }
