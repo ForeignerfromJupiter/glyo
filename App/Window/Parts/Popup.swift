@@ -50,13 +50,15 @@ struct PopupOverlay: View {
                 let fitsBelow = frame.maxY + 9 + Self.height(popup) <= bottom, fitsAbove = frame.minY - 9 - Self.height(popup) >= top
                 // A bubble in the middle has too little room on both sides: then it stands as low as it can.
                 let isBelow = fitsBelow || !fitsAbove, y = fitsBelow ? frame.maxY + 9 : bottom - Self.height(popup)
-                let x = min(max(frame.midX - width / 2, WindowSize.column - 20), WindowSize.window.width - width - 14)
+                let left = popup == .mouse ? frame.minX : WindowSize.column - 20
+                let x = min(max(popup == .mouse ? left : frame.midX - width / 2, left), WindowSize.window.width - width - 14)
                 let tip = fitsBelow || fitsAbove ? min(max(frame.midX - x - 9, 16), width - 34) : nil
                 Group {
                     switch popup {
                     case let .bubble(i): BubbleChoices(index: i)
                     case .howItWorks: HowItWorks()
                     case .reset: ResetRing()
+                    case .mouse: AboutMouse()
                     }
                 }
                 .frame(width: width)
@@ -75,12 +77,12 @@ struct PopupOverlay: View {
     }
 
     private static func width(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset: 340 }
+        switch popup { case .bubble: 318; case .howItWorks: 400; case .reset, .mouse: 340 }
     }
 
     /// What it needs, to choose between above and below.
     private static func height(_ popup: WindowModel.Popup) -> Double {
-        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150 }
+        switch popup { case .bubble: BubbleChoices.height; case .howItWorks: 350; case .reset: 150; case .mouse: 260 }
     }
 }
 

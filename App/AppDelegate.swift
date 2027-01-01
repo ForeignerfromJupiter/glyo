@@ -99,7 +99,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return !self.isInSafeMode
         },
         openSettings: { [weak self] in self?.showSettings() },
-        tryRing: { [weak self] in self?.openRing($0, revealNow: true) })))
+        tryRing: { [weak self] in self?.openRing($0, revealNow: true) },
+        pause: { [weak self] in
+            guard let self, case .paused = self.status else { return nil }
+            let now = Date()
+            return .init(left: self.timedPause?.longLabel(at: now), fraction: self.timedPause?.fractionLeft(at: now))
+        },
+        extendPause: { [weak self] in self?.extendPause(minutes: 15) },
+        resume: { [weak self] in self?.resume() },
+        setUp: { [weak self] in self?.openSetup(deviceID: $0) })))
     #endif
     private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,

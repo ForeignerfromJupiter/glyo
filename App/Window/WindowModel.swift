@@ -47,8 +47,16 @@ final class WindowModel {
         }
     }
 
-    /// What floats over the page of the ring.
-    enum Popup: Hashable { case bubble(Int), howItWorks, reset }
+    /// What floats over the page of the ring, and under the name of a mouse.
+    enum Popup: Hashable { case bubble(Int), howItWorks, reset, mouse }
+
+    /// A pause, as the top of the window says it.
+    struct Pause: Equatable {
+        /// "42 min left". Nil: until you resume it.
+        var left: String?
+        /// How much of it is left, 1 to 0.
+        var fraction: Double?
+    }
 
     /// What the window needs from the app around it.
     struct App {
@@ -59,6 +67,13 @@ final class WindowModel {
         var openSettings: () -> Void
         /// Opens the ring for real, without a button.
         var tryRing: (ActionRingConfig) -> Void
+        /// Nil: not paused by anyone.
+        var pause: () -> Pause?
+        /// 15 minutes longer.
+        var extendPause: () -> Void
+        var resume: () -> Void
+        /// Press its buttons one after the other, so Glyo knows them.
+        var setUp: (_ deviceID: String) -> Void
     }
 
     @ObservationIgnored let store: SettingsStore

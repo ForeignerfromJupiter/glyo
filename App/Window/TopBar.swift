@@ -17,6 +17,7 @@ struct TopBar: View {
             }
             Spacer(minLength: 6)
             changed.layoutPriority(1)
+            if model.out == .paused { PausePill().layoutPriority(2).transition(.opacity) }
             // Search and Glyo's own settings come in a later part. Plainly off until then.
             RoundTopButton(icon: "magnifyingglass", title: "Search")
             RoundTopButton(icon: "gearshape", title: "Glyo itself")
@@ -32,13 +33,16 @@ struct TopBar: View {
         return HStack(spacing: 4) {
             ForEach(list.prefix(4)) { mouse in
                 let isPicked = mouse.id == model.device?.id, line = lines[mouse.id]
-                Button { model.pick(device: mouse.id) } label: {
+                // The one that's shown opens what's about the mouse itself.
+                Button { if isPicked { model.toggle(.mouse) } else { model.pick(device: mouse.id) } } label: {
                     MouseTab(name: model.store.displayName(mouse), battery: line?.battery, isPicked: isPicked,
                              isOff: MouseSwitch(devices: model.devices, store: model.store).offNow.contains(mouse.id),
-                             isAway: !mouse.isOnline, isTight: list.count > 2)
+                             isAway: !mouse.isOnline, isTight: list.count > 2, isOpen: isPicked && model.popup == .mouse)
                 }
                 .buttonStyle(Pressable(isPicked ? .quiet : .row, radius: 18))
                 .accessibilityAddTraits(isPicked ? .isSelected : [])
+                .accessibilityHint(isPicked ? "Its name and its buttons" : "Shows this mouse")
+                .anchorPreference(key: PopupFrameKey.self, value: .bounds) { isPicked && model.popup == .mouse ? $0 : nil }
             }
         }
     }
@@ -49,9 +53,12 @@ struct TopBar: View {
         ZStack(alignment: .trailing) {
             if let change = model.visibleChange {
                 HStack(spacing: 8) {
-                    TickCircle()
-                    Text(change.text).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(theme.text).lineLimit(1).truncationMode(.tail)
-                        .help(change.text)
+                    // Beside a pause there's only room for the button.
+                    if model.out != .paused {
+                        TickCircle()
+                        Text(change.text).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(theme.text).lineLimit(1).truncationMode(.tail)
+                            .help(change.text)
+                    }
                     Button(action: model.undo) {
                         HStack(spacing: 5) {
                             Image(systemName: "arrow.uturn.backward").font(.system(size: 11, weight: .semibold))
@@ -65,9 +72,10 @@ struct TopBar: View {
                     }
                     .buttonStyle(UndoPress())
                     .keyboardShortcut("z", modifiers: .command)
+                    .help(model.out == .paused ? change.text : "")
                     .accessibilityLabel("Undo: \(change.text)")
                 }
-                .padding(.leading, 7)
+                .padding(.leading, model.out == .paused ? 4 : 7)
                 .padding(.trailing, 4)
                 .modifier(TopPill())
                 .id(change.text.split(separator: " ").prefix(3).joined())
@@ -89,6 +97,42 @@ struct TopBar: View {
         }
         .onChange(of: model.justPutBack) { _, done in
             if done { AccessibilityNotification.Announcement("Put back").post() }
+        }
+    }
+}
+
+/// Glyo is paused: how long still, and the way back.
+private struct PausePill: View {
+    @Environment(\.windowTheme) private var theme
+    @Environment(WindowModel.self) private var model
+    /// Goes up when the pause was made longer, so it says so at once.
+    @State private var round = 0
+
+    var body: some View {
+        // The app keeps the time. This only reads it, and the minutes are never more than a few seconds behind.
+        TimelineView(.periodic(from: .now, by: 5)) { _ in
+            let _ = round, pause = model.app.pause()
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle().strokeBorder(theme.tile, lineWidth: 2.5)
+                    if let fraction = pause?.fraction {
+                        Circle().inset(by: 1.25).trim(from: 0, to: fraction).stroke(theme.mark, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    }
+                    Image(systemName: "pause.fill").font(.system(size: 8.5)).foregroundStyle(theme.mark)
+                }
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+                Text(pause?.left.map { "Paused, \($0)" } ?? "Glyo is paused").font(.system(size: 13.5, weight: .semibold)).monospacedDigit().foregroundStyle(theme.text).fixedSize()
+                if pause?.fraction != nil {
+                    PushButton(title: "+15 min", height: 28) { model.app.extendPause(); round += 1 }.accessibilityLabel("Pause 15 minutes longer")
+                }
+                PushButton(title: "Resume now", isMain: true, height: 28, action: model.app.resume)
+            }
+            .padding(.leading, 7)
+            .padding(.trailing, 5)
+            .frame(height: 38)
+            .background(Capsule().fill(theme.panel))
+            .overlay(Capsule().strokeBorder(theme.edge, lineWidth: 1))
         }
     }
 }
@@ -146,7 +190,7 @@ private struct MouseTab: View {
     @Environment(\.windowTheme) private var theme
     let name: String
     let battery: DeviceLine.Battery?
-    let isPicked: Bool, isOff: Bool, isAway: Bool, isTight: Bool
+    let isPicked: Bool, isOff: Bool, isAway: Bool, isTight: Bool, isOpen: Bool
 
     var body: some View {
         HStack(spacing: 9) {
@@ -174,6 +218,7 @@ private struct MouseTab: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Battery \(battery.text)\(battery.charging ? ", charging" : "")")
             }
+            if isPicked { Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(theme.softText).padding(.leading, -2) }
         }
         .fixedSize()
         .padding(.leading, 5)

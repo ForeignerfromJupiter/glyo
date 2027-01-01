@@ -64,6 +64,7 @@ enum DevWindow {
         case "state" where !isReal:
             switch word() {
             case "paused": app.pause(for: .untilResumed)
+            case "hour": app.pause(for: .hour)
             case "permission": app.resume(); DevMenu.pretendStatus = .needsPermission; app.reconcile()
             default: DevMenu.pretendStatus = .active; app.resume()
             }

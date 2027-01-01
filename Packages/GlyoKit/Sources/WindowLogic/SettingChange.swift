@@ -14,6 +14,7 @@ public struct SettingChange: Equatable, Sendable {
         case thumbWheel(WheelLayer?, seeks: Bool)
         case pointer(String, DevicePointer)
         case ring(ActionRingConfig)
+        case name(String, String?)
     }
 
     /// The jobs of a few buttons, and everything they do together with others.
@@ -95,7 +96,7 @@ public struct SettingChange: Equatable, Sendable {
     /// The mouse this change belongs to, if it's only for one.
     public var deviceID: String? {
         switch before {
-        case let .device(id, _), let .pointer(id, _): id
+        case let .device(id, _), let .pointer(id, _), let .name(id, _): id
         default: nil
         }
     }
@@ -120,6 +121,10 @@ public struct SettingChange: Equatable, Sendable {
             v.write(to: &device)
             s.devices[id] = device == .default ? nil : device
         case let .ring(v): s.ring = v
+        case let .name(id, v):
+            var device = s.deviceSettings(for: id)
+            device.nickname = v
+            s.devices[id] = device == .default ? nil : device
         }
     }
 
@@ -136,6 +141,7 @@ public struct SettingChange: Equatable, Sendable {
         case let .thumbWheel(layer, seeks): s.thumbWheel == layer && s.mediaSeek == seeks
         case let .pointer(id, v): DevicePointer(s.deviceSettings(for: id)) == v
         case let .ring(v): s.ring == v
+        case let .name(id, v): s.deviceSettings(for: id).nickname == v
         }
     }
 
