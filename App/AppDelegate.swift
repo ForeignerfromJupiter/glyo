@@ -133,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isAllowed: { [permissions] in DevWindow.script != nil ? $0 == .accessibility : $0 == .accessibility ? permissions.accessibility : permissions.inputMonitoring },
         allow: { [permissions] in if DevWindow.script == nil { permissions.request($0) } },
         showInFinder: { [permissions] in permissions.revealAppInFinder() },
-        retryLook: { [weak self] in self?.looks.retry() })))
+        retryLook: { [weak self] in self?.looks.pictures.retry() })))
     #endif
     private lazy var settingsWindow = WindowPresenter(title: "Glyo Settings", size: NSSize(width: 1120, height: max(780, Self.devSettingsHeight))) { [devices, settings, referenceRecorder, live, runtime] in
         SettingsView(devices: devices, store: settings, recorder: referenceRecorder, live: live, runtime: runtime,
@@ -178,7 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launchStore.save(decision.stateToSave)
         // A crash may have left a mouse with Glyo's pointer settings: put the originals back first.
         pointer.restoreFromJournal()
-        looks.restoreLeftovers()
+        looks.pictures.begin { [runtime] worn, trouble in (runtime.pointersWorn, runtime.pointerTrouble) = (worn, trouble) }
         DispatchQueue.main.asyncAfter(deadline: .now() + LaunchGuard.cleanRunSeconds) { [weak self] in
             self?.launchStore.save(LaunchGuard.markClean())
         }
@@ -229,7 +229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let s = self.input.shared
             return [s.wheelUp.load(), s.wheelDown.load(), s.wheelLeft.load(), s.wheelRight.load()]
         }
-        looks.onChange = { [runtime] worn, trouble in (runtime.pointersWorn, runtime.pointerTrouble) = (worn, trouble) }
+        looks.onEscapeWorks = { [runtime] works in runtime.escapeWorks = works }
         looks.onEscape = { [weak self] in self?.settings.settings.pointerLook.effects.remove(.spotlight) }
         // A spotlight never comes back by itself: nobody starts a Mac in the dark.
         if settings.settings.pointerLook.effects.contains(.spotlight) { settings.settings.pointerLook.effects.remove(.spotlight) }
@@ -442,7 +442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 self?.applySettings()
                 self?.looks.effects.screensChanged()
-                self?.looks.lookSoon()
+                self?.looks.pictures.lookSoon()
             }
         }
     }

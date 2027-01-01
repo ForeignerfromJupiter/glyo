@@ -10,8 +10,11 @@ public struct LookWords: PageWords, Equatable, Sendable {
     /// How many of the Mac's pointers have Glyo's picture right now.
     public var worn: Int
     public var trouble: Trouble?
+    /// Another app can have taken the Esc key.
+    public var escapeWorks: Bool
 
-    public init(settings: GlyoSettings, worn: Int = 0, trouble: Trouble? = nil) {
+    public init(settings: GlyoSettings, worn: Int = 0, trouble: Trouble? = nil, escapeWorks: Bool = true) {
+        self.escapeWorks = escapeWorks
         self.settings = settings
         self.worn = worn
         self.trouble = trouble
@@ -114,7 +117,7 @@ public struct LookWords: PageWords, Equatable, Sendable {
         case .spotlight: "Everything else goes dark, on every screen."
         case .lines: "It helps when things should line up, far apart or in different windows."
         }
-        let circle = Sentence([.text("A "), bit(.spotlightSize, byGlyo: true), .text(" circle stays bright until you press Esc.")])
+        let circle = Sentence([.text("A "), bit(.spotlightSize, byGlyo: true), .text(" circle stays bright until you \(escapeWorks ? "press Esc" : "click Spotlight again").")])
         return (say == .spotlight ? circle : Sentence([.text("\(names).")]),
                 on.count > 1 ? "\(Self.name(say)): \(detail.prefix(1).lowercased())\(detail.dropFirst())" : detail,
                 say != .spotlight && look.effects.contains(.spotlight) ? circle : nil)

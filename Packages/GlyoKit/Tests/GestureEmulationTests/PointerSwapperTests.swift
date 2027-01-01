@@ -51,7 +51,7 @@ struct PointerSwapperTests {
 
     func glyo() -> PointerSwapper { PointerSwapper(originals: note, access: screen) }
 
-    static func look(_ byte: UInt8, _ kinds: [PointerKind] = PointerKind.allCases) -> [PointerKind: PointerPicture] {
+    nonisolated static func look(_ byte: UInt8, _ kinds: [PointerKind] = PointerKind.allCases) -> [PointerKind: PointerPicture] {
         Dictionary(uniqueKeysWithValues: kinds.map { kind in
             var p = PointerPicture.Pixels(width: 28, height: 40, bytes: Data(repeating: byte, count: 28 * 40 * 4))
             p.setMark()

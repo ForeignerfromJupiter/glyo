@@ -17,6 +17,12 @@ import Testing
         #expect(words(.init(arrow: .glass, effects: [.glow, .thread, .scroll])).row == "Glass with Thread, Scroll and Glow")
     }
 
+    @Test func escIsOnlyPromisedWhenItReachesGlyo() {
+        var w = words(.init(effects: [.spotlight]))
+        w.escapeWorks = false
+        #expect(w.aboutTheEffects(last: .spotlight, calm: false).first.plain == "A [medium] circle stays bright until you click Spotlight again.")
+    }
+
     @Test func pickingAnArrowAndBackAgain() throws {
         var s = GlyoSettings()
         let fold = try #require(words().choosing(.fold))

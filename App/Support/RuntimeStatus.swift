@@ -19,4 +19,6 @@ final class RuntimeStatus {
     /// How many of the Mac's pointers have Glyo's picture now, and why if the picked arrow isn't on.
     var pointersWorn = 0
     var pointerTrouble: PointerSwapper.Trouble?
+    /// Esc puts the spotlight out. Not when another app has the key.
+    var escapeWorks = true
 }
