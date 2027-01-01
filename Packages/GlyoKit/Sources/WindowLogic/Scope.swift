@@ -96,11 +96,16 @@ public struct Scope: Equatable, Sendable {
     public func owns(_ word: WindowWord, openers: [Int] = []) -> Bool {
         switch word {
         case .fastSpin, .flickEnd, .smallKey, .bigKey, .sidewaysKey: ownsScrolling
-        case .ringWay, .ringButton: openers.first.map { owns(button: $0, .press) } ?? false
+        case .ringWay, .ringButton: openers.first.map { owns(button: $0, .press) } ?? takesRingButton
         case .ringWay2, .ringButton2: openers.dropFirst().first.map { owns(button: $0, .press) } ?? false
         case .ringCount, .ringSize, .ringContext, .groupCount, .ringOwn: ownsRing
         default: false
         }
+    }
+
+    /// No button opens the ring here, because the one that does in every app has another job.
+    private var takesRingButton: Bool {
+        profile?.overrides.buttons.contains { let b = settings.binding(for: $0.button); return b.click == .actionRing || b.hold == .actionRing } ?? false
     }
 
     /// Only this can be different here. The rest is plain text while this place is picked.

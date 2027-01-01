@@ -25,6 +25,16 @@ import Testing
         #expect(scope.placing(change) == change)
     }
 
+    /// Figma gives the ring's button another job: then "no button" is Figma's own, not the same as in every app.
+    @Test func noButtonForTheRingIsItsOwn() {
+        var s = settings()
+        #expect(!figma(s).owns(.ringButton, openers: [3]))
+        s.profiles[0].overrides.setBinding(ButtonBinding(button: 4, click: .system(.copy)), for: 4)
+        #expect(!figma(s).owns(.ringButton, openers: [3]) && !figma(s).owns(.ringButton))
+        s.profiles[0].overrides.setBinding(ButtonBinding(button: 3, click: .system(.copy)), for: 3)
+        #expect(figma(s).owns(.ringButton))
+    }
+
     @Test func scrollingInFigmaLeavesEveryOtherAppAlone() throws {
         var s = settings()
         let old = s
